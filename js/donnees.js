@@ -71,6 +71,17 @@ export async function article(id) {
 }
 
 export const sondages = () => json('sondages.json');
+export const guideSondages = () => json('guides/sondages.json');
+export const comparateur = () => json('candidats/comparateur.json');
+
+/** Les `n` éditions récentes (la dernière comprise), plus récente d'abord ; une édition manquante est ignorée. */
+export async function editionsRecentes(n) {
+  const l = await latest();
+  const chemins = [l.derniere_edition && l.derniere_edition.chemin, ...liste(l.editions_recentes).map((e) => e && e.chemin)]
+    .filter((c, i, t) => cheminEditionValide(c) && t.indexOf(c) === i).slice(0, n);
+  const eds = await Promise.all(chemins.map((c) => json(c).catch(() => null)));
+  return eds.filter(Boolean);
+}
 export const indexCandidats = () => json('candidats/index.json');
 export const indexDossiers = () => json('dossiers/index.json');
 

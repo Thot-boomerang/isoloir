@@ -1,41 +1,105 @@
-// Onglet Présidentielle et écran des sondages.
-import { h, icone, liste, sansAccents, pourcent, dateCourte, dateHeure, couleurSure, source, LIBELLE_STATUT_PLURIEL } from './outils.js';
+// Onglet Présidentielle, en trois sous-onglets : L'essentiel (#/), Candidats (#/candidats), L'actu en détail (#/actu).
+import { h, icone, liste, sansAccents, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
-import { enTete, libelleEdition, bulle, carteArticle, vide, puceAncre, barreRetour, deduireNomCourt } from './composants.js';
+import { enTete, libelleEdition, bulle, carteArticle, vide, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
+import { carteMoyenne, carteAvertissement } from './sondages.js';
 
-// Filtres et recherche de la liste des candidats, gardés pendant la visite.
+// Filtres gardés pendant la visite.
 const filtre = { statut: 'tous', texte: '' };
+const filtreActu = { rubrique: 'tous' };
 
-export async function vuePresidentielle(ctx) {
-  const [ed, index, sond, dossiers] = await Promise.all([
+const SOUS_ONGLETS = [
+  { id: 'essentiel', libelle: 'L’essentiel', href: '#/' },
+  { id: 'candidats', libelle: 'Candidats', href: '#/candidats' },
+  { id: 'actu', libelle: 'L’actu en détail', href: '#/actu' },
+];
+const NB_TITRES = 4;
+
+export async function vuePresidentielle(ctx, sous = 'essentiel') {
+  const [ed, index, sond, dossiers, comparateur] = await Promise.all([
     D.derniereEdition(),
     D.siPossible(D.indexCandidats(), { candidats: [] }),
     D.siPossible(D.sondages()),
     D.siPossible(D.indexDossiers(), { dossiers: [] }),
+    sous === 'candidats' ? D.siPossible(D.comparateur()) : null,
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
   const parId = new Map(candidats.map((c) => [c.id, c]));
   const dossiersParId = new Map(liste(dossiers.dossiers).map((d) => [d.id, d]));
-  const articles = liste(ed.presidentielle);
-  const recents = candidatsRecents(ed, ctx.visitePrecedente);
+  const articles = liste(ed.presidentielle).filter((a) => a && a.id);
+
+  let corps;
+  if (sous === 'candidats') {
+    corps = h('section', { class: 'bloc', id: 'candidats' },
+      h('h2', { class: 'bloc-titre' }, 'Les candidats'),
+      candidats.length ? h('a', { class: 'lien-echiquier', href: '#/echiquier' },
+        h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('echiquier', 22)),
+        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Échiquier politique'), h('span', null, 'Tous les candidats de gauche à droite')),
+        icone('suite', 20)) : null,
+      liste(comparateur && comparateur.questions).length ? h('a', { class: 'lien-echiquier lien-comparateur', href: '#/comparateur' },
+        h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('comparer', 22)),
+        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Comparateur'), h('span', null, 'La même question posée à chaque candidat')),
+        icone('suite', 20)) : null,
+      listeCandidats(candidats, candidatsRecents(ed, ctx.visitePrecedente)));
+  } else if (sous === 'actu') {
+    corps = sectionActu(articles, dossiersParId);
+  } else {
+    corps = [
+      aideInstallation(),
+      blocEssentiel(ed),
+      h('section', { class: 'bloc', id: 'titres' },
+        h('h2', { class: 'bloc-titre' }, 'Les titres du moment'),
+        articles.length ? [
+          h('ol', { class: 'titres' }, articles.slice(0, NB_TITRES).map(ligneTitre)),
+          h('a', { class: 'lien-suite', href: '#/actu' }, `Toute l’actu en détail (${articles.length} article${articles.length > 1 ? 's' : ''})`, icone('suite', 18)),
+        ] : vide('Pas d’article présidentielle dans cette édition.')),
+      h('section', { class: 'bloc', id: 'sondages' },
+        h('h2', { class: 'bloc-titre' }, 'Sondages'),
+        await carteAvertissement(),
+        sond ? carteMoyenne(sond, parId, true) : vide('Les sondages ne sont pas disponibles pour le moment.')),
+    ];
+  }
 
   return h('div', { class: 'page' },
     enTete({ surtitre: 'Présidentielle 2027', titre: 'Présidentielle', pastille: libelleEdition(ed) }),
-    aideInstallation(),
-    blocEssentiel(ed),
-    h('nav', { class: 'puces-ancres', 'aria-label': 'Aller à' },
-      puceAncre('Articles', 'articles'), puceAncre('Sondages', 'sondages'), puceAncre('Candidats', 'candidats')),
-    h('section', { class: 'bloc', id: 'articles' },
-      h('h2', { class: 'bloc-titre' }, 'Les articles'),
-      articles.length ? h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { candidatsParId: parId, dossiersParId })))
-        : vide('Pas d’article présidentielle dans cette édition.')),
-    h('section', { class: 'bloc', id: 'sondages' },
-      h('h2', { class: 'bloc-titre' }, 'Sondages'),
-      sond ? carteMoyenne(sond, parId, true) : vide('Les sondages ne sont pas disponibles pour le moment.')),
-    h('section', { class: 'bloc', id: 'candidats' },
-      h('h2', { class: 'bloc-titre' }, 'Les candidats'),
-      listeCandidats(candidats, recents)));
+    sousOnglets(SOUS_ONGLETS, sous, { label: 'Rubriques de la présidentielle' }),
+    corps);
+}
+
+/** Une ligne « titre du moment » : rubrique en couleur et titre, vers l'article. */
+function ligneTitre(a) {
+  const rub = RUBRIQUES[a.rubrique] ? a.rubrique : 'neutre';
+  return h('li', null, h('a', { class: `ligne-titre rub-${rub}`, href: `#/article/${a.id}` },
+    h('span', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu', a.nouveau ? h('span', { class: 'badge-nouveau' }, 'Nouveau') : null),
+    h('span', { class: 'ligne-titre-texte' }, a.titre || 'Sans titre'),
+    icone('suite', 18)));
+}
+
+/** Tous les articles présidentielle de l'édition, filtrables par rubrique. */
+function sectionActu(articles, dossiersParId) {
+  const rubriques = Object.keys(RUBRIQUES).filter((r) => articles.some((a) => a.rubrique === r));
+  if (!rubriques.includes(filtreActu.rubrique)) filtreActu.rubrique = 'tous';
+  const zone = h('div', { class: 'liste-cartes' });
+  const compte = h('p', { class: 'compte', 'aria-live': 'polite' });
+  const puces = {};
+  const maj = () => {
+    const l = articles.filter((a) => filtreActu.rubrique === 'tous' || a.rubrique === filtreActu.rubrique);
+    zone.replaceChildren(...l.map((a) => carteArticle(a, { dossiersParId })));
+    compte.textContent = `${l.length} article${l.length > 1 ? 's' : ''}`;
+    for (const [r, b] of Object.entries(puces)) b.setAttribute('aria-pressed', String(filtreActu.rubrique === r));
+  };
+  const barre = rubriques.length > 1 ? h('div', { class: 'filtres', role: 'group', 'aria-label': 'Filtrer par rubrique' },
+    ['tous', ...rubriques].map((r) => {
+      puces[r] = h('button', { class: 'puce filtre', type: 'button', onclick: () => { filtreActu.rubrique = r; maj(); } },
+        r === 'tous' ? 'Toutes' : RUBRIQUES[r],
+        h('span', { class: 'puce-nb' }, String(r === 'tous' ? articles.length : articles.filter((a) => a.rubrique === r).length)));
+      return puces[r];
+    })) : null;
+  if (articles.length) maj();
+  return h('section', { class: 'bloc', id: 'articles' },
+    h('h2', { class: 'bloc-titre' }, 'Les articles de l’édition'),
+    articles.length ? [barre, compte, zone] : vide('Pas d’article présidentielle dans cette édition.'));
 }
 
 /** Candidats cités dans un article publié depuis la visite précédente (contour jaune). */
@@ -67,28 +131,6 @@ function blocEssentiel(ed) {
   det.open = localStorage.getItem(cle) !== '1';
   det.addEventListener('toggle', () => localStorage.setItem(cle, det.open ? '0' : '1'));
   return det;
-}
-
-/** Moyenne du 1er tour : barres aux couleurs des candidats, date, fenêtre et méthode. */
-export function carteMoyenne(sond, parId, avecLien) {
-  const moy = sond.moyenne_premier_tour;
-  const valeurs = moy && moy.valeurs && typeof moy.valeurs === 'object' ? Object.entries(moy.valeurs).filter(([, v]) => typeof v === 'number') : [];
-  if (!valeurs.length) return vide('Pas encore de moyenne des sondages.');
-  valeurs.sort((a, b) => b[1] - a[1]);
-  const max = Math.max(...valeurs.map(([, v]) => v), 1);
-  return h('div', { class: 'carte carte-sondage' },
-    h('p', { class: 'etiquette' }, 'Moyenne des sondages · 1er tour'),
-    h('p', { class: 'sondage-date' }, 'Calculée le ', dateHeure(moy.calculee_le, true),
-      moy.fenetre_jours ? ` · sondages des ${moy.fenetre_jours} derniers jours` : ''),
-    h('ul', { class: 'barres' }, valeurs.map(([id, v]) => {
-      const c = parId.get(id) || { id, nom: id };
-      return h('li', { class: 'barre' },
-        parId.has(id) ? h('a', { href: `#/candidat/${id}`, class: 'barre-nom' }, c.nom_court || deduireNomCourt(c.nom)) : h('span', { class: 'barre-nom' }, id),
-        h('span', { class: 'barre-piste' }, h('span', { class: 'barre-val', style: { '--c': couleurSure(c.couleur), width: `${Math.max(2, (v / max) * 100)}%` } })),
-        h('span', { class: 'barre-pct' }, pourcent(v)));
-    })),
-    moy.methode ? h('p', { class: 'sondage-methode' }, h('strong', null, 'Méthode : '), moy.methode) : null,
-    avecLien ? h('a', { class: 'lien-suite', href: '#/sondages' }, 'Voir chaque sondage (institut, dates, échantillon)', icone('suite', 18)) : null);
 }
 
 function listeCandidats(candidats, recents) {
@@ -126,61 +168,3 @@ function listeCandidats(candidats, recents) {
     barre, compte, grille,
     h('p', { class: 'legende' }, h('span', { class: 'pastille-jaune', 'aria-hidden': 'true' }), 'Contour jaune : cité dans un article depuis votre dernière visite.'));
 }
-
-// ---------- Écran Sondages ----------
-
-const filtreSondages = { tour: 1, nb: 20 };
-
-export async function vueSondages() {
-  const [sond, index] = await Promise.all([D.sondages(), D.siPossible(D.indexCandidats(), { candidats: [] })]);
-  const parId = new Map(liste(index.candidats).map((c) => [c.id, c]));
-  const tous = liste(sond.sondages).filter((s) => s && typeof s === 'object');
-  const zone = h('div', { class: 'liste-cartes' });
-  const puces = {};
-  const plus = h('button', { class: 'btn btn-plein', type: 'button' }, 'Afficher plus');
-
-  const maj = () => {
-    const l = tous.filter((s) => (s.tour === 2 ? 2 : 1) === filtreSondages.tour);
-    zone.replaceChildren(...l.slice(0, filtreSondages.nb).map((s) => carteSondage(s, parId)));
-    if (!l.length) zone.appendChild(vide(filtreSondages.tour === 2 ? 'Aucun sondage de second tour pour le moment.' : 'Aucun sondage de premier tour pour le moment.'));
-    plus.hidden = l.length <= filtreSondages.nb;
-    plus.textContent = `Afficher plus (${Math.max(0, l.length - filtreSondages.nb)} autres)`;
-    for (const t of [1, 2]) puces[t].setAttribute('aria-pressed', String(filtreSondages.tour === t));
-  };
-  plus.addEventListener('click', () => { filtreSondages.nb += 20; maj(); });
-  const filtres = h('div', { class: 'filtres', role: 'group', 'aria-label': 'Tour' }, [1, 2].map((t) => {
-    puces[t] = h('button', { class: 'puce filtre', type: 'button', onclick: () => { filtreSondages.tour = t; filtreSondages.nb = 20; maj(); } },
-      t === 1 ? '1er tour' : '2nd tour', h('span', { class: 'puce-nb' }, String(tous.filter((s) => (s.tour === 2 ? 2 : 1) === t).length)));
-    return puces[t];
-  }));
-  maj();
-  return h('div', { class: 'page' },
-    barreRetour('Sondages', 'presidentielle'),
-    h('div', { class: 'contenu' },
-      h('h1', { class: 'titre-page' }, 'Sondages'),
-      carteMoyenne(sond, parId, false),
-      h('section', { class: 'bloc' },
-        h('h2', { class: 'bloc-titre' }, 'Tous les sondages'),
-        h('p', { class: 'aide' }, 'Du plus récent au plus ancien. Une hypothèse testée = une carte.'),
-        filtres, zone, plus)));
-}
-
-function carteSondage(s, parId) {
-  const res = s.resultats && typeof s.resultats === 'object' ? Object.entries(s.resultats).filter(([, v]) => typeof v === 'number') : [];
-  res.sort((a, b) => b[1] - a[1]);
-  const terrain = s.terrain_debut && s.terrain_fin && s.terrain_debut !== s.terrain_fin
-    ? `Terrain du ${dateCourte(s.terrain_debut)} au ${dateCourte(s.terrain_fin)}`
-    : s.terrain_fin ? `Terrain le ${dateCourte(s.terrain_fin)}` : null;
-  return h('article', { class: 'carte carte-un-sondage' },
-    h('h3', { class: 'carte-titre petit' }, s.institut || 'Institut non précisé', s.commanditaire ? h('span', { class: 'gris' }, ' pour ', s.commanditaire) : null),
-    h('p', { class: 'carte-meta' }, [terrain, typeof s.echantillon === 'number' ? `${s.echantillon.toLocaleString('fr-FR')} personnes` : null, s.methode].filter(Boolean).join(' · ')),
-    s.hypothese ? h('p', { class: 'hypothese' }, h('strong', null, 'Hypothèse : '), s.hypothese) : null,
-    res.length ? h('ul', { class: 'resultats' }, res.map(([id, v]) => {
-      const c = parId.get(id);
-      return h('li', null, h('span', { class: 'point', style: { '--c': couleurSure(c && c.couleur) }, 'aria-hidden': 'true' }),
-        h('span', { class: 'res-nom' }, c ? (c.nom_court || deduireNomCourt(c.nom)) : id), h('span', { class: 'res-pct' }, pourcent(v)));
-    })) : null,
-    s.note ? h('p', { class: 'note' }, s.note) : null,
-    source(s.source, 'Source : '));
-}
-

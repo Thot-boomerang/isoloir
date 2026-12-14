@@ -2,10 +2,13 @@
 import { h, icone, idValide } from './outils.js';
 import { etat, viderMemoire } from './donnees.js';
 import { chargement, messageErreur } from './composants.js';
-import { vuePresidentielle, vueSondages } from './presidentielle.js';
+import { vuePresidentielle } from './presidentielle.js';
+import { vueSondages, vueGuideSondages } from './sondages.js';
 import { vueCandidat } from './candidat.js';
 import { vueArticle } from './article.js';
 import { vueGeopolitique, vueDossier } from './geopolitique.js';
+import { vueEchiquier } from './echiquier.js';
+import { vueComparateur } from './comparateur.js';
 
 // Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
 const ctx = { visitePrecedente: 0 };
@@ -14,10 +17,16 @@ try {
   localStorage.setItem('actu.derniereVisite', String(Date.now()));
 } catch { /* stockage indisponible */ }
 
+// `sous` : écran d'un sous-onglet (même place dans l'historique que les onglets).
 const ROUTES = [
-  { re: /^\/?$|^\/presidentielle$/, onglet: 'presidentielle', vue: () => vuePresidentielle(ctx), titre: 'Présidentielle' },
-  { re: /^\/geopolitique$/, onglet: 'geopolitique', vue: () => vueGeopolitique(), titre: 'Géopolitique' },
+  { re: /^\/?$|^\/presidentielle$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'essentiel'), titre: 'Présidentielle' },
+  { re: /^\/candidats$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'candidats'), titre: 'Candidats' },
+  { re: /^\/actu$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'actu'), titre: 'L’actu en détail' },
+  { re: /^\/geopolitique(?:\/([^/]+))?$/, onglet: 'geopolitique', sous: true, vue: (id) => vueGeopolitique(id), titre: 'Géopolitique' },
   { re: /^\/sondages$/, onglet: 'presidentielle', vue: () => vueSondages(), titre: 'Sondages' },
+  { re: /^\/guide-sondages$/, onglet: 'presidentielle', vue: () => vueGuideSondages(), titre: 'Comment lire les sondages' },
+  { re: /^\/comparateur$/, onglet: 'presidentielle', vue: () => vueComparateur(), titre: 'Comparateur' },
+  { re: /^\/echiquier$/, onglet: 'presidentielle', vue: () => vueEchiquier(), titre: 'Échiquier politique' },
   { re: /^\/candidat\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueCandidat({ id }), titre: 'Candidat' },
   { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
   { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueArticle({ id }), titre: 'Article' },
@@ -30,6 +39,7 @@ const ONGLETS = [
 const vue = document.getElementById('vue');
 const positions = new Map();
 let routeCourante = null;
+let routeAvant = null; // objet route de l'écran précédent
 let jeton = 0;
 let profondeur = -1;
 
@@ -57,7 +67,9 @@ function marquerOnglet(id) {
 
 async function afficher() {
   const chemin = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
-  if (routeCourante !== null) positions.set(routeCourante, window.scrollY);
+  const yAvant = window.scrollY;
+  const cheminQuitte = routeCourante;
+  if (routeCourante !== null) positions.set(routeCourante, yAvant);
   routeCourante = chemin;
   // Profondeur de l'entrée d'historique : le bouton « retour » de l'app ne fait history.back()
   // que s'il reste une page du site derrière (sinon, lien partagé ouvert directement : on va à l'onglet).
@@ -76,6 +88,8 @@ async function afficher() {
     return;
   }
   marquerOnglet(route.onglet);
+  const routeQuittee = routeAvant;
+  routeAvant = route;
   vue.replaceChildren(chargement());
   vue.setAttribute('aria-busy', 'true');
   try {
@@ -85,9 +99,17 @@ async function afficher() {
     if (res.onglet) marquerOnglet(res.onglet);
     vue.replaceChildren(noeud);
     const titre = noeud.querySelector('h1');
-    document.title = titre && !['Présidentielle', 'Géopolitique'].includes(titre.textContent) ? `${titre.textContent} · ACTU` : `ACTU · ${route.titre}`;
-    const estOnglet = route.onglet && (chemin === '/' || chemin === '/presidentielle' || chemin === '/geopolitique');
-    window.scrollTo(0, estOnglet ? (positions.get(chemin) || 0) : 0);
+    document.title = titre && !['Présidentielle', 'Géopolitique'].includes(titre.textContent) ? `${titre.textContent} · Isoloir` : `Isoloir · ${route.titre}`;
+    // Onglets et sous-onglets : on retrouve la position quittée (retour depuis un article).
+    // Passage d'un sous-onglet à son voisin : la barre des sous-onglets reste en haut si on l'avait dépassée.
+    let y = 0;
+    if (route.sous) {
+      const entete = noeud.querySelector('.entete');
+      if (routeQuittee && routeQuittee.sous && routeQuittee.onglet === route.onglet && cheminQuitte !== chemin && entete) {
+        y = Math.min(yAvant, entete.getBoundingClientRect().bottom + window.scrollY);
+      } else y = positions.get(chemin) || 0;
+    }
+    window.scrollTo(0, y);
   } catch (err) {
     if (n !== jeton) return;
     console.warn(err);

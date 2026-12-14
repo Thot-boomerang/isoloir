@@ -2,8 +2,18 @@
 import { h, icone, md, liste, source, listeSources, section, dateCourte, couleurSure, texteSur, INSTITUTIONS, LIBELLE_STATUT } from './outils.js';
 import * as D from './donnees.js';
 import { barreRetour, bulle, carteArticle, majLe, puceAncre, vide, deduireNomCourt } from './composants.js';
+import { blocPositionnement } from './echiquier.js';
 
 const VOTE = { pour: 'Pour', contre: 'Contre', abstention: 'Abstention', absent: 'Absent', partage: 'Partagé' };
+// Grands thèmes du programme (champ `axe`), dans l'ordre du contrat. `axe` absent ou inconnu = autres.
+export const AXES = [
+  { id: 'international', libelle: 'Politique étrangère et défense', icone: 'globe' },
+  { id: 'economie_emploi', libelle: 'Économie et emploi', icone: 'euro' },
+  { id: 'services_publics', libelle: 'Services publics', icone: 'batiment' },
+  { id: 'securite', libelle: 'Sécurité et justice', icone: 'bouclier' },
+  { id: 'ecologie', libelle: 'Écologie et énergie', icone: 'feuille' },
+  { id: 'autres', libelle: 'Autres sujets', icone: 'cases' },
+];
 const SENS = {
   meme_sens: { cle: 'meme', icone: 'egal', candidat: 'A voté dans le même sens', groupe: (g) => `Son groupe (${g}) a voté dans le même sens` },
   sens_contraire: { cle: 'contraire', icone: 'different', candidat: 'A voté en sens contraire', groupe: (g) => `Son groupe (${g}) a voté en sens contraire` },
@@ -39,13 +49,16 @@ export async function vueCandidat({ id }) {
   return h('div', { class: 'page fiche-candidat' },
     barreRetour(nomCourt, 'presidentielle'),
     h('header', { class: 'entete-candidat', style: { '--c': coul, '--t': texteSur(coul) } },
-      bulle(c, { taille: 'grande', lien: false }),
+      h('div', { class: 'entete-photo' },
+        bulle(c, { taille: 'grande', lien: false }),
+        c.photo_url && typeof c.photo_source === 'string' && c.photo_source.trim() ? h('p', { class: 'photo-source' }, c.photo_source) : null),
       h('div', { class: 'entete-candidat-texte' },
         h('h1', { class: 'titre-page' }, c.nom || nomCourt),
         c.parti ? h('p', { class: 'parti' }, c.parti) : null,
         h('p', { class: 'statut' }, h('span', { class: 'pastille pastille-statut' }, LIBELLE_STATUT[c.statut] || 'Statut inconnu')),
         c.declare_le ? h('p', { class: 'declare-le' }, 'Déclaration : ', dateCourte(c.declare_le, true)) : null)),
     h('div', { class: 'contenu' },
+      blocPositionnement(c),
       parrainages(c.parrainages),
       ancres.length > 1 ? h('nav', { class: 'puces-ancres', 'aria-label': 'Sections de la fiche' }, ancres.map(([idS, l]) => puceAncre(l, idS))) : null,
       sections.length ? sections : vide('Cette fiche est encore vide.'),
@@ -70,21 +83,39 @@ function frise(parcours) {
 // ---------- Programme : propositions et votes liés ----------
 
 function sectionProgramme(c) {
-  const themes = liste(c.programme).filter((t) => t && liste(t.propositions).length);
-  const repr = blocRepresentation(c.representation);
+  const parAxe = new Map(AXES.map((a) => [a.id, []]));
+  for (const t of liste(c.programme)) {
+    if (!t || !liste(t.propositions).length) continue;
+    parAxe.get(parAxe.has(t.axe) ? t.axe : 'autres').push(t);
+  }
+  const resumes = new Map(liste(c.axes).filter((a) => a && typeof a.resume === 'string').map((a) => [a.axe, a.resume]));
   return h('section', { class: 'bloc', id: 's-programme' },
     h('h2', { class: 'bloc-titre' }, 'Programme'),
-    h('p', { class: 'aide' }, 'Sous chaque proposition : ce qui a été voté au Parlement sur le même sujet.'),
-    repr,
-    themes.length ? themes.map((t) => {
+    h('p', { class: 'aide' }, 'Par grand thème. Sous chaque proposition : ce qui a été voté au Parlement sur le même sujet.'),
+    blocRepresentation(c.representation),
+    h('div', { class: 'axes' }, AXES.map((a) => blocAxe(a, parAxe.get(a.id), resumes.get(a.id)))));
+}
+
+/** Un grand thème : bloc repliable (icône, couleur, résumé, nombre de propositions), puis ses sous-thèmes. */
+function blocAxe(axe, themes, resume) {
+  const nb = themes.reduce((n, t) => n + liste(t.propositions).length, 0);
+  const tete = [
+    h('span', { class: 'axe-icone', 'aria-hidden': 'true' }, icone(axe.icone, 22)),
+    h('span', { class: 'axe-titre' }, axe.libelle),
+    h('span', { class: 'axe-nb' }, nb ? `${nb} proposition${nb > 1 ? 's' : ''}` : 'Pas de proposition connue'),
+  ];
+  if (!nb) return h('div', { class: `axe axe-${axe.id} axe-vide` }, h('div', { class: 'axe-tete' }, tete));
+  return h('details', { class: `axe axe-${axe.id}` },
+    h('summary', { class: 'axe-tete' }, tete,
+      h('span', { class: 'axe-chevron', 'aria-hidden': 'true' }, icone('suite', 20)),
+      resume ? h('span', { class: 'axe-resume' }, resume) : null),
+    h('div', { class: 'axe-corps' }, themes.map((t) => {
       const props = liste(t.propositions);
-      const det = h('details', { class: 'theme', open: true },
-        h('summary', null, h('span', { class: 'theme-titre' }, t.theme || 'Autres'),
-          h('span', { class: 'theme-nb' }, `${props.length} proposition${props.length > 1 ? 's' : ''}`),
-          h('span', { class: 'theme-chevron', 'aria-hidden': 'true' }, icone('suite', 20))),
-        h('div', { class: 'theme-corps' }, props.map(proposition)));
-      return det;
-    }) : vide('Aucune proposition connue pour le moment.'));
+      return h('div', { class: 'sous-theme' },
+        h('h3', { class: 'sous-theme-titre' }, t.theme || 'Autres',
+          h('span', { class: 'sous-theme-nb' }, ` · ${props.length} proposition${props.length > 1 ? 's' : ''}`)),
+        props.map(proposition));
+    })));
 }
 
 function blocRepresentation(r) {
@@ -121,7 +152,7 @@ function proposition(p) {
   else if (p.votes_verifies === true) blocVotes = h('p', { class: 'votes-statut verifie' }, 'Aucun vote connu sur ce sujet');
   else blocVotes = h('p', { class: 'votes-statut' }, 'Votes pas encore vérifiés');
   return h('article', { class: 'proposition' },
-    h('h3', { class: 'prop-titre' }, p.titre || 'Proposition'),
+    h('h4', { class: 'prop-titre' }, p.titre || 'Proposition'),
     p.detail ? md(p.detail, 'md prop-detail') : null,
     source(p.source, 'Source : '),
     h('div', { class: 'prop-votes' },

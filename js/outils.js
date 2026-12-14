@@ -57,6 +57,15 @@ const ICONES = {
   egal: ['M5 9h14', 'M5 15h14'],
   different: ['M5 9h14', 'M5 15h14', 'M16 5L8 19'],
   tilde: ['M4 13c2.5-3 5-3 8 0s5.5 3 8 0'],
+  euro: ['M18 7a6.5 6.5 0 1 0 0 10', 'M4 10h9', 'M4 14h9'],
+  batiment: ['M12 3l8 5H4z', 'M4 10h16', 'M6 10v8', 'M10 10v8', 'M14 10v8', 'M18 10v8', 'M3 21h18', 'M4 18h16'],
+  bouclier: ['M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z'],
+  feuille: ['M5 19C5 10 10 5 20 4c-1 10-6 15-15 15z', 'M5 19l8-8'],
+  cases: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
+  echiquier: ['M3 15h18', 'M3 12v6', 'M21 12v6', 'M12 13v4', 'M9 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z', 'M9 9v6'],
+  comparer: ['M4 6h10', 'M4 12h16', 'M4 18h7', 'M17 4v4', 'M9 10v4', 'M14 16v4'],
+  info: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M12 11v5', 'M12 8h.01'],
+  attention: ['M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', 'M12 9v4', 'M12 17h.01'],
   horsligne: ['M2 8.5a15 15 0 0 1 4-2.6', 'M10 5.1a15 15 0 0 1 12 3.4', 'M5 12.5a10 10 0 0 1 3.5-2', 'M15.5 10.6a10 10 0 0 1 3.5 1.9', 'M8.5 16a5 5 0 0 1 7 0', 'M12 20h.01', 'M3 3l18 18'],
 };
 
@@ -210,7 +219,7 @@ export function pourcent(v) {
 export function vignette(url, largeur) {
   if (typeof url !== 'string') return null;
   const m = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/([0-9a-f])\/([0-9a-f]{2})\/([^/?#]+)$/.exec(url);
-  if (!m) return /^https:\/\/upload\.wikimedia\.org\//.test(url) ? url : null;
+  if (!m) return /^https:\/\/(upload\.wikimedia\.org|raw\.githubusercontent\.com)\//.test(url) ? url : null;
   const ext = m[3].toLowerCase().split('.').pop();
   const suffixe = ext === 'svg' ? '.png' : (['tif', 'tiff', 'pdf', 'webm'].includes(ext) ? null : '');
   if (suffixe == null) return url;

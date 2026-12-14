@@ -1,7 +1,7 @@
 {
-  "name": "ACTU · Présidentielle et géopolitique",
-  "short_name": "ACTU",
-  "description": "La présidentielle 2027 et l'actualité géopolitique, sourcées, cinq fois par jour.",
+  "name": "Isoloir",
+  "short_name": "Isoloir",
+  "description": "La présidentielle 2027 et l'actualité géopolitique, sourcées, deux fois par jour.",
   "lang": "fr",
   "dir": "ltr",
   "id": "./",

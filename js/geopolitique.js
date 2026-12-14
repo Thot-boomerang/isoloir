@@ -1,39 +1,82 @@
 // Onglet Géopolitique et fiches pays / conflits (avec carte Leaflet).
 import { h, md, liste, listeSources, section, dateCourte } from './outils.js';
 import * as D from './donnees.js';
-import { enTete, libelleEdition, carteArticle, barreRetour, vide, majLe, puceAncre } from './composants.js';
+import { enTete, libelleEdition, carteArticle, barreRetour, vide, majLe, puceAncre, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
 
 const TYPES = { conflit: 'Conflit', pays: 'Pays', theme: 'Thème' };
 
-export async function vueGeopolitique() {
+// Sous-onglets : un par continent (valeurs `region` du contrat), puis « Monde » et « Positif ».
+// Un article ou une fiche sans `region` reconnue va dans « Monde ».
+const REGIONS = [
+  { id: 'europe', region: 'Europe', libelle: 'Europe', sur: 'l’Europe' },
+  { id: 'moyen-orient', region: 'Moyen-Orient', libelle: 'Moyen-Orient', sur: 'le Moyen-Orient' },
+  { id: 'afrique', region: 'Afrique', libelle: 'Afrique', sur: 'l’Afrique' },
+  { id: 'ameriques', region: 'Amériques', libelle: 'Amériques', sur: 'les Amériques' },
+  { id: 'asie', region: 'Asie', libelle: 'Asie', sur: 'l’Asie' },
+  { id: 'monde', region: 'Monde', libelle: 'Monde', sur: null },
+];
+const NB_EDITIONS_POSITIF = 6; // environ trois jours à deux éditions par jour
+const regionDe = (x) => (REGIONS.some((r) => r.region === x.region) ? x.region : 'Monde');
+
+export async function vueGeopolitique(sous) {
+  const choix = sous || 'europe';
+  const reg = REGIONS.find((r) => r.id === choix);
+  if (!reg && choix !== 'positif') throw new Error('absent');
   const [ed, index] = await Promise.all([D.derniereEdition(), D.siPossible(D.indexDossiers(), { dossiers: [] })]);
   const dossiers = liste(index.dossiers).filter((d) => d && d.id);
   const dossiersParId = new Map(dossiers.map((d) => [d.id, d]));
-  const articles = liste(ed.monde);
+  const articles = liste(ed.monde).filter((a) => a && a.id);
 
-  // Regroupe les fiches par région, dans l'ordre d'apparition de l'index.
-  const regions = new Map();
-  for (const d of dossiers) {
-    const r = d.region || 'Autres';
-    if (!regions.has(r)) regions.set(r, []);
-    regions.get(r).push(d);
+  const onglets = [
+    ...REGIONS.map((r) => ({ id: r.id, libelle: r.libelle, href: r.id === 'europe' ? '#/geopolitique' : `#/geopolitique/${r.id}`,
+      nb: articles.filter((a) => regionDe(a) === r.region).length })),
+    { id: 'positif', libelle: 'Positif', href: '#/geopolitique/positif' },
+  ];
+
+  let corps;
+  if (reg) {
+    const arts = articles.filter((a) => regionDe(a) === reg.region);
+    const fiches = dossiers.filter((d) => regionDe(d) === reg.region);
+    corps = [
+      h('section', { class: 'bloc', id: 'articles-monde' },
+        h('h2', { class: 'bloc-titre' }, 'Les articles'),
+        arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId })))
+          : vide(reg.sur ? `Pas d’article sur ${reg.sur} dans cette édition.` : 'Pas d’article de portée mondiale dans cette édition.')),
+      h('section', { class: 'bloc', id: 'fiches' },
+        h('h2', { class: 'bloc-titre' }, 'Fiches pays et conflits'),
+        fiches.length ? h('div', { class: 'grille-fiches' }, fiches.map(carteDossier))
+          : vide(reg.sur ? `Pas encore de fiche sur ${reg.sur}.` : 'Pas encore de fiche sur un sujet mondial.')),
+    ];
+  } else {
+    corps = await sectionPositif(dossiersParId);
   }
 
   return h('div', { class: 'page' },
     enTete({ surtitre: 'Monde', titre: 'Géopolitique', pastille: libelleEdition(ed), sombre: true }),
-    aideInstallation(),
-    h('nav', { class: 'puces-ancres', 'aria-label': 'Aller à' }, puceAncre('Articles', 'articles-monde'), puceAncre('Fiches pays et conflits', 'fiches')),
-    h('section', { class: 'bloc', id: 'articles-monde' },
-      h('h2', { class: 'bloc-titre' }, 'Les articles'),
-      articles.length ? h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId })))
-        : vide('Pas d’article monde dans cette édition.')),
-    h('section', { class: 'bloc', id: 'fiches' },
-      h('h2', { class: 'bloc-titre' }, 'Fiches pays et conflits'),
-      regions.size ? [...regions].map(([r, ds]) => h('div', { class: 'region' },
-        h('h3', { class: 'region-titre' }, r),
-        h('div', { class: 'grille-fiches' }, ds.map(carteDossier))))
-        : vide('Aucune fiche pour le moment.')));
+    sousOnglets(onglets, choix, { sombre: true, label: 'Continents' }),
+    reg && reg.id === 'europe' ? aideInstallation() : null,
+    corps);
+}
+
+/** Les bonnes nouvelles (`positif: true`) des éditions récentes, sans doublon, plus récentes d'abord. */
+async function sectionPositif(dossiersParId) {
+  const eds = await D.siPossible(D.editionsRecentes(NB_EDITIONS_POSITIF), []);
+  const vus = new Set();
+  const arts = [];
+  for (const e of eds) {
+    for (const a of [...liste(e.monde), ...liste(e.presidentielle)]) {
+      if (!a || a.positif !== true || !a.id || vus.has(a.id)) continue;
+      vus.add(a.id);
+      arts.push(a);
+    }
+  }
+  arts.sort((x, y) => (Date.parse(y.publie_le) || 0) - (Date.parse(x.publie_le) || 0));
+  return h('section', { class: 'bloc', id: 'positif' },
+    h('h2', { class: 'bloc-titre' }, 'Bonnes nouvelles'),
+    h('p', { class: 'aide' }, 'Actualités positives vérifiées et sourcées, dans les dernières éditions.'),
+    arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId })))
+      : vide('Pas de bonne nouvelle vérifiée dans les dernières éditions.'));
 }
 
 function carteDossier(d) {

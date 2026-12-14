@@ -1,4 +1,4 @@
-# ACTU — site web (iPhone et tout navigateur)
+# Isoloir — site web (iPhone et tout navigateur)
 
 Site statique pour les personnes qui ne peuvent pas installer l'APK. Il lit les mêmes données publiques que l'app
 (`Thot-boomerang/actu-editions`, format `docs/contrat-editions.md`), sans jeton, sans compte, sans notification.
@@ -18,7 +18,8 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 
 ## Navigation
 
-`#/` (Présidentielle), `#/geopolitique`, `#/sondages`, `#/candidat/<id>`, `#/dossier/<id>`, `#/article/<id>`.
+`#/` (Présidentielle · L'essentiel), `#/candidats`, `#/actu`, `#/geopolitique` (Europe), `#/geopolitique/<continent>`
+(`moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur`, `#/echiquier`, `#/candidat/<id>`, `#/dossier/<id>`, `#/article/<id>`.
 
 ## Publier sur GitHub Pages
 

@@ -15,7 +15,7 @@ export function barreRetour(titre, ongletParDefaut, sombre = false) {
 /** En-tête coloré des onglets. */
 export function enTete({ surtitre, titre, pastille, sombre }) {
   return h('header', { class: 'entete' + (sombre ? ' sombre' : '') },
-    h('p', { class: 'entete-marque' }, h('span', { class: 'logo-point', 'aria-hidden': 'true' }), 'ACTU', surtitre ? h('span', { class: 'entete-sur' }, ' · ', surtitre) : null),
+    h('p', { class: 'entete-marque' }, h('span', { class: 'logo-point', 'aria-hidden': 'true' }), h('span', { class: 'entete-nom' }, 'Isoloir'), surtitre ? h('span', { class: 'entete-sur' }, ' · ', surtitre) : null),
     h('h1', { class: 'entete-titre' }, titre),
     pastille ? h('p', { class: 'pastille pastille-entete' }, pastille) : null);
 }
@@ -94,4 +94,20 @@ export function puceAncre(libelle, cible) {
     const el = document.getElementById(cible);
     if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   } }, libelle);
+}
+
+/**
+ * Sous-onglets collants sous l'en-tête. Ce sont des liens : chaque sous-onglet a son adresse (le retour marche).
+ * `items` : [{ id, libelle, href, nb }]. Ils défilent horizontalement si la largeur manque.
+ */
+export function sousOnglets(items, actif, { sombre = false, label = 'Sous-onglets' } = {}) {
+  const rail = h('div', { class: 'sous-onglets-rail' }, items.map((i) => h('a', {
+    class: 'sous-onglet' + (typeof i.nb === 'number' && !i.nb ? ' vide-nb' : ''), href: i.href, 'aria-current': i.id === actif ? 'page' : null,
+  }, i.libelle, typeof i.nb === 'number' ? h('span', { class: 'sous-onglet-nb' }, String(i.nb)) : null)));
+  // Une fois affiché, l'onglet actif est ramené au centre de la barre s'il dépasse.
+  requestAnimationFrame(() => {
+    const a = rail.querySelector('[aria-current]');
+    if (a && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = a.offsetLeft - (rail.clientWidth - a.offsetWidth) / 2;
+  });
+  return h('nav', { class: 'sous-onglets' + (sombre ? ' sombre' : ''), 'aria-label': label }, rail);
 }
