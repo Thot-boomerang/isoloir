@@ -1,0 +1,123 @@
+// Point d'entrée : navigation par l'adresse (#/…), barre d'onglets, bandeau hors ligne, service worker.
+import { h, icone, idValide } from './outils.js';
+import { etat, viderMemoire } from './donnees.js';
+import { chargement, messageErreur } from './composants.js';
+import { vuePresidentielle, vueSondages } from './presidentielle.js';
+import { vueCandidat } from './candidat.js';
+import { vueArticle } from './article.js';
+import { vueGeopolitique, vueDossier } from './geopolitique.js';
+
+// Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
+const ctx = { visitePrecedente: 0 };
+try {
+  ctx.visitePrecedente = Number(localStorage.getItem('actu.derniereVisite')) || 0;
+  localStorage.setItem('actu.derniereVisite', String(Date.now()));
+} catch { /* stockage indisponible */ }
+
+const ROUTES = [
+  { re: /^\/?$|^\/presidentielle$/, onglet: 'presidentielle', vue: () => vuePresidentielle(ctx), titre: 'Présidentielle' },
+  { re: /^\/geopolitique$/, onglet: 'geopolitique', vue: () => vueGeopolitique(), titre: 'Géopolitique' },
+  { re: /^\/sondages$/, onglet: 'presidentielle', vue: () => vueSondages(), titre: 'Sondages' },
+  { re: /^\/candidat\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueCandidat({ id }), titre: 'Candidat' },
+  { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
+  { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueArticle({ id }), titre: 'Article' },
+];
+const ONGLETS = [
+  { id: 'presidentielle', libelle: 'Présidentielle', href: '#/', icone: 'urne' },
+  { id: 'geopolitique', libelle: 'Géopolitique', href: '#/geopolitique', icone: 'globe' },
+];
+
+const vue = document.getElementById('vue');
+const positions = new Map();
+let routeCourante = null;
+let jeton = 0;
+let profondeur = -1;
+
+// Barre d'onglets du bas.
+const liensOnglets = {};
+document.getElementById('onglets').replaceChildren(...ONGLETS.map((o) => {
+  liensOnglets[o.id] = h('a', { class: 'onglet', href: o.href },
+    h('span', { class: 'onglet-icone' }, icone(o.icone, 22)), h('span', { class: 'onglet-libelle' }, o.libelle));
+  liensOnglets[o.id].addEventListener('click', (e) => {
+    // Toucher l'onglet déjà ouvert remonte en haut de la page.
+    if (location.hash === o.href || (o.id === 'presidentielle' && (location.hash === '' || location.hash === '#/'))) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+  return liensOnglets[o.id];
+}));
+
+function marquerOnglet(id) {
+  for (const [cle, a] of Object.entries(liensOnglets)) {
+    if (cle === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  document.body.dataset.onglet = id;
+}
+
+async function afficher() {
+  const chemin = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
+  if (routeCourante !== null) positions.set(routeCourante, window.scrollY);
+  routeCourante = chemin;
+  // Profondeur de l'entrée d'historique : le bouton « retour » de l'app ne fait history.back()
+  // que s'il reste une page du site derrière (sinon, lien partagé ouvert directement : on va à l'onglet).
+  if (history.state && typeof history.state.p === 'number') profondeur = history.state.p;
+  else { profondeur += 1; history.replaceState({ p: profondeur }, ''); }
+
+  let route = null; let param = null;
+  for (const r of ROUTES) {
+    const m = r.re.exec(chemin);
+    if (m) { route = r; param = m[1]; break; }
+  }
+  const n = ++jeton;
+  if (!route || (param !== undefined && param !== null && !idValide(param))) {
+    marquerOnglet('presidentielle');
+    vue.replaceChildren(messageErreur(new Error('absent')));
+    return;
+  }
+  marquerOnglet(route.onglet);
+  vue.replaceChildren(chargement());
+  vue.setAttribute('aria-busy', 'true');
+  try {
+    const res = await route.vue(param);
+    if (n !== jeton) return;
+    const noeud = res instanceof Node ? res : res.noeud;
+    if (res.onglet) marquerOnglet(res.onglet);
+    vue.replaceChildren(noeud);
+    const titre = noeud.querySelector('h1');
+    document.title = titre && !['Présidentielle', 'Géopolitique'].includes(titre.textContent) ? `${titre.textContent} · ACTU` : `ACTU · ${route.titre}`;
+    const estOnglet = route.onglet && (chemin === '/' || chemin === '/presidentielle' || chemin === '/geopolitique');
+    window.scrollTo(0, estOnglet ? (positions.get(chemin) || 0) : 0);
+  } catch (err) {
+    if (n !== jeton) return;
+    console.warn(err);
+    vue.replaceChildren(messageErreur(err, () => { viderMemoire(); afficher(); }));
+    window.scrollTo(0, 0);
+  } finally {
+    if (n === jeton) vue.removeAttribute('aria-busy');
+  }
+}
+
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.addEventListener('hashchange', afficher);
+afficher();
+
+// Bandeau hors ligne / données d'exemple.
+const bandeau = document.getElementById('bandeau');
+function majBandeau() {
+  const horsLigne = etat.horsLigne || !navigator.onLine;
+  bandeau.hidden = !(horsLigne || etat.exemples);
+  bandeau.replaceChildren(...(horsLigne
+    ? [icone('horsligne', 16), h('span', null, 'Hors ligne · dernière édition enregistrée')]
+    : etat.exemples ? [h('span', null, 'Données d’exemple (test local)')] : []));
+}
+etat.ecouteurs.add(majBandeau);
+// Retour du réseau : on oublie les copies lues hors ligne, la prochaine page relira les données à jour.
+window.addEventListener('online', () => { etat.horsLigne = false; viderMemoire(); majBandeau(); });
+window.addEventListener('offline', majBandeau);
+majBandeau();
+
+// Lecture hors ligne : le service worker garde le site et les dernières données lues.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker non installé', e));
+}

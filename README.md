@@ -1,0 +1,32 @@
+# ACTU — site web (iPhone et tout navigateur)
+
+Site statique pour les personnes qui ne peuvent pas installer l'APK. Il lit les mêmes données publiques que l'app
+(`Thot-boomerang/actu-editions`, format `docs/contrat-editions.md`), sans jeton, sans compte, sans notification.
+
+- HTML, CSS et JavaScript simples (modules ES) : pas de npm, pas d'étape de build.
+- Seule dépendance externe : Leaflet 1.9.4 (unpkg, `integrity` SRI), chargé uniquement sur les fiches pays / conflits,
+  avec les tuiles OpenStreetMap.
+- Polices Inter et Bricolage Grotesque en woff2, réduites aux caractères latins (licence OFL dans `polices/`).
+- Lecture hors ligne : `sw.js` garde le site et les dernières données lues (2 éditions au plus).
+
+## Adresse des données
+
+Une seule constante : `SOURCE_DONNEES` dans `js/config.js`.
+Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
+`python3 -m http.server 8000`, puis `http://localhost:8000/web/?exemples`.
+`?aide` (en local seulement) force l'affichage du conseil « Partager → Sur l'écran d'accueil ».
+
+## Navigation
+
+`#/` (Présidentielle), `#/geopolitique`, `#/sondages`, `#/candidat/<id>`, `#/dossier/<id>`, `#/article/<id>`.
+
+## Publier sur GitHub Pages
+
+Copier **le contenu** de ce dossier `web/` (pas `README.md`, facultatif) à la racine de la branche publiée,
+dans le dépôt public de données ou dans un dépôt public dédié :
+`index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `polices/`, `icones/`.
+`sw.js` doit rester à côté d'`index.html` (il ne gère que son dossier).
+Dans le dépôt : Settings → Pages → Source « Deploy from a branch », branche et dossier choisis, puis « Enforce HTTPS ».
+
+Après une mise à jour du site, changer `VERSION` dans `sw.js` si la liste `SITE` a changé
+(sinon le service worker prend de toute façon la version réseau quand il y a du réseau).

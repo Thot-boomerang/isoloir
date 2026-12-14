@@ -1,0 +1,233 @@
+// Outils communs : construction du DOM sans innerHTML, Markdown simple, typographie, dates, liens.
+// Règle : toute donnée venue du dépôt passe par des nœuds texte (createTextNode), jamais par innerHTML.
+
+/** Typographie française : espace fine insécable avant « % : ; ! ? » et dans les guillemets. */
+export function typo(texte) {
+  return String(texte)
+    .replace(/[ \u00A0]+([%:;!?»])/g, '\u202F$1')
+    .replace(/«[ \u00A0]+/g, '«\u202F')
+    .replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202F'); // « 3 404 » : pas de coupure dans un nombre
+}
+
+/**
+ * Crée un élément. `props` : class, attributs simples, on<Evénement> (fonctions), style (objet de propriétés CSS).
+ * Les enfants texte deviennent des nœuds texte (donc échappés) ; null / false sont ignorés.
+ */
+export function h(tag, props, ...enfants) {
+  const el = tag.includes(':') ? document.createElementNS('http://www.w3.org/2000/svg', tag.split(':')[1]) : document.createElement(tag);
+  if (props) {
+    for (const [cle, val] of Object.entries(props)) {
+      if (val == null || val === false) continue;
+      if (cle === 'class') el.setAttribute('class', val);
+      else if (cle === 'style') for (const [p, v] of Object.entries(val)) el.style.setProperty(p, v);
+      else if (cle.startsWith('on') && typeof val === 'function') el.addEventListener(cle.slice(2).toLowerCase(), val);
+      else el.setAttribute(cle, val === true ? '' : String(val));
+    }
+  }
+  ajouter(el, enfants);
+  return el;
+}
+
+function ajouter(el, enfants) {
+  for (const e of enfants) {
+    if (e == null || e === false) continue;
+    if (Array.isArray(e)) ajouter(el, e);
+    else if (e instanceof Node) el.appendChild(e);
+    else el.appendChild(document.createTextNode(typo(e)));
+  }
+}
+
+/** Icône au trait (chemins SVG constants, jamais issus des données). */
+export function icone(nom, taille = 22) {
+  const chemins = ICONES[nom] || [];
+  const svg = h('svg:svg', { viewBox: '0 0 24 24', width: taille, height: taille, fill: 'none', stroke: 'currentColor',
+    'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'icone' });
+  for (const d of chemins) svg.appendChild(h('svg:path', { d }));
+  return svg;
+}
+const ICONES = {
+  urne: ['M4 10h16v10H4z', 'M8 10V4h8v6', 'M10 7h4'],
+  globe: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M3 12h18', 'M12 3c3 3.2 3 14.8 0 18', 'M12 3c-3 3.2-3 14.8 0 18'],
+  retour: ['M15 5l-7 7l7 7'],
+  suite: ['M9 5l7 7l-7 7'],
+  externe: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
+  loupe: ['M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z', 'M20 20l-4-4'],
+  fermer: ['M6 6l12 12', 'M18 6L6 18'],
+  partager: ['M12 3v12', 'M8 7l4-4l4 4', 'M5 12v8h14v-8'],
+  egal: ['M5 9h14', 'M5 15h14'],
+  different: ['M5 9h14', 'M5 15h14', 'M16 5L8 19'],
+  tilde: ['M4 13c2.5-3 5-3 8 0s5.5 3 8 0'],
+  horsligne: ['M2 8.5a15 15 0 0 1 4-2.6', 'M10 5.1a15 15 0 0 1 12 3.4', 'M5 12.5a10 10 0 0 1 3.5-2', 'M15.5 10.6a10 10 0 0 1 3.5 1.9', 'M8.5 16a5 5 0 0 1 7 0', 'M12 20h.01', 'M3 3l18 18'],
+};
+
+/** Lien externe : seulement https, nouvel onglet, sans transmettre la page d'origine. Sinon, simple texte. */
+export function lienExterne(url, ...contenu) {
+  if (typeof url === 'string' && /^https:\/\/[^\s]+$/i.test(url)) {
+    return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', class: 'lien-ext' }, ...contenu);
+  }
+  return h('span', null, ...contenu);
+}
+
+/** Une source `{ nom, url, date }` en une ligne. */
+export function source(s, prefixe) {
+  if (!s || typeof s !== 'object') return null;
+  const nom = s.nom || nomDomaine(s.url) || 'Source';
+  return h('p', { class: 'source' },
+    prefixe ? h('span', { class: 'source-pre' }, prefixe) : null,
+    lienExterne(s.url, nom),
+    s.date ? h('span', { class: 'source-date' }, ' · ', dateCourte(s.date)) : null);
+}
+
+export function listeSources(sources) {
+  const l = (Array.isArray(sources) ? sources : []).filter((s) => s && typeof s === 'object');
+  if (!l.length) return null;
+  return h('ul', { class: 'sources' }, l.map((s) => h('li', null, source(s))));
+}
+
+function nomDomaine(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+// ---------- Markdown simple : paragraphes, listes, gras, italique, liens https ----------
+
+/** Rend un Markdown simple en nœuds DOM. Tout le reste (HTML compris) est affiché comme du texte. */
+export function md(texte, classe = 'md') {
+  if (typeof texte !== 'string' || !texte.trim()) return null;
+  const racine = h('div', { class: classe });
+  const blocs = texte.replace(/\r\n?/g, '\n').split(/\n\s*\n/);
+  for (const bloc of blocs) {
+    const lignes = bloc.split('\n').filter((l) => l.trim());
+    if (!lignes.length) continue;
+    const puces = lignes.every((l) => /^\s*[-*•]\s+/.test(l));
+    const nums = lignes.every((l) => /^\s*\d+[.)]\s+/.test(l));
+    if (puces || nums) {
+      const liste = h(nums ? 'ol' : 'ul');
+      for (const l of lignes) liste.appendChild(h('li', null, enLigne(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ''))));
+      racine.appendChild(liste);
+    } else if (lignes.length === 1 && /^#{1,6}\s+/.test(lignes[0])) {
+      racine.appendChild(h('p', { class: 'md-titre' }, enLigne(lignes[0].replace(/^#{1,6}\s+/, ''))));
+    } else {
+      const p = h('p');
+      lignes.forEach((l, i) => {
+        if (i) p.appendChild(h('br'));
+        ajouter(p, [enLigne(l.replace(/^#{1,6}\s+/, ''))]);
+      });
+      racine.appendChild(p);
+    }
+  }
+  return racine;
+}
+
+/** Éléments en ligne : **gras**, *italique*, [texte](https://…). */
+function enLigne(t) {
+  const out = [];
+  const re = /\*\*(.+?)\*\*|\*(?!\s)(.+?)\*|\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g;
+  let dernier = 0; let m;
+  while ((m = re.exec(t))) {
+    if (m.index > dernier) out.push(t.slice(dernier, m.index));
+    if (m[1] != null) out.push(h('strong', null, enLigne(m[1])));
+    else if (m[2] != null) out.push(h('em', null, m[2]));
+    else out.push(lienExterne(m[4], m[3]));
+    dernier = re.lastIndex;
+  }
+  if (dernier < t.length) out.push(t.slice(dernier));
+  return out;
+}
+
+// ---------- Dates (heure de Paris) ----------
+
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** « 2026-12-14 » → « 14 déc. 2026 » ; « 2017 » ou « 2017-06 » restent lisibles ; une date-heure est ramenée à Paris. */
+export function dateCourte(s, longue = false) {
+  if (typeof s !== 'string') return '';
+  const mois = longue ? MOIS_LONGS : MOIS;
+  if (s.length > 10 && s.includes('T')) {
+    const p = partiesParis(s);
+    return p ? `${p.j} ${mois[p.m - 1]} ${p.a}` : s;
+  }
+  const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(s);
+  if (!m) return s;
+  if (!m[2]) return m[1];
+  if (!m[3]) return `${mois[+m[2] - 1] || ''} ${m[1]}`.trim();
+  return `${+m[3]} ${mois[+m[2] - 1]} ${m[1]}`;
+}
+
+/** Date-heure ISO → « 14 déc. à 16 h 40 » (heure de Paris). */
+export function dateHeure(iso, avecAnnee = false) {
+  const p = partiesParis(iso);
+  if (!p) return '';
+  return `${p.j} ${MOIS[p.m - 1]}${avecAnnee ? ' ' + p.a : ''} à ${p.h} h ${String(p.min).padStart(2, '0')}`;
+}
+
+export function heure(iso) {
+  const p = partiesParis(iso);
+  return p ? `${p.h} h ${String(p.min).padStart(2, '0')}` : '';
+}
+
+function partiesParis(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return null;
+  const f = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+  const o = {};
+  for (const x of f.formatToParts(d)) o[x.type] = x.value;
+  return { a: +o.year, m: +o.month, j: +o.day, h: +o.hour, min: +o.minute };
+}
+
+// ---------- Divers ----------
+
+/** Couleur `#RRGGBB` valide, sinon gris. */
+export function couleurSure(c) {
+  return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#777777';
+}
+
+/** Texte lisible (noir ou blanc) sur une couleur de fond. */
+export function texteSur(c) {
+  const v = couleurSure(c);
+  const lin = (i) => { const x = parseInt(v.slice(i, i + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin(1) + 0.7152 * lin(3) + 0.0722 * lin(5);
+  return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.05) ? '#FFFFFF' : '#111111';
+}
+
+export function sansAccents(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+export function initiales(nom) {
+  return String(nom || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join('');
+}
+
+export const idValide = (id) => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,120}$/.test(id);
+
+export const liste = (x) => (Array.isArray(x) ? x.filter((e) => e != null) : []);
+
+export function pourcent(v) {
+  return typeof v === 'number' && isFinite(v) ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u202F%` : '–';
+}
+
+/** Vignette Wikimedia (évite de télécharger la photo d'origine, parfois de plusieurs Mo). */
+export function vignette(url, largeur) {
+  if (typeof url !== 'string') return null;
+  const m = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/([0-9a-f])\/([0-9a-f]{2})\/([^/?#]+)$/.exec(url);
+  if (!m) return /^https:\/\/upload\.wikimedia\.org\//.test(url) ? url : null;
+  const ext = m[3].toLowerCase().split('.').pop();
+  const suffixe = ext === 'svg' ? '.png' : (['tif', 'tiff', 'pdf', 'webm'].includes(ext) ? null : '');
+  if (suffixe == null) return url;
+  return `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${m[2]}/${m[3]}/${largeur}px-${m[3]}${suffixe}`;
+}
+
+/** Section titrée ; rien si le contenu est vide (on masque l'absent). */
+export function section(titre, contenu, props = {}) {
+  const c = liste([].concat(contenu)).filter(Boolean);
+  if (!c.length) return null;
+  return h('section', { class: 'bloc ' + (props.class || ''), id: props.id },
+    h('h2', { class: 'bloc-titre' }, titre), c);
+}
+
+export const LIBELLE_STATUT = { declare: 'Candidature déclarée', pressenti: 'Candidature envisagée', retire: 'Candidature retirée' };
+export const LIBELLE_STATUT_PLURIEL = { declare: 'Déclarés', pressenti: 'Pressentis', retire: 'Retirés' };
+export const INSTITUTIONS = { AN: 'Assemblée nationale', Senat: 'Sénat', PE: 'Parlement européen' };
+export const RUBRIQUES = {
+  sondage: 'Sondage', discours: 'Discours', campagne: 'Campagne', programme: 'Programmes', coulisses: 'Potins', monde: 'Monde',
+};
