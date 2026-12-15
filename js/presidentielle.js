@@ -1,5 +1,5 @@
 // Onglet Présidentielle, en trois sous-onglets : L'essentiel (#/), Candidats (#/candidats), L'actu en détail (#/actu).
-import { h, icone, liste, sansAccents, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
+import { h, icone, liste, sansAccents, dateRelative, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
 import { enTete, libelleEdition, bulle, carteArticle, vide, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
@@ -119,6 +119,8 @@ function candidatsRecents(ed, depuis) {
 function blocEssentiel(ed) {
   const infos = liste(ed.essentiel).filter((i) => i && (i.titre || i.texte));
   if (!infos.length) return null;
+  // Date de chaque info : `date` (contrat du 15/12/2026), sinon le `publie_le` de l'article lié, sinon rien.
+  const publication = new Map([...liste(ed.presidentielle), ...liste(ed.monde)].filter((a) => a && a.id).map((a) => [a.id, a.publie_le]));
   const cle = 'actu.essentielFerme';
   const det = h('details', { class: 'essentiel' },
     h('summary', null,
@@ -126,8 +128,11 @@ function blocEssentiel(ed) {
       h('span', { class: 'essentiel-sous' }, `${infos.length} infos pour être à jour`),
       h('span', { class: 'essentiel-chevron', 'aria-hidden': 'true' }, icone('suite', 20))),
     h('ol', { class: 'essentiel-liste' }, infos.map((i, n) => {
+      const quand = dateRelative(i.date) ? i.date : (dateRelative(publication.get(i.article_id)) ? publication.get(i.article_id) : null);
       const contenu = [h('span', { class: 'essentiel-num', 'aria-hidden': 'true' }, String(n + 1)),
-        h('span', { class: 'essentiel-corps' }, h('strong', null, i.titre || ''), i.texte ? h('span', null, i.texte) : null)];
+        h('span', { class: 'essentiel-corps' }, h('strong', null, i.titre || ''),
+          quand ? h('time', { class: 'essentiel-date', datetime: quand }, dateRelative(quand)) : null,
+          i.texte ? h('span', { class: 'essentiel-texte' }, i.texte) : null)];
       return h('li', null, i.article_id && /^[a-z0-9-]+$/.test(i.article_id)
         ? h('a', { href: `#/article/${i.article_id}`, class: 'essentiel-lien' }, contenu, h('span', { class: 'essentiel-lire' }, 'Lire ', icone('suite', 16)))
         : h('div', { class: 'essentiel-lien' }, contenu));

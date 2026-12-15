@@ -1,5 +1,7 @@
 // Fiche candidat simple (refonte du 15/12/2026, docs/design.md) : pour quelqu'un qui ne connaît rien à la politique.
 // En-tête avec petite jauge, puis quatre onglets : Résumé, Promesses et votes, Casseroles, Parcours.
+// Candidat sans programme : fiche de présentation (contrat, « Fiche de présentation ») ; le Résumé range alors
+// ses `positions` sous les grands thèmes et la `bio` reste en tête du Parcours.
 // Chaque onglet a son adresse (#/candidat/<id>[/promesses[/<thème>]|/casseroles|/parcours]) : le retour marche.
 // Même mise en forme et même ordre pour chaque candidat (neutralité). Un champ absent est masqué ou remplacé
 // par la règle de déduction du contrat ; rien n'est deviné.
@@ -62,12 +64,14 @@ export async function vueCandidat({ id, onglet, axe }) {
   const nomCourt = c.nom_court || deduireNomCourt(c.nom);
   const base = `#/candidat/${c.id}`;
   const programme = programmeParAxe(c);
+  // Fiche de présentation : aucune proposition relevée dans le programme.
+  const presentation = ![...programme.values()].some((l) => l.length);
 
   let corps;
   if (actif === 'promesses') corps = ongletPromesses(c, programme, axe, base);
   else if (actif === 'casseroles') corps = blocCasseroles(c);
-  else if (actif === 'parcours') corps = ongletParcours(c);
-  else corps = ongletResume(c, programme, base, ed, dossiers);
+  else if (actif === 'parcours') corps = ongletParcours(c, presentation);
+  else corps = ongletResume(c, programme, base, ed, dossiers, presentation);
 
   return h('div', { class: 'page fiche-candidat' },
     barreRetour(nomCourt, 'presidentielle'),
@@ -130,6 +134,16 @@ function programmeParAxe(c) {
   return parAxe;
 }
 
+/** Map axe → positions valides (`axe` absent ou inconnu = autres), dans l'ordre du fichier. */
+function positionsParAxe(c) {
+  const parAxe = new Map(AXES.map((a) => [a.id, []]));
+  for (const p of liste(c.positions)) {
+    if (!p || typeof p !== 'object' || !(p.sujet || p.position)) continue;
+    parAxe.get(parAxe.has(p.axe) ? p.axe : 'autres').push(p);
+  }
+  return parAxe;
+}
+
 /**
  * La réponse « a-t-il déjà voté ce qu'il promet ? » : `bilan_votes` s'il est là, sinon la règle de déduction du contrat
  * (tous `meme_sens` → oui, ou oui_parti si tous viennent du groupe ; au moins un `sens_contraire` et aucun `meme_sens` → non ;
@@ -169,7 +183,7 @@ function phraseCalculee(rep, votes, repr) {
 
 // ---------- Onglet Résumé ----------
 
-function ongletResume(c, programme, base, ed, dossiers) {
+function ongletResume(c, programme, base, ed, dossiers, presentation) {
   const resumes = new Map(liste(c.axes).filter((a) => a && typeof a.resume === 'string' && a.resume.trim()).map((a) => [a.axe, a.resume]));
   const total = [...programme.values()].reduce((n, l) => n + l.length, 0);
   const dossiersParId = new Map(liste(dossiers && dossiers.dossiers).map((d) => [d.id, d]));
@@ -183,7 +197,7 @@ function ongletResume(c, programme, base, ed, dossiers) {
 
   return [
     c.en_bref ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'En bref'), md(c.en_bref, 'md en-bref')) : null,
-    h('section', { class: 'bloc-fiche' },
+    presentation ? blocPresentation(c) : h('section', { class: 'bloc-fiche' },
       h('h2', { class: 'titre-fiche' }, 'Son programme, thème par thème'),
       total ? [
         h('p', { class: 'aide' }, 'Touchez un thème : chaque promesse expliquée simplement, et si elle a déjà été votée au Parlement.'),
@@ -195,6 +209,42 @@ function ongletResume(c, programme, base, ed, dossiers) {
       h('a', { class: 'btn-comparer', href: '#/comparateur' }, icone('comparer', 20), 'Comparer avec un autre candidat'),
       btnSources, listeSrc),
   ];
+}
+
+/**
+ * Fiche de présentation (candidat sans programme) : la carte « Pas encore de programme officiel », puis ce qu'il ou elle
+ * a dit, rangé sous les grands thèmes dans l'ordre habituel, chaque position avec sa source.
+ */
+function blocPresentation(c) {
+  const parAxe = positionsParAxe(c);
+  const presents = AXES.filter((a) => parAxe.get(a.id).length);
+  const retire = c.statut === 'retire';
+  const carte = h('section', { class: 'bloc-fiche' }, h('div', { class: 'sans-programme' },
+    h('span', { class: 'sans-programme-icone', 'aria-hidden': 'true' }, icone('info', 20)),
+    h('div', { class: 'sans-programme-texte' },
+      h('p', { class: 'sans-programme-titre' }, retire ? 'Pas de programme' : 'Pas encore de programme officiel'),
+      h('p', null, retire
+        ? 'Cette candidature a été retirée. Aucun programme n’a été relevé.'
+        : presents.length
+          ? 'Aucun programme complet n’a été publié pour l’instant. Voici ce qui a été dit en public, thème par thème, avec la source.'
+          : 'Aucun programme complet n’a été publié pour l’instant, et aucune prise de position n’a encore été relevée.'))));
+  if (!presents.length) return carte;
+  const absents = AXES.filter((a) => a.id !== 'autres' && !parAxe.get(a.id).length).map((a) => a.libelle);
+  return [carte, h('section', { class: 'bloc-fiche' },
+    h('h2', { class: 'titre-fiche' }, 'Ce qu’il ou elle a dit, thème par thème'),
+    h('p', { class: 'aide' }, 'Tiré de ses déclarations, entretiens, tribunes ou de son site. Ce ne sont pas encore des promesses de programme.'),
+    h('div', { class: 'positions-axes' }, presents.map((a) => h('div', { class: `positions-axe axe-${a.id}` },
+      h('h3', { class: 'positions-axe-titre' }, h('span', { class: 'theme-icone', 'aria-hidden': 'true' }, icone(a.icone, 18)), a.libelle),
+      h('div', { class: 'positions-liste' }, parAxe.get(a.id).map(cartePosition))))),
+    absents.length ? h('p', { class: 'positions-absents' }, 'Rien de relevé pour l’instant sur : ', absents.join(', ').toLowerCase(), '.') : null)];
+}
+
+function cartePosition(p) {
+  return h('article', { class: 'position-carte' },
+    p.sujet ? h('h4', { class: 'position-sujet' }, p.sujet) : null,
+    p.position ? md(p.position, 'md position-texte') : null,
+    p.evolution ? h('p', { class: 'evolution' }, h('strong', null, 'Évolution : '), p.evolution) : null,
+    sourceMini(p.source));
 }
 
 /** Carte d'un grand thème : icône, titre, résumé (ou les premières promesses), bilan des votes en pastilles. */
@@ -244,7 +294,11 @@ function toutesLesSources(c) {
 
 function ongletPromesses(c, programme, slug, base) {
   const presents = AXES.filter((a) => programme.get(a.id).length);
-  if (!presents.length) return [vide('Programme pas encore renseigné : aucune proposition relevée pour l’instant.')];
+  if (!presents.length) {
+    const nbPositions = liste(c.positions).filter((p) => p && typeof p === 'object' && (p.sujet || p.position)).length;
+    return [h('p', { class: 'vide' }, c.statut === 'retire' ? 'Candidature retirée : aucun programme relevé.' : 'Pas encore de programme officiel.',
+      nbPositions ? [' Ses prises de position connues sont dans le ', h('a', { href: base }, 'Résumé'), '.'] : null)];
+  }
   const a = presents.find((x) => x.slug === slug) || presents[0];
   const items = programme.get(a.id);
   return [
@@ -318,7 +372,7 @@ function carteVote(v) {
 
 // ---------- Onglet Parcours ----------
 
-function ongletParcours(c) {
+function ongletParcours(c, presentation) {
   const parcours = liste(c.parcours).filter((e) => e && e.fonction);
   const r = c.representation && typeof c.representation === 'object' ? c.representation : null;
   const blocs = [
@@ -340,7 +394,8 @@ function ongletParcours(c) {
         VOTE[v.vote] ? h('span', { class: `vote-pastille vote-${v.vote}` }, VOTE[v.vote]) : null,
         h('span', { class: 'vote-quand' }, [v.date ? dateCourte(v.date) : null, LIEU[v.institution] || v.institution].filter(Boolean).join(' · '))),
       h('p', null, v.texte), v.explication ? h('p', { class: 'gris' }, v.explication) : null, sourceMini(v.source)]),
-    listeSimple('Ses positions', liste(c.positions).filter((p) => p && (p.sujet || p.position)), (p) => [
+    // Sans programme, les positions sont déjà dans le Résumé, rangées par grand thème.
+    presentation ? null : listeSimple('Ses positions', liste(c.positions).filter((p) => p && (p.sujet || p.position)), (p) => [
       p.sujet ? h('h3', { class: 'sous-titre' }, p.sujet) : null, p.position ? md(p.position) : null,
       p.evolution ? h('p', { class: 'evolution' }, h('strong', null, 'Évolution : '), p.evolution) : null, sourceMini(p.source)]),
     c.photo_url && typeof c.photo_source === 'string' && c.photo_source.trim() ? h('p', { class: 'photo-credit' }, 'Photo : ', c.photo_source) : null,

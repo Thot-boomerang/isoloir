@@ -187,6 +187,29 @@ export function dateHeure(iso, avecAnnee = false) {
   return `${p.j} ${MOIS[p.m - 1]}${avecAnnee ? ' ' + p.a : ''} à ${p.h} h ${String(p.min).padStart(2, '0')}`;
 }
 
+/**
+ * Date d'une info, relative au jour présent, en heure de Paris : « Aujourd'hui, 9 h 40 », « Hier, 18 h »,
+ * « Le 12 déc., 9 h 40 », « Le 3 mars 2025 » (année seulement si ce n'est pas l'année en cours).
+ * Accepte une date-heure ISO avec fuseau ou une date seule `AAAA-MM-JJ` (alors sans heure). Vide si illisible.
+ */
+export function dateRelative(s, maintenant = new Date()) {
+  if (typeof s !== 'string') return '';
+  let p;
+  const seule = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (seule) p = { a: +seule[1], m: +seule[2], j: +seule[3] };
+  else if (s.includes('T')) p = partiesParis(s);
+  if (!p || !(p.m >= 1 && p.m <= 12 && p.j >= 1 && p.j <= 31)) return '';
+  const auj = partiesParis(maintenant.toISOString());
+  const ecart = Math.round((Date.UTC(auj.a, auj.m - 1, auj.j) - Date.UTC(p.a, p.m - 1, p.j)) / 86400000);
+  const h = seule ? '' : `${p.h} h${p.min ? ' ' + String(p.min).padStart(2, '0') : ''}`;
+  let jour;
+  if (ecart === 0) jour = 'Aujourd’hui';
+  else if (ecart === 1) jour = 'Hier';
+  else if (ecart === -1) jour = 'Demain';
+  else jour = `Le ${p.j === 1 ? '1er' : p.j} ${MOIS[p.m - 1]}${p.a !== auj.a ? ' ' + p.a : ''}`;
+  return h ? `${jour}, ${h}` : jour;
+}
+
 export function heure(iso) {
   const p = partiesParis(iso);
   return p ? `${p.h} h ${String(p.min).padStart(2, '0')}` : '';

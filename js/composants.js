@@ -1,5 +1,5 @@
 // Briques d'interface partagées entre les écrans.
-import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCourte, liste, RUBRIQUES } from './outils.js';
+import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCourte, dateRelative, liste, RUBRIQUES } from './outils.js';
 
 /** Barre du haut des écrans de détail : bouton retour et titre court. */
 export function barreRetour(titre, ongletParDefaut, sombre = false) {
@@ -59,8 +59,8 @@ export function carteArticle(a, { candidatsParId, dossiersParId } = {}) {
     a.chapo ? h('p', { class: 'carte-chapo' }, a.chapo) : null,
     dossiers.length ? h('p', { class: 'carte-fiches' }, 'Fiche : ', dossiers.map((d, i) => [i ? ', ' : '', d.titre])) : null,
     h('p', { class: 'carte-meta' },
-      a.publie_le ? dateHeure(a.publie_le) : null,
-      a.publie_le && nbSources ? ' · ' : null,
+      a.publie_le && dateRelative(a.publie_le) ? h('time', { datetime: a.publie_le }, dateRelative(a.publie_le)) : null,
+      a.publie_le && dateRelative(a.publie_le) && nbSources ? ' · ' : null,
       nbSources ? `${nbSources} source${nbSources > 1 ? 's' : ''}` : null));
 }
 

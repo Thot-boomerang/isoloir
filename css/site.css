@@ -162,6 +162,7 @@ a.essentiel-lien:active { background: rgba(0, 0, 0, .06); }
 .essentiel-num { font: 800 20px/1.1 var(--titre); }
 .essentiel-corps { display: grid; gap: 3px; font-size: 14.5px; }
 .essentiel-corps strong { font: 700 16.5px/1.25 var(--titre); }
+.essentiel-date { font: 500 12.5px/1.3 var(--corps); color: var(--gris); margin-top: -1px; }
 .essentiel-lire { grid-column: 2; display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: 13px; color: #3b2f00; }
 
 /* ---------- Cartes d'articles (une couleur = une rubrique) ---------- */
@@ -715,6 +716,43 @@ a.theme-carte:active { background: #FAFAFD; }
   .page-large { --largeur: 1100px; }
   .sujet-cartes { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .comp-ensemble { max-width: 720px; }
+}
+
+/* ---------- Fiche de présentation (candidat sans programme, 15/12/2026) ---------- */
+.sans-programme { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1.5px dashed #BBBBBB; border-radius: 20px; padding: 14px 16px; }
+.sans-programme-icone { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: #F1ECFF; color: var(--primaire); }
+.sans-programme-texte { flex: 1; min-width: 0; display: grid; gap: 3px; font-size: 14px; color: #333; }
+.sans-programme-titre { font: 700 17px/1.25 var(--titre); color: #111; }
+.positions-axes { display: grid; gap: 18px; }
+.positions-axe { display: grid; gap: 8px; }
+.positions-axe-titre { display: flex; align-items: center; gap: 10px; font: 700 17px/1.2 var(--corps); }
+.positions-axe-titre .theme-icone { width: 34px; height: 34px; border-radius: 11px; }
+.positions-liste { display: grid; gap: 10px; }
+.position-carte {
+  background: #fff; border: 1px solid #E6E5EE; border-left: 4px solid var(--at); border-radius: 8px 18px 18px 8px; padding: 12px 14px;
+  display: grid; gap: 6px; box-shadow: 0 1px 2px rgba(20, 10, 80, .04);
+}
+.position-sujet { font: 700 16px/1.25 var(--titre); letter-spacing: -.1px; }
+.position-texte { font-size: 14.5px; line-height: 1.45; color: #222; }
+.positions-absents { font-size: 13px; color: var(--gris); margin-top: 16px; }
+
+/* ---------- Texte justifié (docs/design.md, 15/12/2026) ----------
+   Seulement les paragraphes de lecture. Titres, étiquettes, boutons, puces, légendes et sources restent à gauche.
+   La coupure des mots suit la langue du document (lang="fr"). Mesuré à 360 px : sous 300 px de large (encadrés
+   « En clair », bande de réponse, cartes sur petit écran), une ligne de trois ou quatre mots s'étire en grands trous
+   que la coupure ne rattrape pas. Le texte n'est donc justifié que si son bloc fait au moins 300 px (requête de conteneur) :
+   chaque bloc qui porte ces paragraphes est un conteneur. Sans requêtes de conteneur, tout reste à gauche. */
+.md, .en-clair, .theme-carte, .reponse-texte, .vote-carte, .casserole, .carte-article, .entete-article, .essentiel-corps,
+.sujet-tete, .sujet-carte, .comp-question, .comp-reponse, .placement-detail, .position-carte, .liste-simple > li, .sans-programme-texte {
+  container-type: inline-size;
+}
+.guide-intro > .md { flex: 1; min-width: 0; }
+@container (min-width: 240px) {
+  .md p:not(.md-titre), .en-clair p:not(.en-clair-etiquette), .theme-resume, .reponse-phrase, .vote-clair,
+  .casserole-clair, .casserole-reponse, .chapo, .carte-chapo, .essentiel-texte,
+  .sujet-contexte, .sujet-precision, .comp-contexte, .comp-precision, .placement-explication, .evolution, .sans-programme-texte > p:not(.sans-programme-titre) {
+    text-align: justify; -webkit-hyphens: auto; hyphens: auto;
+  }
 }
 
 /* ---------- Chargement ---------- */
