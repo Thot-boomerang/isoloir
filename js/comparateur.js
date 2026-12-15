@@ -1,13 +1,14 @@
 // Comparateur question par question (#/comparateur), d'après `candidats/comparateur.json`.
-// La même question pour chaque candidat, les réponses sur une même échelle, chacune avec sa source.
-// Neutralité : par défaut tous les candidats ; même mise en forme pour chacun ; ordre de l'index.
-import { h, icone, liste, source, dateCourte, sansAccents, couleurSure, INSTITUTIONS } from './outils.js';
+// Deux présentations : « Par sujet » (par défaut, 15/12/2026) — un sujet, sa question, puis une carte par candidat
+// rangée sous l'option qu'il défend — et « Vue d'ensemble » — toutes les questions, les réponses sur une même échelle.
+// Neutralité : tous les candidats ; même mise en forme pour chacun ; ordre de l'index.
+import { h, icone, liste, source, sourceMini, dateCourte, sansAccents, couleurSure, INSTITUTIONS } from './outils.js';
 import * as D from './donnees.js';
 import { barreRetour, bulle, vide, majLe, deduireNomCourt } from './composants.js';
 import { AXES } from './candidat.js';
 
 const MAX_CHOIX = 4;
-const etat = { mode: 'tous', choix: [], axe: 'tous', texte: '' };
+const etat = { vue: 'sujet', mode: 'tous', choix: [], axe: 'tous', texte: '', sujetAxe: null, qid: null };
 const VOTE = { pour: 'pour', contre: 'contre', abstention: 'abstention', absent: 'absent', partage: 'partagé' };
 
 const nomCourt = (c) => c.nom_court || deduireNomCourt(c.nom);
@@ -98,13 +99,131 @@ export async function vueComparateur() {
   if (etat.axe !== 'tous' && !axesPresents.some((a) => a.id === etat.axe)) etat.axe = 'tous';
   maj();
 
-  return h('div', { class: 'page' },
+  // Choix de la présentation : « Par sujet » ou « Vue d'ensemble ».
+  const ensemble = h('div', { class: 'comp-ensemble' },
+    h('p', { class: 'aide' }, 'Toutes les questions, avec la position de chaque candidat sur une même échelle.'),
+    barreMode, zoneChoix, barreAxe, zone);
+  const parSujet = vueParSujet(questions, candidats);
+  const boutonsVue = {};
+  const majVue = () => {
+    ensemble.hidden = etat.vue !== 'ensemble';
+    parSujet.hidden = etat.vue !== 'sujet';
+    for (const [v, b] of Object.entries(boutonsVue)) b.setAttribute('aria-pressed', String(etat.vue === v));
+  };
+  const barreVue = h('div', { class: 'choix-vue', role: 'group', 'aria-label': 'Présentation' },
+    [['sujet', 'Par sujet'], ['ensemble', 'Vue d’ensemble']].map(([v, l]) => {
+      boutonsVue[v] = h('button', { class: 'choix-vue-bouton', type: 'button', onclick: () => { etat.vue = v; majVue(); } }, l);
+      return boutonsVue[v];
+    }));
+  majVue();
+
+  return h('div', { class: 'page page-large comparateur' },
     entete[0],
     h('div', { class: 'contenu' },
       entete[1],
-      h('p', { class: 'aide' }, 'La même question posée à chaque candidat, avec la source de sa réponse.'),
-      barreMode, zoneChoix, barreAxe, zone,
+      barreVue, parSujet, ensemble,
       majLe(comp.mis_a_jour)));
+}
+
+// ---------- Vue « Par sujet » ----------
+
+/** Puces des grands thèmes, puis des sujets du thème, puis la question choisie. */
+function vueParSujet(questions, candidats) {
+  const axesPresents = AXES.filter((a) => questions.some((q) => axeDe(q) === a.id));
+  if (!axesPresents.some((a) => a.id === etat.sujetAxe)) etat.sujetAxe = axesPresents[0].id;
+  const zone = h('div', { class: 'sujet-zone' });
+  const barreSujets = h('div', { class: 'puces-sujets', role: 'group', 'aria-label': 'Sujet' });
+  const pucesAxe = {};
+  let pucesSujet = {};
+
+  const majQuestion = () => {
+    for (const [id, b] of Object.entries(pucesSujet)) b.setAttribute('aria-pressed', String(etat.qid === id));
+    zone.replaceChildren(blocSujet(questions.find((q) => q.id === etat.qid), candidats));
+  };
+  const majAxe = () => {
+    for (const [id, b] of Object.entries(pucesAxe)) b.setAttribute('aria-pressed', String(etat.sujetAxe === id));
+    const qs = questions.filter((q) => axeDe(q) === etat.sujetAxe);
+    if (!qs.some((q) => q.id === etat.qid)) etat.qid = qs[0].id;
+    // Deux questions sur le même sujet : la puce prend le texte de la question.
+    const doublons = new Set(qs.map((q) => q.sujet).filter((x, i, t) => x && t.indexOf(x) !== i));
+    pucesSujet = {};
+    barreSujets.replaceChildren(...qs.map((q) => {
+      pucesSujet[q.id] = h('button', { class: 'puce puce-sujet', type: 'button', onclick: () => { etat.qid = q.id; majQuestion(); } },
+        q.sujet && !doublons.has(q.sujet) ? q.sujet : q.question);
+      return pucesSujet[q.id];
+    }));
+    majQuestion();
+  };
+  const barreAxes = h('div', { class: 'filtres', role: 'group', 'aria-label': 'Grand thème' }, axesPresents.map((a) => {
+    pucesAxe[a.id] = h('button', { class: `puce filtre puce-axe axe-${a.id}`, type: 'button', onclick: () => { etat.sujetAxe = a.id; majAxe(); } },
+      h('span', { class: 'puce-axe-icone', 'aria-hidden': 'true' }, icone(a.icone, 16)), a.court || a.libelle);
+    return pucesAxe[a.id];
+  }));
+  majAxe();
+  return h('div', { class: 'comp-par-sujet' },
+    h('p', { class: 'aide' }, 'Choisissez un sujet : qui propose quoi, en une phrase, avec la source.'),
+    barreAxes, barreSujets, zone);
+}
+
+/** Une question : intitulé, contexte, puis les cartes des candidats rangées par option ; en bas, ceux sans proposition connue. */
+function blocSujet(q, candidats) {
+  const options = liste(q.options).filter((o) => o && o.id);
+  const optionsParId = new Map(options.map((o) => [o.id, o]));
+  const lignes = candidats.map((c) => {
+    const r = reponseDe(q, c.id);
+    return { c, r, statut: statutDe(q, r, optionsParId) };
+  });
+  const groupe = (titre, l, option, classe = '') => h('section', { class: `sujet-groupe ${classe}` },
+    h('h3', { class: 'sujet-option' }, h('span', null, titre),
+      h('span', { class: 'sujet-option-nb' }, l.length ? `${l.length} candidat${l.length > 1 ? 's' : ''}` : 'Aucun candidat')),
+    l.length ? h('div', { class: 'sujet-cartes' }, l.map((x) => carteSujet(x, option))) : null);
+  const ambigus = lignes.filter((l) => l.statut === 'ambigu');
+  // Candidats retirés : montrés s'ils ont une réponse, mais pas dans la liste « sans proposition ».
+  const sans = lignes.filter((l) => (l.statut === 'sans_position' || l.statut === 'non_verifie') && l.c.statut !== 'retire');
+
+  return h('article', { class: `sujet axe-${axeDe(q)}` },
+    h('div', { class: 'sujet-tete' },
+      q.sujet ? h('p', { class: 'etiquette sujet-etiquette' }, q.sujet) : null,
+      h('h2', { class: 'sujet-question' }, q.question),
+      q.contexte ? h('p', { class: 'sujet-contexte' }, q.contexte) : null,
+      q.contexte ? sourceMini(q.source_contexte) : null),
+    options.map((o) => groupe(o.libelle || o.id, lignes.filter((l) => l.statut === 'position' && l.r.option === o.id), o)),
+    ambigus.length ? groupe('Position pas tranchée', ambigus, null, 'sujet-ambigu') : null,
+    sans.length ? h('section', { class: 'sujet-sans' },
+      h('h3', { class: 'sujet-option' }, h('span', null, 'Pas de proposition connue à ce jour'),
+        h('span', { class: 'sujet-option-nb' }, `${sans.length} candidat${sans.length > 1 ? 's' : ''}`)),
+      h('p', { class: 'aide' }, 'Ne se sont pas prononcés, ou leur position n’a pas encore été cherchée.'),
+      h('div', { class: 'sujet-sans-bulles' }, sans.map((l) => bulle(l.c, { taille: 'mini' })))) : null);
+}
+
+/** Carte d'un candidat : bandeau de la couleur du parti, photo, nom, sa proposition en une phrase, « Lire la suite ». */
+function carteSujet({ c, r }, option) {
+  const formulation = typeof r.formulation === 'string' && r.formulation.trim() ? r.formulation : null;
+  const precision = typeof r.precision === 'string' && r.precision.trim() ? r.precision : null;
+  const v = r.vote && typeof r.vote === 'object' ? r.vote : null;
+  // Sans `formulation` : le libellé de l'option, et la précision tout de suite dessous.
+  const suite = [
+    formulation && precision ? h('p', { class: 'sujet-precision' }, precision) : null,
+    sourceMini(r.source),
+    v ? blocVoteSujet(v) : null,
+  ].filter(Boolean);
+  const libelleSuite = formulation && precision ? 'Lire la suite' : v ? 'Source et vote' : 'Source';
+  return h('div', { class: 'sujet-carte', style: { '--c': couleurSure(c.couleur) } },
+    h('a', { class: 'sujet-qui', href: `#/candidat/${c.id}` }, bulle(c, { taille: 'tete', lien: false }), h('span', { class: 'sujet-nom' }, nomCourt(c))),
+    h('p', { class: 'sujet-formulation' }, formulation || (option ? option.libelle || option.id : 'Position pas tranchée')),
+    !formulation && precision ? h('p', { class: 'sujet-precision' }, precision) : null,
+    suite.length ? h('details', { class: 'sujet-suite' },
+      h('summary', null, libelleSuite, icone('suite', 16)), h('div', { class: 'sujet-suite-corps' }, suite)) : null);
+}
+
+function blocVoteSujet(v) {
+  const quand = [v.date ? dateCourte(v.date) : null, INSTITUTIONS[v.institution] || v.institution].filter(Boolean).join(' · ');
+  const texte = typeof v.en_clair === 'string' && v.en_clair.trim() ? v.en_clair : v.texte;
+  return h('div', { class: 'sujet-vote' },
+    h('p', null, h('strong', null, v.qui === 'groupe' ? `Les élus de son parti${v.groupe ? ` (${v.groupe})` : ''} ont voté ` : 'A voté ',
+      VOTE[v.vote] || 'sans vote connu'), texte ? [' : ', texte] : null),
+    quand ? h('p', { class: 'vote-meta' }, quand) : null,
+    sourceMini(v.source));
 }
 
 const axeDe = (q) => (AXES.some((a) => a.id === q.axe) ? q.axe : 'autres');

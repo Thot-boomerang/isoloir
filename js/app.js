@@ -9,6 +9,7 @@ import { vueArticle } from './article.js';
 import { vueGeopolitique, vueDossier } from './geopolitique.js';
 import { vueEchiquier } from './echiquier.js';
 import { vueComparateur } from './comparateur.js';
+import { vueCasseroles } from './casseroles.js';
 
 // Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
 const ctx = { visitePrecedente: 0 };
@@ -18,6 +19,7 @@ try {
 } catch { /* stockage indisponible */ }
 
 // `sous` : écran d'un sous-onglet (même place dans l'historique que les onglets).
+// `groupe` : écrans voisins entre lesquels la barre des sous-onglets reste en haut (par défaut : l'onglet du bas).
 const ROUTES = [
   { re: /^\/?$|^\/presidentielle$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'essentiel'), titre: 'Présidentielle' },
   { re: /^\/candidats$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'candidats'), titre: 'Candidats' },
@@ -27,7 +29,9 @@ const ROUTES = [
   { re: /^\/guide-sondages$/, onglet: 'presidentielle', vue: () => vueGuideSondages(), titre: 'Comment lire les sondages' },
   { re: /^\/comparateur$/, onglet: 'presidentielle', vue: () => vueComparateur(), titre: 'Comparateur' },
   { re: /^\/echiquier$/, onglet: 'presidentielle', vue: () => vueEchiquier(), titre: 'Échiquier politique' },
-  { re: /^\/candidat\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueCandidat({ id }), titre: 'Candidat' },
+  { re: /^\/casseroles$/, onglet: 'presidentielle', vue: () => vueCasseroles(), titre: 'Casseroles' },
+  { re: /^\/candidat\/([^/]+)(?:\/(promesses|casseroles|parcours)(?:\/([^/]+))?)?$/, onglet: 'presidentielle', sous: true, groupe: (id) => `candidat:${id}`,
+    vue: (id, onglet, axe) => vueCandidat({ id, onglet, axe }), titre: 'Candidat' },
   { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
   { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueArticle({ id }), titre: 'Article' },
 ];
@@ -39,7 +43,7 @@ const ONGLETS = [
 const vue = document.getElementById('vue');
 const positions = new Map();
 let routeCourante = null;
-let routeAvant = null; // objet route de l'écran précédent
+let routeAvant = null; // groupe de sous-onglets de l'écran précédent (null hors sous-onglets)
 let jeton = 0;
 let profondeur = -1;
 
@@ -76,24 +80,25 @@ async function afficher() {
   if (history.state && typeof history.state.p === 'number') profondeur = history.state.p;
   else { profondeur += 1; history.replaceState({ p: profondeur }, ''); }
 
-  let route = null; let param = null;
+  let route = null; let params = [];
   for (const r of ROUTES) {
     const m = r.re.exec(chemin);
-    if (m) { route = r; param = m[1]; break; }
+    if (m) { route = r; params = m.slice(1); break; }
   }
   const n = ++jeton;
-  if (!route || (param !== undefined && param !== null && !idValide(param))) {
+  if (!route || params.some((x) => x !== undefined && x !== null && !idValide(x))) {
     marquerOnglet('presidentielle');
     vue.replaceChildren(messageErreur(new Error('absent')));
     return;
   }
   marquerOnglet(route.onglet);
-  const routeQuittee = routeAvant;
-  routeAvant = route;
+  const groupeQuitte = routeAvant;
+  const groupe = route.sous ? (route.groupe ? route.groupe(...params) : route.onglet) : null;
+  routeAvant = groupe;
   vue.replaceChildren(chargement());
   vue.setAttribute('aria-busy', 'true');
   try {
-    const res = await route.vue(param);
+    const res = await route.vue(...params);
     if (n !== jeton) return;
     const noeud = res instanceof Node ? res : res.noeud;
     if (res.onglet) marquerOnglet(res.onglet);
@@ -104,9 +109,11 @@ async function afficher() {
     // Passage d'un sous-onglet à son voisin : la barre des sous-onglets reste en haut si on l'avait dépassée.
     let y = 0;
     if (route.sous) {
-      const entete = noeud.querySelector('.entete');
-      if (routeQuittee && routeQuittee.sous && routeQuittee.onglet === route.onglet && cheminQuitte !== chemin && entete) {
-        y = Math.min(yAvant, entete.getBoundingClientRect().bottom + window.scrollY);
+      const entete = noeud.querySelector('.entete, .entete-fiche');
+      if (groupe && groupeQuitte === groupe && cheminQuitte !== chemin && entete) {
+        // La barre du haut collante (fiche candidat) recouvre le haut : on s'arrête juste au-dessous.
+        const barre = noeud.querySelector('.barre-retour');
+        y = Math.min(yAvant, entete.getBoundingClientRect().bottom + window.scrollY - (barre ? barre.offsetHeight : 0));
       } else y = positions.get(chemin) || 0;
     }
     window.scrollTo(0, y);

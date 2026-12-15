@@ -19,7 +19,11 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 ## Navigation
 
 `#/` (Présidentielle · L'essentiel), `#/candidats`, `#/actu`, `#/geopolitique` (Europe), `#/geopolitique/<continent>`
-(`moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur`, `#/echiquier`, `#/candidat/<id>`, `#/dossier/<id>`, `#/article/<id>`.
+(`moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (vues « Par sujet » et « Vue d'ensemble »), `#/echiquier`, `#/casseroles`,
+`#/candidat/<id>` (Résumé), `#/candidat/<id>/promesses[/<thème>]` (thème : `international`, `economie-emploi`, `services-publics`,
+`securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`.
+
+Photos : seules les adresses `raw.githubusercontent.com/…/photos/…` (dépôt des éditions) et Wikimedia sont affichées.
 
 ## Publier sur GitHub Pages
 

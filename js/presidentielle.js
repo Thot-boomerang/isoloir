@@ -39,7 +39,11 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
         icone('suite', 20)) : null,
       liste(comparateur && comparateur.questions).length ? h('a', { class: 'lien-echiquier lien-comparateur', href: '#/comparateur' },
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('comparer', 22)),
-        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Comparateur'), h('span', null, 'La même question posée à chaque candidat')),
+        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Comparateur'), h('span', null, 'Qui propose quoi, sujet par sujet')),
+        icone('suite', 20)) : null,
+      candidats.length ? h('a', { class: 'lien-echiquier lien-casseroles', href: '#/casseroles' },
+        h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('casserole', 22)),
+        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Casseroles'), h('span', null, 'Les affaires de chaque candidat, sans classement')),
         icone('suite', 20)) : null,
       listeCandidats(candidats, candidatsRecents(ed, ctx.visitePrecedente)));
   } else if (sous === 'actu') {

@@ -275,21 +275,7 @@ a.barre-nom { padding: 6px 0; }
 .legende { display: flex; align-items: center; gap: 8px; color: var(--gris); font-size: 12.5px; margin-top: 16px; }
 .pastille-jaune { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--jaune); flex: none; }
 
-/* ---------- Fiche candidat ---------- */
-.entete-candidat {
-  background: var(--c); color: var(--t); display: flex; align-items: center; gap: 14px;
-  padding: 18px calc(18px + var(--sar)) 22px calc(14px + var(--sal)); border-radius: 0 0 28px 28px;
-}
-.entete-candidat .titre-page { margin: 0 0 4px; }
-.entete-candidat-texte { min-width: 0; }
-.parti { font-weight: 600; font-size: 15px; }
-.statut { margin-top: 8px; }
-.declare-le { margin-top: 6px; font-size: 13px; font-weight: 500; }
-.entete-photo { flex: none; display: grid; justify-items: center; gap: 2px; max-width: 112px; }
-.photo-source { font-size: 10px; line-height: 1.25; text-align: center; color: var(--t); }
-.pastille-statut { background: color-mix(in srgb, var(--t) 16%, transparent); color: var(--t); border: 1px solid color-mix(in srgb, var(--t) 40%, transparent); }
-.carte-info { margin-top: 16px; }
-.fiche-candidat .contenu > .puces-ancres { margin-top: 16px; }
+/* ---------- Fiche candidat : éléments communs ---------- */
 .frise { list-style: none; margin: 14px 0 0; padding: 0 0 0 18px; border-left: 3px solid var(--sep); display: grid; gap: 12px; }
 .frise li { position: relative; display: grid; gap: 2px; }
 .frise li::before { content: ''; position: absolute; left: -26px; top: 5px; width: 13px; height: 13px; border-radius: 50%; background: var(--violet-bulle); border: 3px solid #fff; }
@@ -306,57 +292,18 @@ a.barre-nom { padding: 6px 0; }
 .liste-simple > li { padding: 14px 0; border-bottom: 1px solid var(--sep); display: grid; gap: 6px; }
 .liste-simple > li:first-child { padding-top: 0; }
 .liste-simple > li > .source { margin-top: 0; }
-.evolution { font-size: 14px; background: var(--sur-gris); border-radius: 12px; padding: 8px 10px; }
 
-/* Programme, propositions et votes liés */
-.representation { background: #F1ECFF; border: 0; margin-bottom: 14px; display: grid; gap: 6px; }
-.representation > .etiquette { color: #4A2BB8; }
-.repr-titre { font: 700 18px/1.2 var(--titre); }
-.repr-groupes { list-style: none; margin: 2px 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
-.pastille-inst { background: #fff; color: #4A2BB8; font-size: 11.5px; padding: 2px 8px; }
-/* Grands thèmes : une couleur et une icône par grand thème, mêmes pour tous les candidats */
-.axes { display: grid; gap: 10px; }
-.axe { background: var(--af); color: var(--at); border-radius: 22px; overflow: hidden; scroll-margin-top: calc(72px + var(--sat)); }
-.axe-tete { list-style: none; display: grid; grid-template-columns: 40px 1fr auto; column-gap: 12px; align-items: center; padding: 12px 14px; min-height: 64px; }
-summary.axe-tete { cursor: pointer; }
-.axe-tete::-webkit-details-marker { display: none; }
-.axe-icone { grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; background: var(--at); color: var(--af); display: grid; place-items: center; }
-.axe-titre { grid-column: 2; font: 700 18px/1.2 var(--titre); letter-spacing: -.2px; }
-.axe-nb { grid-column: 2; font-size: 12.5px; font-weight: 600; margin-top: 2px; }
-.axe-chevron { grid-column: 3; grid-row: 1 / span 2; }
-.axe-resume { grid-column: 1 / -1; margin-top: 10px; font-size: 14px; line-height: 1.45; color: #222; }
-.axe-vide { background: #fff; border: 1px solid var(--sep); }
-.axe-vide .axe-nb { color: var(--gris); font-weight: 500; }
-.axe-corps { background: #fff; color: var(--texte); margin: 0 6px 6px; border-radius: 18px; padding: 2px 14px 14px; }
-.sous-theme + .sous-theme { margin-top: 14px; border-top: 3px solid var(--af); }
-.sous-theme-titre { font: 700 12px/1.3 var(--corps); letter-spacing: .8px; text-transform: uppercase; color: var(--at); padding-top: 14px; }
-.sous-theme-nb { font-weight: 500; color: var(--gris); text-transform: none; letter-spacing: 0; }
-.sous-theme .proposition:first-of-type { padding-top: 6px; }
+/* Couleurs des grands thèmes : mêmes pour tous les candidats (fiche et comparateur). */
 .axe-international { --af: #E6EEFA; --at: #1D3F7A; }
 .axe-economie_emploi { --af: #FFF1CC; --at: #6B4A00; }
 .axe-services_publics { --af: #F1ECFF; --at: #4A2BB8; }
 .axe-securite { --af: #E8ECF1; --at: #2E3B4E; }
 .axe-ecologie { --af: #E3F8EF; --at: #0B6B4E; }
 .axe-autres { --af: #FBE9EF; --at: #8A1650; }
-.proposition { padding: 14px 0 4px; }
-.proposition + .proposition { border-top: 1px solid var(--sep); margin-top: 10px; }
-.prop-titre { font: 700 17px/1.25 var(--titre); }
-.prop-detail { margin-top: 4px; font-size: 14.5px; }
-.prop-votes { margin-top: 12px; background: var(--sur-gris); border-radius: 16px; padding: 10px 12px 12px; }
-.prop-votes-titre { font: 700 11px/1.3 var(--corps); letter-spacing: 1px; text-transform: uppercase; color: var(--gris); margin-bottom: 6px; }
-.votes-statut { font-size: 14px; color: #333; font-weight: 500; }
-.votes-statut:not(.verifie) { color: var(--gris); font-style: italic; }
-.votes-lies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.vote-lie { background: #fff; border-radius: 12px; padding: 10px 12px; border-left: 4px solid var(--sens); display: grid; gap: 4px; }
-.sens-meme { --sens: #0B6B4E; --sens-f: #E3F8EF; }
-.sens-contraire { --sens: #A3360B; --sens-f: #FFE9DE; }
-.sens-nuance, .sens-inconnu { --sens: #6A6A6A; --sens-f: #EFEFEF; }
-.vote-sens { display: flex; align-items: flex-start; gap: 8px; font-weight: 700; font-size: 14.5px; color: var(--sens); line-height: 1.3; }
-.vote-sens-icone { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--sens-f); display: grid; place-items: center; margin-top: -1px; }
-.vote-texte { font-size: 14.5px; }
+.axe-icone { width: 40px; height: 40px; border-radius: 50%; background: var(--at); color: var(--af); display: grid; place-items: center; flex: none; }
+.axe-chevron { grid-column: 3; grid-row: 1 / span 2; }
+.evolution { font-size: 14px; background: var(--sur-gris); border-radius: 12px; padding: 8px 10px; }
 .vote-meta { font-size: 12.5px; color: var(--gris); font-weight: 500; }
-.vote-expl { font-size: 14px; color: #222; }
-.vote-lie .source { margin-top: 2px; }
 .pastille.vote-pour, .pastille.vote-contre, .pastille.vote-abstention, .pastille.vote-absent, .pastille.vote-partage { font-size: 12px; padding: 1px 8px; background: #EDEDF2; color: #222; border: 1px solid #d9d9e0; }
 
 /* ---------- Échiquier politique : jauge en hémicycle (fiche) et vue d'ensemble ---------- */
@@ -546,6 +493,230 @@ summary.axe-tete { cursor: pointer; }
 .leaflet-container { font-family: var(--corps) !important; }
 .leaflet-container a.lien-ext { color: var(--primaire); }
 
+/* ---------- Fiche candidat simple (refonte du 15/12/2026) ---------- */
+.entete-fiche {
+  background: var(--primaire); color: #fff; border-radius: 0 0 28px 28px;
+  padding: 14px calc(18px + var(--sar)) 18px calc(16px + var(--sal));
+}
+.entete-fiche-haut { display: flex; align-items: center; gap: 14px; }
+.entete-fiche-photo { flex: none; }
+.entete-fiche .bulle.grande .bulle-rond { width: 76px; height: 76px; margin: 3px; box-shadow: 0 0 0 3px var(--jaune); }
+.entete-fiche .bulle.grande .bulle-init { font-size: 26px; }
+.entete-fiche-texte { min-width: 0; }
+.entete-fiche-nom { font: 800 27px/1.05 var(--titre); letter-spacing: -.5px; }
+.entete-fiche-parti { font-size: 14px; margin-top: 5px; opacity: .94; }
+.carte-placement { margin-top: 14px; background: #fff; color: var(--texte); border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.mini-jauge { flex: none; width: 104px; height: 60px; overflow: visible; }
+.mini-bout { fill: #fff; stroke: #111; stroke-width: 3; }
+.mini-bout.estime { stroke-dasharray: 3.5 2.5; }
+.placement-texte { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.placement-texte > .etiquette { color: var(--gris); }
+.placement-etiquette { font: 800 21px/1.1 var(--titre); letter-spacing: -.3px; }
+.placement-sans { font-size: 12.5px; color: var(--gris); }
+.lien-placement {
+  justify-self: start; border: 0; background: none; padding: 6px 0; min-height: 36px; cursor: pointer;
+  font: 600 13.5px/1.2 var(--corps); color: var(--primaire); text-decoration: underline; text-underline-offset: 3px; text-align: left;
+}
+.placement-detail { margin: 12px calc(16px + var(--sar)) 0 calc(16px + var(--sal)); display: grid; gap: 4px; }
+.placement-explication { font-size: 14px; color: #333; background: var(--sur-gris); border-radius: 14px; padding: 10px 12px; }
+.placement-detail .carte-jauge { margin-top: 6px; }
+
+/* Les quatre onglets de la fiche : segments collés sous la barre du haut */
+.segments {
+  position: sticky; top: calc(57px + var(--sat)); z-index: 19; padding: 10px calc(16px + var(--sar)) 8px calc(16px + var(--sal));
+  background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px);
+}
+.segments-rail { display: flex; gap: 3px; background: #EFEEF6; border-radius: 14px; padding: 4px; }
+.segment {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; padding: 4px 6px;
+  border-radius: 11px; color: #333; font: 600 13.5px/1.15 var(--corps); text-decoration: none; white-space: nowrap;
+}
+.segment-promesses { white-space: normal; flex: 1.3 1 0; }
+.segment[aria-current="page"] { background: var(--primaire); color: #fff; font-weight: 700; }
+.fiche-corps { padding-top: 6px; }
+.bloc-fiche { margin-top: 20px; scroll-margin-top: calc(120px + var(--sat)); }
+.titre-fiche { font: 800 21px/1.2 var(--titre); letter-spacing: -.3px; margin-bottom: 8px; }
+.en-bref { font-size: 15.5px; line-height: 1.5; color: #222; }
+.fiche-corps > .aide:first-child { margin-top: 10px; }
+
+/* Résumé : un grand thème par carte, avec le bilan des votes en pastilles */
+.themes { display: grid; gap: 10px; }
+.theme-carte {
+  display: grid; gap: 8px; background: #fff; border: 1px solid #E6E5EE; border-radius: 20px; padding: 14px 14px 12px;
+  color: var(--texte); text-decoration: none; box-shadow: 0 1px 2px rgba(20, 10, 80, .04);
+}
+a.theme-carte:active { background: #FAFAFD; }
+.theme-tete { display: flex; align-items: center; gap: 10px; }
+.theme-tete > .icone { flex: none; color: #999; }
+.theme-icone { width: 38px; height: 38px; border-radius: 12px; background: var(--af); color: var(--at); display: grid; place-items: center; flex: none; }
+.theme-titre { flex: 1; min-width: 0; display: grid; font: 700 16.5px/1.2 var(--corps); }
+.theme-nb { font: 500 12.5px/1.3 var(--corps); color: var(--gris); }
+.theme-resume { font-size: 14px; line-height: 1.45; color: #333; }
+.theme-bilan { display: flex; flex-wrap: wrap; gap: 6px; }
+.theme-bilan:empty { display: none; }
+.theme-vide { border-style: dashed; box-shadow: none; padding: 10px 14px; }
+.theme-vide .theme-icone { width: 32px; height: 32px; border-radius: 10px; }
+.theme-vide .theme-titre { font-size: 15px; color: #444; }
+.theme-vide .theme-resume { color: var(--gris); font-size: 13px; }
+.bilan-pastille { display: inline-flex; align-items: center; gap: 4px; font: 600 12.5px/1.2 var(--corps); padding: 4px 9px 4px 7px; border-radius: 999px; }
+/* Tons de la réponse « a-t-il déjà voté ce qu'il promet ? » (pastilles, bandes, votes) */
+.ton-oui { --tf: #E3F8EF; --tt: #0B6B4E; }
+.ton-non { --tf: #FFE9DE; --tt: #A3360B; }
+.ton-partie { --tf: #FFF4CC; --tt: #6B4E00; }
+.ton-aucun { --tf: #EFEFEF; --tt: #444444; }
+.ton-verif { --tf: #FFFFFF; --tt: #555555; }
+.bilan-pastille { background: var(--tf); color: var(--tt); }
+.bilan-pastille.ton-verif { border: 1.5px dashed #BBBBBB; padding: 2.5px 8px 2.5px 6px; }
+.actions-fiche { display: grid; gap: 6px; margin-top: 26px; }
+.btn-comparer {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 10px 16px; border-radius: 16px;
+  background: var(--jaune); color: #111; font: 700 15.5px/1.2 var(--corps); text-decoration: none;
+}
+.btn-comparer:active { filter: brightness(.96); }
+.lien-sources { justify-self: center; border: 0; background: none; min-height: 44px; padding: 0 10px; cursor: pointer; font: 600 13.5px/1.2 var(--corps); color: var(--primaire); }
+.toutes-sources .sources li .source { padding: 8px 0; font-size: 13px; }
+
+/* Promesses et votes */
+.puces-themes { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 10px calc(-16px - var(--sar)) 0 calc(-16px - var(--sal)); padding: 2px calc(16px + var(--sar)) 4px calc(16px + var(--sal)); }
+.puces-themes::-webkit-scrollbar { display: none; }
+.puce-theme { text-decoration: none; color: #333; }
+.puce-theme[aria-current="page"] { background: #111; border-color: #111; color: #fff; }
+.titre-theme { display: flex; align-items: center; gap: 10px; font: 800 23px/1.15 var(--titre); letter-spacing: -.4px; margin: 14px 0 8px; }
+.titre-theme .theme-icone { width: 36px; height: 36px; }
+.perimetre { display: flex; gap: 7px; align-items: flex-start; font-size: 13px; color: #444; background: var(--sur-gris); border-radius: 12px; padding: 8px 10px; margin-bottom: 12px; }
+.perimetre .icone { flex: none; margin-top: 1px; color: var(--primaire); }
+.promesses { display: grid; gap: 12px; }
+.promesse { background: #fff; border: 1px solid #E6E5EE; border-radius: 20px; padding: 16px; display: grid; gap: 8px; box-shadow: 0 1px 2px rgba(20, 10, 80, .04); }
+.promesse-theme { font: 700 11px/1.3 var(--corps); letter-spacing: 1px; text-transform: uppercase; color: var(--gris); margin-bottom: -4px; }
+.promesse-titre { font: 700 18px/1.25 var(--titre); letter-spacing: -.2px; }
+.promesse-detail { font-size: 14.5px; color: #333; }
+.en-clair { background: #FFF8DC; border-radius: 14px; padding: 10px 12px; font-size: 14.5px; line-height: 1.45; color: #222; }
+.en-clair-etiquette { font: 700 11.5px/1.3 var(--corps); letter-spacing: 1px; text-transform: uppercase; color: #6B4E00; margin-bottom: 3px; }
+.reponse { display: flex; gap: 10px; align-items: flex-start; background: var(--tf); color: var(--tt); border-radius: 14px; padding: 11px 12px; }
+.reponse.ton-verif { border: 1.5px dashed #BBBBBB; }
+.reponse-signe { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--tt); color: var(--tf); display: grid; place-items: center; }
+.reponse.ton-verif .reponse-signe { background: #fff; color: #555; border: 1.5px solid #BBBBBB; }
+.reponse-signe .icone { stroke-width: 3; }
+.reponse-texte { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.reponse-libelle { font: 700 16px/1.25 var(--corps); }
+.reponse-phrase { font-size: 14px; line-height: 1.4; }
+.btn-deplier {
+  justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: 600 14px/1.2 var(--corps); color: var(--primaire);
+}
+.btn-deplier .icone { transform: rotate(90deg); }
+.btn-deplier[aria-expanded="true"] .icone { transform: rotate(-90deg); }
+.votes-detail { display: grid; gap: 8px; margin-top: -4px; }
+.vote-carte { border: 1px solid var(--sep); border-radius: 14px; padding: 10px 12px; display: grid; gap: 4px; }
+.vote-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.vote-pastille { font: 700 12px/1 var(--corps); padding: 4px 8px; border-radius: 6px; background: #111; color: #fff; }
+.vote-pastille.vote-abstention, .vote-pastille.vote-absent, .vote-pastille.vote-partage { background: #EDEDF2; color: #222; }
+.vote-quand { font-size: 12.5px; color: var(--gris); font-weight: 500; }
+.vote-sens { margin-left: auto; font: 600 12.5px/1.2 var(--corps); color: var(--tt); }
+.vote-qui { font-size: 12.5px; color: #444; font-weight: 600; }
+.vote-clair { font-size: 14.5px; line-height: 1.4; }
+.vote-lien { font-size: 12.5px; font-weight: 600; }
+.source-mini { font-size: 12px; color: #666; line-height: 1.4; }
+.source-mini .lien-ext { text-decoration-color: rgba(58, 31, 209, .35); }
+.promesse > .source-mini { margin-top: 2px; }
+
+/* Parcours */
+.declare-le { margin-top: 14px; font-size: 14px; font-weight: 600; color: #333; }
+.meta { font-size: 12.5px; color: var(--gris); }
+.photo-credit { margin-top: 22px; font-size: 11.5px; color: #666; }
+.liste-simple > li > .source-mini { margin-top: 0; }
+
+/* ---------- Casseroles ---------- */
+.casseroles { display: grid; gap: 12px; margin-top: 4px; }
+.casserole { background: #fff; border: 1px solid #E6E5EE; border-radius: 20px; padding: 16px; display: grid; gap: 8px; box-shadow: 0 1px 2px rgba(20, 10, 80, .04); }
+.casserole-etiquettes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.casserole-cat { background: #222; color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; padding: 3px 9px; }
+.casserole-statut { font-size: 12px; padding: 3px 9px; background: var(--tf); color: var(--tt); border: 1px solid color-mix(in srgb, var(--tt) 25%, transparent); }
+.casserole-statut.ton-fort { --tf: #FFE9DE; --tt: #A3360B; }
+.casserole-statut.ton-moyen { --tf: #FFF4CC; --tt: #6B4E00; }
+.casserole-statut.ton-doux { --tf: #E8F1FF; --tt: #0B4FB3; }
+.casserole-statut.ton-clos { --tf: #E3F8EF; --tt: #0B6B4E; }
+.casserole-statut.ton-neutre { --tf: #EFEFEF; --tt: #444444; }
+.casserole-date { font-size: 12.5px; color: var(--gris); font-weight: 500; }
+.casserole-titre { font: 700 18px/1.25 var(--titre); letter-spacing: -.2px; }
+.casserole-clair { font-size: 15px; line-height: 1.45; color: #222; }
+.casserole-reponse { font-size: 14px; background: var(--sur-gris); border-radius: 12px; padding: 8px 10px; }
+.casserole-presomption { font-size: 12.5px; color: #5a5a5a; font-style: italic; }
+.casserole-detail { display: grid; gap: 10px; font-size: 14px; }
+.casserole-sources .sources li .source { padding: 6px 0; font-size: 12.5px; }
+.note-verif { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: #555; margin-top: 10px; }
+.note-verif .icone { flex: none; margin-top: 1px; }
+.casseroles-vide { display: flex; gap: 12px; align-items: flex-start; border-radius: 18px; padding: 14px 16px; font-size: 14px; color: #333; }
+.casseroles-vide.aucune { background: #E3F8EF; }
+.casseroles-vide.verif { background: #fff; border: 1.5px dashed #BBBBBB; }
+.casseroles-vide-icone { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #0B6B4E; color: #fff; }
+.casseroles-vide.verif .casseroles-vide-icone { background: #EFEFEF; color: #555; }
+.casseroles-vide-titre { font: 700 17px/1.25 var(--titre); color: #111; margin-bottom: 2px; }
+.lien-casseroles { background: #FFE9DE; }
+.lien-casseroles .lien-echiquier-icone { background: #A3360B; }
+.lien-casseroles > .icone { color: #A3360B; }
+.casseroles-liste { list-style: none; margin: 0; padding: 0; display: grid; }
+.casseroles-liste li + li { border-top: 1px solid var(--sep); }
+.casseroles-ligne { display: flex; align-items: center; gap: 12px; padding: 10px 2px; min-height: 64px; color: var(--texte); text-decoration: none; border-radius: 12px; }
+.casseroles-ligne:active { background: var(--sur-gris); }
+.casseroles-ligne > .icone { flex: none; color: #999; }
+.casseroles-ligne .bulle.siege { --p: 44px; flex: none; }
+.casseroles-qui { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.casseroles-nom { font-weight: 700; font-size: 15.5px; line-height: 1.25; }
+.casseroles-parti { font-size: 12.5px; color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casseroles-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; margin-top: 2px; color: #222; }
+.casseroles-etat .casserole-cat { font-size: 10.5px; padding: 2px 7px; }
+.casseroles-etat.aucune { color: #0B6B4E; font-weight: 600; }
+.casseroles-etat.verif, .casseroles-etat.attente { color: #666; font-style: italic; }
+.casseroles-encours { font-size: 12px; color: #666; font-style: italic; }
+
+/* ---------- Comparateur : choix de la présentation et vue « Par sujet » ---------- */
+.choix-vue { display: flex; gap: 3px; background: #EFEEF6; border-radius: 14px; padding: 4px; margin: -2px 0 12px; }
+.choix-vue-bouton { flex: 1; min-height: 44px; border: 0; border-radius: 11px; background: none; cursor: pointer; font: 600 14.5px/1.1 var(--corps); color: #333; }
+.choix-vue-bouton[aria-pressed="true"] { background: var(--primaire); color: #fff; font-weight: 700; }
+.puce-axe-icone { display: grid; place-items: center; color: var(--at); }
+.puce-axe[aria-pressed="true"] .puce-axe-icone { color: #fff; }
+.puces-sujets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.puce-sujet { flex: 0 1 auto; max-width: 100%; min-height: 38px; font-size: 13.5px; white-space: normal; text-align: left; line-height: 1.2; padding: 6px 13px; }
+.puce-sujet[aria-pressed="true"] { background: #111; border-color: #111; color: #fff; }
+.sujet { margin-top: 10px; display: grid; gap: 18px; }
+.sujet-tete { background: var(--af); border-radius: 20px; padding: 14px 16px; display: grid; gap: 6px; }
+.sujet-etiquette { color: var(--at); }
+.sujet-question { font: 800 22px/1.2 var(--titre); letter-spacing: -.3px; }
+.sujet-contexte { font-size: 14.5px; line-height: 1.45; color: #222; }
+.sujet-groupe { display: grid; gap: 8px; }
+.sujet-option { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; font: 700 18px/1.25 var(--titre); padding-bottom: 6px; border-bottom: 3px solid var(--at); }
+.sujet-option-nb { font: 600 12.5px/1.3 var(--corps); color: var(--gris); }
+.sujet-cartes { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.sujet-carte {
+  position: relative; background: #fff; border: 1px solid #E6E5EE; border-top: 6px solid var(--c); border-radius: 16px;
+  padding: 10px 14px 4px; display: grid; gap: 6px; align-content: start; box-shadow: 0 1px 2px rgba(20, 10, 80, .04);
+}
+.sujet-qui { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 36px; color: #111; text-decoration: none; font: 700 14.5px/1.2 var(--corps); }
+.bulle.tete { padding: 0; gap: 0; }
+.bulle.tete .bulle-nom { display: none; }
+.bulle.tete .bulle-rond { width: 28px; height: 28px; margin: 0; box-shadow: none; }
+.bulle.tete .bulle-init { font-size: 11px; }
+.sujet-formulation { font: 700 18px/1.28 var(--titre); letter-spacing: -.2px; }
+.sujet-precision { font-size: 14px; color: #333; }
+.sujet-suite > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font: 600 13.5px/1.2 var(--corps); color: var(--primaire); }
+.sujet-suite > summary::-webkit-details-marker { display: none; }
+.sujet-suite > summary .icone { transform: rotate(90deg); }
+.sujet-suite[open] > summary .icone { transform: rotate(-90deg); }
+.sujet-suite-corps { display: grid; gap: 6px; padding-bottom: 10px; }
+.sujet-vote { background: var(--sur-gris); border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; font-size: 13.5px; }
+.sujet-sans { display: grid; gap: 6px; background: var(--sur-gris); border-radius: 20px; padding: 14px 14px 10px; }
+.sujet-sans .sujet-option { border-bottom-color: #cfcfd6; }
+.sujet-sans .aide { margin: 0; }
+.sujet-sans-bulles { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px 2px; }
+.sujet-sans-bulles .bulle.mini { width: auto; }
+.sujet-sans-bulles .bulle.mini .bulle-nom { max-width: 62px; }
+@media (min-width: 760px) {
+  .page-large { --largeur: 1100px; }
+  .sujet-cartes { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .comp-ensemble { max-width: 720px; }
+}
+
 /* ---------- Chargement ---------- */
 .chargement { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--gris); padding: calc(80px + var(--sat)) 16px; font-weight: 500; }
 .roue { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #e2e0f7; border-top-color: var(--primaire); animation: tourne .8s linear infinite; }
@@ -572,13 +743,13 @@ body[data-onglet="geopolitique"] .onglet[aria-current="page"] .onglet-icone { ba
 @media (min-width: 760px) {
   /* Grand écran : les en-têtes et la barre du haut occupent toute la largeur, le texte reste centré. */
   html { overflow-x: clip; }
-  .entete, .entete-candidat, .entete-article, .entete-dossier, .barre-retour, .sous-onglets {
+  .entete, .entete-fiche, .entete-article, .entete-dossier, .barre-retour, .sous-onglets, .segments {
     margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw);
     padding-left: calc(50vw - (var(--largeur) / 2) + 20px); padding-right: calc(50vw - (var(--largeur) / 2) + 20px);
   }
   .barre-retour { padding-left: calc(50vw - (var(--largeur) / 2) + 4px); }
   .sous-onglets { padding-left: calc(50vw - (var(--largeur) / 2) + 6px); padding-right: calc(50vw - (var(--largeur) / 2) + 6px); }
-  .entete, .entete-candidat, .entete-article, .entete-dossier { border-radius: 0 0 32px 32px; }
+  .entete, .entete-fiche, .entete-article, .entete-dossier { border-radius: 0 0 32px 32px; }
   .entete-titre { font-size: 38px; }
   .titre-article { font-size: 32px; }
 }

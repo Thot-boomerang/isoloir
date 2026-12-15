@@ -4,14 +4,14 @@
 //   On ne garde que les 2 dernières éditions lues.
 // - Leaflet (version fixée) : cache d'abord.
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v5';
+const VERSION = 'v7';
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
 const SITE = [
   './', 'index.html', 'manifest.webmanifest', 'css/site.css',
   'js/app.js', 'js/config.js', 'js/outils.js', 'js/donnees.js', 'js/composants.js', 'js/installation.js',
-  'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js',
+  'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js',
   'polices/inter_400.woff2', 'polices/inter_500.woff2', 'polices/inter_600.woff2', 'polices/inter_700.woff2',
   'polices/bricolage_grotesque_700.woff2', 'polices/bricolage_grotesque_800.woff2',
   'icones/icone-192.png', 'icones/apple-touch-icon.png',
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (req.destination === 'image') return; // photos (Wikimedia, dépôt des éditions) : cache normal du navigateur
+  if (req.destination === 'image') return; // photos (dépôt des éditions, Wikimedia pour les anciennes) : cache normal du navigateur
   if (url.origin === 'https://raw.githubusercontent.com' || (url.origin === location.origin && url.pathname.includes('/docs/exemples/'))) {
     e.respondWith(donnees(req, url));
   } else if (url.origin === 'https://unpkg.com' && url.pathname.startsWith('/leaflet@1.9.4/')) {

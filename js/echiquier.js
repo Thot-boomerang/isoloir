@@ -7,7 +7,7 @@ import { barreRetour, bulle, vide, deduireNomCourt } from './composants.js';
 
 const ZONES = ['Extrême gauche', 'Gauche', 'Centre', 'Droite', 'Extrême droite'];
 const METHODE = 'De 0 (extrême gauche) à 10 (extrême droite) : note gauche-droite du parti attribuée par des politologues (Chapel Hill Expert Survey) ; à défaut, estimation Isoloir par rapport aux partis notés.';
-const FAMILLES = {
+export const FAMILLES = {
   extreme_gauche: 'Extrême gauche', gauche_radicale: 'Gauche radicale', gauche: 'Gauche', centre_gauche: 'Centre gauche',
   centre: 'Centre', centre_droit: 'Centre droit', droite: 'Droite', droite_radicale: 'Droite radicale',
   extreme_droite: 'Extrême droite', inclassable: 'Inclassable',
@@ -50,7 +50,7 @@ let compteur = 0;
  * Arc de fond gris, dégradé (en entier, ou rempli jusqu'à une note par `remplir(x)`), graduations et noms des zones.
  * g = { cx, cy, R (rayon du milieu de l'arc), sw (épaisseur), rTexte (ligne des noms de zones), W, H }.
  */
-function hemicycle(g, { plein = false, estimee = false } = {}) {
+function hemicycle(g, { plein = false, estimee = false, zones: avecZones = true } = {}) {
   const id = `hemi-${++compteur}`;
   const forme = s('path', { d: '' });
   const defs = s('defs', null,
@@ -65,12 +65,12 @@ function hemicycle(g, { plein = false, estimee = false } = {}) {
   const degrade = s('g', plein ? null : { 'clip-path': `url(#${id}-clip)` }, segments);
   const bout = s('circle', { cx: f2(g.cx - g.R), cy: f2(g.cy), r: f2(g.sw / 2), fill: COULEURS[0] });
   const tirets = s('path', { class: 'hemi-tirets', d: '', 'stroke-width': g.sw });
-  const graduations = [2, 4, 6, 8].map((x) => {
+  const graduations = !avecZones ? [] : [2, 4, 6, 8].map((x) => {
     const [ax, ay] = point(g, g.R + g.sw / 2 + 2, x);
     const [bx, by] = point(g, g.R + g.sw / 2 + 7, x);
     return s('line', { class: 'hemi-graduation', x1: f2(ax), y1: f2(ay), x2: f2(bx), y2: f2(by) });
   });
-  const zones = ZONES.map((z, i) => s('text', { class: 'hemi-zone' },
+  const zones = !avecZones ? [] : ZONES.map((z, i) => s('text', { class: 'hemi-zone' },
     s('textPath', { href: `#${id}-zones`, startOffset: `${10 + 20 * i}%`, 'text-anchor': 'middle' }, z)));
   const svg = s('svg', { viewBox: `0 0 ${f2(g.W)} ${f2(g.H)}`, focusable: 'false' },
     defs,
@@ -107,6 +107,63 @@ function anneeEnquete(src) {
 }
 
 const mouvementReduit = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** À l'ouverture : l'aiguille monte de la gauche à sa place en 700 ms, avec un ralenti à la fin (sauf mouvement réduit). */
+function animer(noeud, cible, poser) {
+  if (mouvementReduit()) { poser(cible); return; }
+  poser(0);
+  let attente = 0;
+  const demarrer = () => {
+    if (!noeud.isConnected) {
+      if (++attente < 120) requestAnimationFrame(demarrer); else poser(cible);
+      return;
+    }
+    const debut = performance.now();
+    const pas = (t) => {
+      const k = Math.min(1, (t - debut) / 700);
+      poser(cible * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(pas);
+    };
+    requestAnimationFrame(pas);
+  };
+  requestAnimationFrame(demarrer);
+}
+
+/** Étiquette affichée pour un positionnement : `etiquette`, sinon la famille, sinon null. */
+export function libellePlacement(p) {
+  if (!p || typeof p !== 'object') return null;
+  if (typeof p.etiquette === 'string' && p.etiquette.trim()) return p.etiquette.trim();
+  return FAMILLES[p.famille] || null;
+}
+
+/**
+ * Petite jauge de l'en-tête de la fiche (104 × 60) : arc rempli jusqu'à la note, pastille ronde au bout
+ * (cerclée de pointillés pour une estimation). Sans note : arc gris.
+ */
+export function miniJauge(c) {
+  const p = c.positionnement && typeof c.positionnement === 'object' ? c.positionnement : null;
+  const place = p && echelleValide(p.echelle);
+  const estimee = place && estEstimation(p.methode_echelle);
+  const G = { cx: 70, cy: 68, R: 56, sw: 14, rTexte: 60, W: 140, H: 80 };
+  const dessin = hemicycle(G, { estimee, zones: false });
+  dessin.svg.setAttribute('class', 'mini-jauge');
+  dessin.svg.setAttribute('width', '104');
+  dessin.svg.setAttribute('height', '60');
+  dessin.svg.setAttribute('role', 'img');
+  dessin.svg.setAttribute('aria-label', place
+    ? `${note(p.echelle)} sur 10, de 0 extrême gauche à 10 extrême droite${estimee ? ' (estimation Isoloir)' : ''}`
+    : 'Pas de position sur la jauge');
+  if (!place) { dessin.remplir(0); return dessin.svg; }
+  const bout = s('circle', { class: 'mini-bout' + (estimee ? ' estime' : ''), r: 8.5, cx: G.cx - G.R, cy: G.cy });
+  dessin.svg.appendChild(bout);
+  animer(dessin.svg, p.echelle, (x) => {
+    dessin.remplir(x);
+    const [px, py] = point(G, G.R, x);
+    bout.setAttribute('cx', f2(px));
+    bout.setAttribute('cy', f2(py));
+  });
+  return dessin.svg;
+}
 
 /** Bloc « Échiquier politique » en haut de la fiche : hémicycle, aiguille, étiquette, méthode et sources. */
 export function blocPositionnement(c) {
@@ -155,26 +212,7 @@ export function blocPositionnement(c) {
     pastille.style.setProperty('top', `${((py / G.H) * 100).toFixed(3)}%`);
   };
   if (!place) poser(0);
-  else if (mouvementReduit()) poser(p.echelle);
-  else {
-    // À l'ouverture : l'aiguille monte de la gauche à sa place en 700 ms, avec un ralenti à la fin.
-    poser(0);
-    let attente = 0;
-    const demarrer = () => {
-      if (!cadran.isConnected) {
-        if (++attente < 120) requestAnimationFrame(demarrer); else poser(p.echelle);
-        return;
-      }
-      const debut = performance.now();
-      const pas = (t) => {
-        const k = Math.min(1, (t - debut) / 700);
-        poser(p.echelle * (1 - (1 - k) ** 3));
-        if (k < 1) requestAnimationFrame(pas);
-      };
-      requestAnimationFrame(pas);
-    };
-    requestAnimationFrame(demarrer);
-  }
+  else animer(cadran, p.echelle, poser);
 
   // Panneau « comment Isoloir a estimé » : justification, repères, sources.
   let panneau = null;

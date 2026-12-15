@@ -66,6 +66,10 @@ const ICONES = {
   comparer: ['M4 6h10', 'M4 12h16', 'M4 18h7', 'M17 4v4', 'M9 10v4', 'M14 16v4'],
   info: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z', 'M12 11v5', 'M12 8h.01'],
   attention: ['M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', 'M12 9v4', 'M12 17h.01'],
+  coche: ['M5 12.5l4.5 4.5L19 7.5'],
+  tiret: ['M6 12h12'],
+  question: ['M9 9.2a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1.3-1.6 2.5', 'M12 17.5h.01'],
+  casserole: ['M3 11h13v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z', 'M16 12.5h5', 'M7.5 4.5c-.8 1 .8 2 0 3', 'M11.5 4.5c-.8 1 .8 2 0 3'],
   horsligne: ['M2 8.5a15 15 0 0 1 4-2.6', 'M10 5.1a15 15 0 0 1 12 3.4', 'M5 12.5a10 10 0 0 1 3.5-2', 'M15.5 10.6a10 10 0 0 1 3.5 1.9', 'M8.5 16a5 5 0 0 1 7 0', 'M12 20h.01', 'M3 3l18 18'],
 };
 
@@ -85,6 +89,19 @@ export function source(s, prefixe) {
     prefixe ? h('span', { class: 'source-pre' }, prefixe) : null,
     lienExterne(s.url, nom),
     s.date ? h('span', { class: 'source-date' }, ' · ', dateCourte(s.date)) : null);
+}
+
+/** Nom court d'une source : la partie avant « — » (« franceinfo — Titre de l'article » → « franceinfo »). */
+export function nomCourtSource(s) {
+  const nom = s && typeof s.nom === 'string' && s.nom.trim() ? s.nom : '';
+  if (nom) return nom.split(/\s+[—–-]\s+/)[0];
+  return (s && nomDomaine(s.url)) || 'Source';
+}
+
+/** Source réduite à une petite ligne : « Source : franceinfo, 18 sept. 2026 ». */
+export function sourceMini(s, prefixe = 'Source : ') {
+  if (!s || typeof s !== 'object') return null;
+  return h('p', { class: 'source-mini' }, prefixe, lienExterne(s.url, nomCourtSource(s)), s.date ? `, ${dateCourte(s.date)}` : null);
 }
 
 export function listeSources(sources) {
@@ -215,11 +232,16 @@ export function pourcent(v) {
   return typeof v === 'number' && isFinite(v) ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u202F%` : '–';
 }
 
-/** Vignette Wikimedia (évite de télécharger la photo d'origine, parfois de plusieurs Mo). */
+/**
+ * Adresse d'une photo, seulement depuis la liste blanche : les photos hébergées dans le dépôt des éditions
+ * (`photos/` sur raw.githubusercontent.com, règle du 15/12/2026), et Wikimedia par compatibilité avec les anciennes fiches.
+ * Pour Wikimedia, une vignette (évite de télécharger la photo d'origine, parfois de plusieurs Mo).
+ */
 export function vignette(url, largeur) {
   if (typeof url !== 'string') return null;
+  if (/^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[\w.-]+\/photos\/[\w.-]+$/.test(url)) return url;
   const m = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/([0-9a-f])\/([0-9a-f]{2})\/([^/?#]+)$/.exec(url);
-  if (!m) return /^https:\/\/(upload\.wikimedia\.org|raw\.githubusercontent\.com)\//.test(url) ? url : null;
+  if (!m) return /^https:\/\/upload\.wikimedia\.org\//.test(url) ? url : null;
   const ext = m[3].toLowerCase().split('.').pop();
   const suffixe = ext === 'svg' ? '.png' : (['tif', 'tiff', 'pdf', 'webm'].includes(ext) ? null : '');
   if (suffixe == null) return url;

@@ -1,226 +1,363 @@
-// Fiche candidat. Même mise en forme et même ordre de sections pour chaque candidat (neutralité).
-import { h, icone, md, liste, source, listeSources, section, dateCourte, couleurSure, texteSur, INSTITUTIONS, LIBELLE_STATUT } from './outils.js';
+// Fiche candidat simple (refonte du 15/12/2026, docs/design.md) : pour quelqu'un qui ne connaît rien à la politique.
+// En-tête avec petite jauge, puis quatre onglets : Résumé, Promesses et votes, Casseroles, Parcours.
+// Chaque onglet a son adresse (#/candidat/<id>[/promesses[/<thème>]|/casseroles|/parcours]) : le retour marche.
+// Même mise en forme et même ordre pour chaque candidat (neutralité). Un champ absent est masqué ou remplacé
+// par la règle de déduction du contrat ; rien n'est deviné.
+import { h, icone, md, liste, lienExterne, listeSources, sourceMini, nomCourtSource, dateCourte, INSTITUTIONS, LIBELLE_STATUT } from './outils.js';
 import * as D from './donnees.js';
-import { barreRetour, bulle, carteArticle, majLe, puceAncre, vide, deduireNomCourt } from './composants.js';
-import { blocPositionnement } from './echiquier.js';
+import { barreRetour, bulle, carteArticle, majLe, vide, deduireNomCourt } from './composants.js';
+import { blocPositionnement, miniJauge, libellePlacement, echelleValide } from './echiquier.js';
+import { blocCasseroles } from './casseroles.js';
 
-const VOTE = { pour: 'Pour', contre: 'Contre', abstention: 'Abstention', absent: 'Absent', partage: 'Partagé' };
 // Grands thèmes du programme (champ `axe`), dans l'ordre du contrat. `axe` absent ou inconnu = autres.
+// `slug` : forme pour l'adresse ; `court` : libellé des puces.
 export const AXES = [
-  { id: 'international', libelle: 'Politique étrangère et défense', icone: 'globe' },
-  { id: 'economie_emploi', libelle: 'Économie et emploi', icone: 'euro' },
-  { id: 'services_publics', libelle: 'Services publics', icone: 'batiment' },
-  { id: 'securite', libelle: 'Sécurité et justice', icone: 'bouclier' },
-  { id: 'ecologie', libelle: 'Écologie et énergie', icone: 'feuille' },
-  { id: 'autres', libelle: 'Autres sujets', icone: 'cases' },
+  { id: 'international', slug: 'international', libelle: 'Politique étrangère et défense', court: 'Étranger', icone: 'globe' },
+  { id: 'economie_emploi', slug: 'economie-emploi', libelle: 'Économie et emploi', court: 'Économie', icone: 'euro' },
+  { id: 'services_publics', slug: 'services-publics', libelle: 'Services publics', court: 'Services publics', icone: 'batiment' },
+  { id: 'securite', slug: 'securite', libelle: 'Sécurité et justice', court: 'Sécurité', icone: 'bouclier' },
+  { id: 'ecologie', slug: 'ecologie', libelle: 'Écologie et énergie', court: 'Écologie', icone: 'feuille' },
+  { id: 'autres', slug: 'autres', libelle: 'Autres sujets', court: 'Autres', icone: 'cases' },
 ];
-const SENS = {
-  meme_sens: { cle: 'meme', icone: 'egal', candidat: 'A voté dans le même sens', groupe: (g) => `Son groupe (${g}) a voté dans le même sens` },
-  sens_contraire: { cle: 'contraire', icone: 'different', candidat: 'A voté en sens contraire', groupe: (g) => `Son groupe (${g}) a voté en sens contraire` },
-  nuance: { cle: 'nuance', icone: 'tilde', candidat: 'Vote à nuancer', groupe: (g) => `Son groupe (${g}) : vote à nuancer` },
-};
+const ONGLETS = [
+  { id: 'resume', libelle: 'Résumé', chemin: '' },
+  { id: 'promesses', libelle: 'Promesses et votes', chemin: '/promesses' },
+  { id: 'casseroles', libelle: 'Casseroles', chemin: '/casseroles' },
+  { id: 'parcours', libelle: 'Parcours', chemin: '/parcours' },
+];
 
-export async function vueCandidat({ id }) {
+// Réponse affichée sous chaque promesse (`bilan_votes.reponse`, ou déduite des votes liés).
+const REPONSES = {
+  oui: { libelle: 'Oui, déjà voté pour', icone: 'coche', ton: 'oui' },
+  oui_parti: { libelle: 'Oui, voté par son parti', icone: 'coche', ton: 'oui' },
+  non: { libelle: 'Non, a voté le contraire', icone: 'fermer', ton: 'non' },
+  en_partie: { libelle: 'En partie', icone: 'tilde', ton: 'partie' },
+  aucun: { libelle: 'Aucun vote trouvé', icone: 'tiret', ton: 'aucun' },
+  verif: { libelle: 'On vérifie encore', icone: 'question', ton: 'verif' },
+};
+// Pastilles du bilan d'un grand thème (Résumé), dans cet ordre.
+const BILAN = [
+  { tons: ['oui'], icone: 'coche', texte: (n) => `${n} déjà votée${n > 1 ? 's' : ''}` },
+  { tons: ['non'], icone: 'fermer', texte: (n) => `${n} avec un vote contraire` },
+  { tons: ['partie'], icone: 'tilde', texte: (n) => `${n} en partie` },
+  { tons: ['aucun'], icone: 'tiret', texte: (n) => `${n} sans vote trouvé` },
+  { tons: ['verif'], icone: 'question', texte: (n) => `${n} à vérifier` },
+];
+const VOTE = { pour: 'Pour', contre: 'Contre', abstention: 'Abstention', absent: 'Absent', partage: 'Partagé' };
+const LIEU = { AN: 'Assemblée', Senat: 'Sénat', PE: 'Parlement européen' };
+const SENS = {
+  meme_sens: { libelle: 'va dans ce sens', ton: 'oui' },
+  nuance: { libelle: 'en partie', ton: 'partie' },
+  sens_contraire: { libelle: 'va dans l’autre sens', ton: 'non' },
+};
+const OFFICIELS = /(^|\.)(assemblee-nationale\.fr|senat\.fr|europarl\.europa\.eu)$/;
+
+export async function vueCandidat({ id, onglet, axe }) {
   const [c, ed, dossiers] = await Promise.all([
     D.candidat(id),
-    D.siPossible(D.derniereEdition()),
-    D.siPossible(D.indexDossiers(), { dossiers: [] }),
+    onglet ? null : D.siPossible(D.derniereEdition()),
+    onglet ? null : D.siPossible(D.indexDossiers(), { dossiers: [] }),
   ]);
-  const coul = couleurSure(c.couleur);
+  const actif = ONGLETS.some((o) => o.id === onglet) ? onglet : 'resume';
   const nomCourt = c.nom_court || deduireNomCourt(c.nom);
-  const dossiersParId = new Map(liste(dossiers.dossiers).map((d) => [d.id, d]));
-  const articles = ed ? [...liste(ed.presidentielle), ...liste(ed.monde)].filter((a) => liste(a.candidats).includes(c.id)) : [];
+  const base = `#/candidat/${c.id}`;
+  const programme = programmeParAxe(c);
 
-  const sections = [
-    section('En bref', md(c.en_bref), { id: 's-bref' }),
-    section('Parcours', [md(c.bio), frise(c.parcours)], { id: 's-parcours' }),
-    sectionProgramme(c),
-    section('Votes marquants', listeVotes(c.votes), { id: 's-votes' }),
-    section('Positions', listePositions(c.positions), { id: 's-positions' }),
-    section('Controverses', listeControverses(c.controverses), { id: 's-controverses' }),
-    section('Soutiens', listeSoutiens(c.soutiens), { id: 's-soutiens' }),
-    section('Sources de la fiche', sourcesRepliables(c.sources), { id: 's-sources' }),
-    section('Dans l’actu', articles.length ? h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId }))) : null, { id: 's-actu' }),
-  ].filter(Boolean);
-
-  const ancres = [['s-programme', 'Programme'], ['s-votes', 'Votes'], ['s-positions', 'Positions'], ['s-controverses', 'Controverses'], ['s-soutiens', 'Soutiens'], ['s-sources', 'Sources']]
-    .filter(([idS]) => sections.some((s) => s.id === idS));
+  let corps;
+  if (actif === 'promesses') corps = ongletPromesses(c, programme, axe, base);
+  else if (actif === 'casseroles') corps = blocCasseroles(c);
+  else if (actif === 'parcours') corps = ongletParcours(c);
+  else corps = ongletResume(c, programme, base, ed, dossiers);
 
   return h('div', { class: 'page fiche-candidat' },
     barreRetour(nomCourt, 'presidentielle'),
-    h('header', { class: 'entete-candidat', style: { '--c': coul, '--t': texteSur(coul) } },
-      h('div', { class: 'entete-photo' },
-        bulle(c, { taille: 'grande', lien: false }),
-        c.photo_url && typeof c.photo_source === 'string' && c.photo_source.trim() ? h('p', { class: 'photo-source' }, c.photo_source) : null),
-      h('div', { class: 'entete-candidat-texte' },
-        h('h1', { class: 'titre-page' }, c.nom || nomCourt),
-        c.parti ? h('p', { class: 'parti' }, c.parti) : null,
-        h('p', { class: 'statut' }, h('span', { class: 'pastille pastille-statut' }, LIBELLE_STATUT[c.statut] || 'Statut inconnu')),
-        c.declare_le ? h('p', { class: 'declare-le' }, 'Déclaration : ', dateCourte(c.declare_le, true)) : null)),
-    h('div', { class: 'contenu' },
-      blocPositionnement(c),
-      parrainages(c.parrainages),
-      ancres.length > 1 ? h('nav', { class: 'puces-ancres', 'aria-label': 'Sections de la fiche' }, ancres.map(([idS, l]) => puceAncre(l, idS))) : null,
-      sections.length ? sections : vide('Cette fiche est encore vide.'),
-      majLe(c.mis_a_jour)));
+    enTeteFiche(c, nomCourt),
+    h('nav', { class: 'segments', 'aria-label': 'Parties de la fiche' }, h('div', { class: 'segments-rail' },
+      ONGLETS.map((o) => h('a', { class: `segment segment-${o.id}`, href: base + o.chemin, 'aria-current': o.id === actif ? 'page' : null }, o.libelle)))),
+    h('div', { class: 'contenu fiche-corps' }, corps, majLe(c.mis_a_jour)));
+}
+
+// ---------- En-tête ----------
+
+function enTeteFiche(c, nomCourt) {
+  const p = c.positionnement && typeof c.positionnement === 'object' ? c.positionnement : null;
+  const etiquette = libellePlacement(p);
+  const place = p && echelleValide(p.echelle);
+  const statut = LIBELLE_STATUT[c.statut];
+  // « D'où vient ce placement ? » : la grande jauge, la méthode et les sources, construites à la première ouverture.
+  const panneau = h('div', { class: 'placement-detail', id: `placement-${c.id}`, hidden: true });
+  const lien = p ? h('button', { class: 'lien-placement', type: 'button', 'aria-expanded': 'false', 'aria-controls': panneau.id,
+    onclick: () => {
+      if (!panneau.firstChild) {
+        panneau.append(
+          h('p', { class: 'placement-explication' }, 'Isoloir place chaque candidat sur une ligne qui va de 0 (extrême gauche) à 10 (extrême droite). ',
+            'La note vient d’abord de politologues qui notent les partis européens (enquête Chapel Hill). ',
+            'Quand le parti n’y est pas, Isoloir l’estime en le comparant aux partis notés, et le dit.'),
+          blocPositionnement(c));
+      }
+      panneau.hidden = !panneau.hidden;
+      lien.setAttribute('aria-expanded', String(!panneau.hidden));
+    } }, 'D’où vient ce placement ?') : null;
+
+  return [
+    h('header', { class: 'entete-fiche' },
+      h('div', { class: 'entete-fiche-haut' },
+        h('span', { class: 'entete-fiche-photo' }, bulle(c, { taille: 'grande', lien: false })),
+        h('div', { class: 'entete-fiche-texte' },
+          h('h1', { class: 'entete-fiche-nom' }, c.nom || nomCourt),
+          h('p', { class: 'entete-fiche-parti' }, [c.parti, statut ? statut.toLowerCase() : null].filter(Boolean).join(' · ')))),
+      h('div', { class: 'carte-placement' },
+        miniJauge(c),
+        h('div', { class: 'placement-texte' },
+          h('p', { class: 'etiquette' }, 'Sur l’échiquier'),
+          h('p', { class: 'placement-etiquette' }, etiquette || (p ? 'Non classé' : 'Pas encore renseigné')),
+          p && !place ? h('p', { class: 'placement-sans' }, 'Pas assez d’éléments pour le placer') : null,
+          lien))),
+    panneau,
+  ];
+}
+
+// ---------- Programme rangé par grand thème ----------
+
+/** Map axe → [{ theme, p }] (propositions valides, dans l'ordre du fichier). */
+function programmeParAxe(c) {
+  const parAxe = new Map(AXES.map((a) => [a.id, []]));
+  for (const t of liste(c.programme)) {
+    if (!t || typeof t !== 'object') continue;
+    const cle = parAxe.has(t.axe) ? t.axe : 'autres';
+    for (const p of liste(t.propositions)) if (p && typeof p === 'object' && (p.titre || p.detail)) parAxe.get(cle).push({ theme: t.theme, p });
+  }
+  return parAxe;
+}
+
+/**
+ * La réponse « a-t-il déjà voté ce qu'il promet ? » : `bilan_votes` s'il est là, sinon la règle de déduction du contrat
+ * (tous `meme_sens` → oui, ou oui_parti si tous viennent du groupe ; au moins un `sens_contraire` et aucun `meme_sens` → non ;
+ * sinon en partie ; aucun vote → aucun si la recherche est faite, « on vérifie encore » sinon).
+ */
+function bilanDe(p, repr) {
+  const votes = liste(p.votes_lies).filter((v) => v && typeof v === 'object');
+  const b = p.bilan_votes && typeof p.bilan_votes === 'object' ? p.bilan_votes : null;
+  let rep = b && REPONSES[b.reponse] && b.reponse !== 'verif' ? b.reponse : null;
+  const deduit = !rep;
+  if (!rep) {
+    const n = (s) => votes.filter((v) => v.sens === s).length;
+    if (!votes.length) rep = p.votes_verifies === true || (repr && repr.statut === 'non_represente') ? 'aucun' : 'verif';
+    else if (n('meme_sens') === votes.length) rep = votes.every((v) => v.qui === 'groupe') ? 'oui_parti' : 'oui';
+    else if (n('sens_contraire') && !n('meme_sens')) rep = 'non';
+    else rep = 'en_partie';
+  }
+  const phrase = !deduit && typeof b.phrase === 'string' && b.phrase.trim() ? b.phrase : phraseCalculee(rep, votes, repr);
+  return { rep, phrase, votes };
+}
+
+/** Phrase de repli, tirée seulement du nombre et du sens des votes liés. */
+function phraseCalculee(rep, votes, repr) {
+  if (rep === 'verif') return 'La recherche des votes n’est pas encore faite. Rien n’est deviné.';
+  if (!votes.length) {
+    return repr && repr.statut === 'non_represente'
+      ? 'Ni cette candidature ni son parti n’ont d’élus au Parlement : aucun vote à montrer.'
+      : 'On a cherché : aucun vote sur ce sujet au Parlement.';
+  }
+  const n = votes.length;
+  const compte = (s) => votes.filter((v) => v.sens === s).length;
+  const parts = [[compte('meme_sens'), 'dans ce sens'], [compte('nuance'), 'à nuancer'], [compte('sens_contraire'), 'en sens contraire']]
+    .filter(([k]) => k).map(([k, l]) => (k === n ? (n > 1 ? `tous ${l}` : l) : `${k} ${l}`));
+  const qui = votes.every((v) => v.qui === 'groupe') ? ' des élus de son parti' : '';
+  return `${n} vote${n > 1 ? 's' : ''}${qui} trouvé${n > 1 ? 's' : ''} au Parlement : ${parts.join(', ') || 'sens non précisé'}.`;
+}
+
+// ---------- Onglet Résumé ----------
+
+function ongletResume(c, programme, base, ed, dossiers) {
+  const resumes = new Map(liste(c.axes).filter((a) => a && typeof a.resume === 'string' && a.resume.trim()).map((a) => [a.axe, a.resume]));
+  const total = [...programme.values()].reduce((n, l) => n + l.length, 0);
+  const dossiersParId = new Map(liste(dossiers && dossiers.dossiers).map((d) => [d.id, d]));
+  const articles = ed ? [...liste(ed.presidentielle), ...liste(ed.monde)].filter((a) => a && a.id && liste(a.candidats).includes(c.id)) : [];
+  const sources = toutesLesSources(c);
+
+  const listeSrc = h('div', { class: 'toutes-sources', id: `sources-${c.id}`, hidden: true }, listeSources(sources));
+  const btnSources = sources.length ? h('button', { class: 'lien-sources', type: 'button', 'aria-expanded': 'false', 'aria-controls': listeSrc.id,
+    onclick: () => { listeSrc.hidden = !listeSrc.hidden; btnSources.setAttribute('aria-expanded', String(!listeSrc.hidden)); } },
+  `Toutes les sources de la fiche (${sources.length})`) : null;
+
+  return [
+    c.en_bref ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'En bref'), md(c.en_bref, 'md en-bref')) : null,
+    h('section', { class: 'bloc-fiche' },
+      h('h2', { class: 'titre-fiche' }, 'Son programme, thème par thème'),
+      total ? [
+        h('p', { class: 'aide' }, 'Touchez un thème : chaque promesse expliquée simplement, et si elle a déjà été votée au Parlement.'),
+        h('div', { class: 'themes' }, AXES.map((a) => carteTheme(a, programme.get(a.id), resumes.get(a.id), c, base))),
+      ] : vide('Programme pas encore renseigné : aucune proposition relevée pour l’instant.')),
+    articles.length ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Dans l’actu'),
+      h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId })))) : null,
+    h('section', { class: 'bloc-fiche actions-fiche' },
+      h('a', { class: 'btn-comparer', href: '#/comparateur' }, icone('comparer', 20), 'Comparer avec un autre candidat'),
+      btnSources, listeSrc),
+  ];
+}
+
+/** Carte d'un grand thème : icône, titre, résumé (ou les premières promesses), bilan des votes en pastilles. */
+function carteTheme(a, items, resume, c, base) {
+  if (!items.length) {
+    return h('div', { class: `theme-carte theme-vide axe-${a.id}` },
+      h('span', { class: 'theme-tete' }, h('span', { class: 'theme-icone', 'aria-hidden': 'true' }, icone(a.icone, 20)),
+        h('span', { class: 'theme-titre' }, a.libelle)),
+      h('span', { class: 'theme-resume' }, 'Pas de proposition connue'));
+  }
+  const tons = items.map(({ p }) => REPONSES[bilanDe(p, c.representation).rep].ton);
+  const titres = items.map(({ p }) => p.titre).filter(Boolean);
+  const texte = resume || (titres.slice(0, 3).join(' · ') + (titres.length > 3 ? ` · et ${titres.length - 3} autre${titres.length > 4 ? 's' : ''}` : ''));
+  return h('a', { class: `theme-carte axe-${a.id}`, href: `${base}/promesses/${a.slug}` },
+    h('span', { class: 'theme-tete' },
+      h('span', { class: 'theme-icone', 'aria-hidden': 'true' }, icone(a.icone, 20)),
+      h('span', { class: 'theme-titre' }, a.libelle, h('span', { class: 'theme-nb' }, `${items.length} promesse${items.length > 1 ? 's' : ''}`)),
+      icone('suite', 18)),
+    h('span', { class: 'theme-resume' }, texte),
+    h('span', { class: 'theme-bilan' }, BILAN.map((b) => {
+      const n = tons.filter((t) => b.tons.includes(t)).length;
+      return n ? h('span', { class: `bilan-pastille ton-${b.tons[0]}` }, icone(b.icone, 13), b.texte(n)) : null;
+    })));
+}
+
+/** Toutes les sources citées dans la fiche, sans doublon (même adresse). */
+function toutesLesSources(c) {
+  const vues = new Map();
+  const ajouter = (s) => { if (s && typeof s === 'object' && typeof s.url === 'string' && !vues.has(s.url)) vues.set(s.url, s); };
+  liste(c.sources).forEach(ajouter);
+  for (const t of liste(c.programme)) {
+    for (const p of liste(t && t.propositions)) {
+      ajouter(p && p.source);
+      liste(p && p.votes_lies).forEach((v) => ajouter(v && v.source));
+    }
+  }
+  liste(c.controverses).forEach((x) => liste(x && x.sources).forEach(ajouter));
+  [...liste(c.votes), ...liste(c.positions), ...liste(c.soutiens)].forEach((x) => ajouter(x && x.source));
+  if (c.parrainages) ajouter(c.parrainages.source);
+  if (c.representation) ajouter(c.representation.source);
+  const p = c.positionnement;
+  if (p && typeof p === 'object') { ajouter(p.source_echelle); ajouter(p.source_etiquette); liste(p.sources_estimation).forEach(ajouter); }
+  return [...vues.values()];
+}
+
+// ---------- Onglet Promesses et votes ----------
+
+function ongletPromesses(c, programme, slug, base) {
+  const presents = AXES.filter((a) => programme.get(a.id).length);
+  if (!presents.length) return [vide('Programme pas encore renseigné : aucune proposition relevée pour l’instant.')];
+  const a = presents.find((x) => x.slug === slug) || presents[0];
+  const items = programme.get(a.id);
+  return [
+    h('nav', { class: 'puces-themes', 'aria-label': 'Thèmes' }, presents.map((x) => h('a', { class: 'puce puce-theme', href: `${base}/promesses/${x.slug}`,
+      'aria-current': x === a ? 'page' : null }, x.court, h('span', { class: 'puce-nb' }, String(programme.get(x.id).length))))),
+    h('h2', { class: `titre-theme axe-${a.id}` }, h('span', { class: 'theme-icone', 'aria-hidden': 'true' }, icone(a.icone, 20)), a.libelle),
+    h('p', { class: 'aide' }, 'Pour chaque promesse : ce que ça veut dire, puis ', h('strong', null, 'a-t-elle déjà été votée au Parlement ?')),
+    lignePerimetre(c.representation),
+    h('div', { class: 'promesses' }, items.map(({ theme, p }) => cartePromesse(p, theme, c.representation))),
+  ];
+}
+
+/** Une phrase pour dire de qui sont les votes cités (remplace le bloc « Au Parlement »). */
+function lignePerimetre(r) {
+  const textes = {
+    elu: 'A siégé au Parlement : on montre d’abord ses propres votes, puis ceux des élus de son parti.',
+    groupe: 'N’a pas siégé au Parlement : on montre les votes des élus de son parti.',
+    non_represente: 'Ni cette candidature ni son parti n’ont d’élus au Parlement : il n’y a pas de vote à montrer.',
+  };
+  return r && textes[r.statut] ? h('p', { class: 'perimetre' }, icone('info', 16), textes[r.statut]) : null;
+}
+
+let compteur = 0;
+
+function cartePromesse(p, theme, repr) {
+  const { rep, phrase, votes } = bilanDe(p, repr);
+  const R = REPONSES[rep];
+  const enClair = typeof p.en_clair === 'string' && p.en_clair.trim() ? p.en_clair : null;
+  let deplier = null;
+  if (votes.length) {
+    const id = `votes-${++compteur}`;
+    const libelle = votes.length > 1 ? `Voir les ${votes.length} votes` : 'Voir le vote';
+    const corps = h('div', { class: 'votes-detail', id, hidden: true }, votes.map(carteVote));
+    const btn = h('button', { class: 'btn-deplier', type: 'button', 'aria-expanded': 'false', 'aria-controls': id,
+      onclick: () => {
+        corps.hidden = !corps.hidden;
+        btn.setAttribute('aria-expanded', String(!corps.hidden));
+        btn.firstChild.textContent = corps.hidden ? libelle : 'Masquer les votes';
+      } }, h('span', null, libelle), icone('suite', 16));
+    deplier = [btn, corps];
+  }
+  return h('article', { class: 'promesse' },
+    theme ? h('p', { class: 'promesse-theme' }, theme) : null,
+    h('h3', { class: 'promesse-titre' }, p.titre || 'Proposition'),
+    p.detail ? md(p.detail, 'md promesse-detail') : null,
+    enClair ? h('div', { class: 'en-clair' }, h('p', { class: 'en-clair-etiquette' }, 'En clair'), h('p', null, enClair)) : null,
+    h('div', { class: `reponse ton-${R.ton}` },
+      h('span', { class: 'reponse-signe', 'aria-hidden': 'true' }, icone(R.icone, 18)),
+      h('div', { class: 'reponse-texte' },
+        h('p', { class: 'reponse-libelle' }, R.libelle),
+        phrase ? h('p', { class: 'reponse-phrase' }, phrase) : null)),
+    deplier,
+    sourceMini(p.source));
+}
+
+function carteVote(v) {
+  const s = SENS[v.sens];
+  const quand = [v.date ? dateCourte(v.date) : null, LIEU[v.institution] || INSTITUTIONS[v.institution] || v.institution].filter(Boolean).join(' · ');
+  const src = v.source && typeof v.source === 'object' ? v.source : null;
+  let hote = '';
+  try { hote = src ? new URL(src.url).hostname : ''; } catch { /* adresse invalide */ }
+  return h('div', { class: 'vote-carte' },
+    h('p', { class: 'vote-ligne' },
+      VOTE[v.vote] ? h('span', { class: `vote-pastille vote-${v.vote}` }, VOTE[v.vote]) : null,
+      quand ? h('span', { class: 'vote-quand' }, quand) : null,
+      s ? h('span', { class: `vote-sens ton-${s.ton}` }, s.libelle) : null),
+    v.qui === 'groupe' ? h('p', { class: 'vote-qui' }, 'Vote des élus de son parti', v.groupe ? ` (${v.groupe})` : '') : null,
+    h('p', { class: 'vote-clair' }, typeof v.en_clair === 'string' && v.en_clair.trim() ? v.en_clair : (v.texte || '')),
+    src ? h('p', { class: 'vote-lien' }, lienExterne(src.url, OFFICIELS.test(hote) ? 'Scrutin officiel' : `Source : ${nomCourtSource(src)}`)) : null);
+}
+
+// ---------- Onglet Parcours ----------
+
+function ongletParcours(c) {
+  const parcours = liste(c.parcours).filter((e) => e && e.fonction);
+  const r = c.representation && typeof c.representation === 'object' ? c.representation : null;
+  const blocs = [
+    c.declare_le ? h('p', { class: 'declare-le' }, 'Candidature déclarée le ', dateCourte(c.declare_le, true), '.') : null,
+    c.bio ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Qui est-ce ?'), md(c.bio)) : null,
+    !c.bio && !parcours.length ? h('div', { class: 'bloc-fiche' }, vide('La biographie et le parcours ne sont pas encore renseignés.')) : null,
+    parcours.length ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Son parcours'),
+      h('ol', { class: 'frise' }, parcours.map((e) => h('li', null,
+        h('span', { class: 'frise-dates' }, e.debut ? dateCourte(e.debut) : '?', ' – ', e.fin ? dateCourte(e.fin) : 'en cours'),
+        h('span', { class: 'frise-texte' }, e.fonction))))) : null,
+    r && r.detail ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Au Parlement'),
+      h('p', null, r.detail), sourceMini(r.source)) : null,
+    parrainages(c.parrainages),
+    listeSimple('Ses soutiens', liste(c.soutiens).filter((s) => s && s.nom), (s) => [
+      h('p', null, h('strong', null, s.nom), s.qualite ? `, ${s.qualite}` : ''),
+      s.date ? h('p', { class: 'meta' }, dateCourte(s.date)) : null, sourceMini(s.source)]),
+    listeSimple('Ses votes marquants', liste(c.votes).filter((v) => v && v.texte), (v) => [
+      h('p', { class: 'vote-ligne' },
+        VOTE[v.vote] ? h('span', { class: `vote-pastille vote-${v.vote}` }, VOTE[v.vote]) : null,
+        h('span', { class: 'vote-quand' }, [v.date ? dateCourte(v.date) : null, LIEU[v.institution] || v.institution].filter(Boolean).join(' · '))),
+      h('p', null, v.texte), v.explication ? h('p', { class: 'gris' }, v.explication) : null, sourceMini(v.source)]),
+    listeSimple('Ses positions', liste(c.positions).filter((p) => p && (p.sujet || p.position)), (p) => [
+      p.sujet ? h('h3', { class: 'sous-titre' }, p.sujet) : null, p.position ? md(p.position) : null,
+      p.evolution ? h('p', { class: 'evolution' }, h('strong', null, 'Évolution : '), p.evolution) : null, sourceMini(p.source)]),
+    c.photo_url && typeof c.photo_source === 'string' && c.photo_source.trim() ? h('p', { class: 'photo-credit' }, 'Photo : ', c.photo_source) : null,
+  ].filter(Boolean);
+  return blocs.length ? blocs : [vide('Le parcours n’est pas encore renseigné.')];
 }
 
 function parrainages(p) {
   if (!p || typeof p !== 'object' || typeof p.nombre !== 'number') return null;
-  return h('div', { class: 'carte carte-info' },
-    h('p', null, h('strong', null, `${p.nombre.toLocaleString('fr-FR')} parrainages`), p.date ? ` au ${dateCourte(p.date)}` : ''),
-    source(p.source, 'Source : '));
+  return h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Parrainages'),
+    h('p', null, h('strong', null, `${p.nombre.toLocaleString('fr-FR')} parrainages`), p.date ? ` au ${dateCourte(p.date)}` : '',
+      ' (il faut 500 signatures d’élus pour pouvoir se présenter).'),
+    sourceMini(p.source));
 }
 
-function frise(parcours) {
-  const l = liste(parcours).filter((e) => e && e.fonction);
+function listeSimple(titre, l, rendu) {
   if (!l.length) return null;
-  return h('ol', { class: 'frise' }, l.map((e) => h('li', null,
-    h('span', { class: 'frise-dates' }, e.debut ? dateCourte(e.debut) : '?', ' – ', e.fin ? dateCourte(e.fin) : 'en cours'),
-    h('span', { class: 'frise-texte' }, e.fonction))));
+  return h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, titre),
+    h('ul', { class: 'liste-simple' }, l.map((x) => h('li', null, rendu(x)))));
 }
-
-// ---------- Programme : propositions et votes liés ----------
-
-function sectionProgramme(c) {
-  const parAxe = new Map(AXES.map((a) => [a.id, []]));
-  for (const t of liste(c.programme)) {
-    if (!t || !liste(t.propositions).length) continue;
-    parAxe.get(parAxe.has(t.axe) ? t.axe : 'autres').push(t);
-  }
-  const resumes = new Map(liste(c.axes).filter((a) => a && typeof a.resume === 'string').map((a) => [a.axe, a.resume]));
-  return h('section', { class: 'bloc', id: 's-programme' },
-    h('h2', { class: 'bloc-titre' }, 'Programme'),
-    h('p', { class: 'aide' }, 'Par grand thème. Sous chaque proposition : ce qui a été voté au Parlement sur le même sujet.'),
-    blocRepresentation(c.representation),
-    h('div', { class: 'axes' }, AXES.map((a) => blocAxe(a, parAxe.get(a.id), resumes.get(a.id)))));
-}
-
-/** Un grand thème : bloc repliable (icône, couleur, résumé, nombre de propositions), puis ses sous-thèmes. */
-function blocAxe(axe, themes, resume) {
-  const nb = themes.reduce((n, t) => n + liste(t.propositions).length, 0);
-  const tete = [
-    h('span', { class: 'axe-icone', 'aria-hidden': 'true' }, icone(axe.icone, 22)),
-    h('span', { class: 'axe-titre' }, axe.libelle),
-    h('span', { class: 'axe-nb' }, nb ? `${nb} proposition${nb > 1 ? 's' : ''}` : 'Pas de proposition connue'),
-  ];
-  if (!nb) return h('div', { class: `axe axe-${axe.id} axe-vide` }, h('div', { class: 'axe-tete' }, tete));
-  return h('details', { class: `axe axe-${axe.id}` },
-    h('summary', { class: 'axe-tete' }, tete,
-      h('span', { class: 'axe-chevron', 'aria-hidden': 'true' }, icone('suite', 20)),
-      resume ? h('span', { class: 'axe-resume' }, resume) : null),
-    h('div', { class: 'axe-corps' }, themes.map((t) => {
-      const props = liste(t.propositions);
-      return h('div', { class: 'sous-theme' },
-        h('h3', { class: 'sous-theme-titre' }, t.theme || 'Autres',
-          h('span', { class: 'sous-theme-nb' }, ` · ${props.length} proposition${props.length > 1 ? 's' : ''}`)),
-        props.map(proposition));
-    })));
-}
-
-function blocRepresentation(r) {
-  if (!r || typeof r !== 'object') return null;
-  const titres = {
-    elu: 'Ses propres votes au Parlement',
-    groupe: 'Les votes du groupe de son parti',
-    non_represente: 'Pas de groupe au Parlement',
-  };
-  const expl = {
-    elu: 'A siégé au Parlement : ses propres votes sont cités en premier.',
-    groupe: 'N’a pas siégé au Parlement : on cite les votes du groupe de son parti.',
-    non_represente: 'Ni la personne ni son parti n’ont de groupe dans le périmètre : aucune proposition n’a de vote lié.',
-  };
-  const groupes = liste(r.groupes).filter((g) => g && g.nom);
-  return h('div', { class: 'carte representation' },
-    h('p', { class: 'etiquette' }, 'Au Parlement'),
-    h('p', { class: 'repr-titre' }, titres[r.statut] || 'Représentation au Parlement'),
-    r.detail ? h('p', null, r.detail) : null,
-    expl[r.statut] ? h('p', { class: 'gris petit-texte' }, expl[r.statut]) : null,
-    groupes.length ? h('ul', { class: 'repr-groupes' }, groupes.map((g) => h('li', null,
-      h('span', { class: 'pastille pastille-inst' }, INSTITUTIONS[g.institution] || g.institution || ''),
-      ' ', g.nom,
-      h('span', { class: 'gris' }, ' · ', g.depuis ? `depuis le ${dateCourte(g.depuis)}` : '', g.jusqu_a ? ` jusqu’au ${dateCourte(g.jusqu_a)}` : (g.depuis ? ' (en cours)' : ''))))) : null,
-    h('p', { class: 'gris petit-texte' }, 'Périmètre : Assemblée nationale et Sénat depuis 2017, Parlement européen depuis 2019.'),
-    source(r.source, 'Source : '));
-}
-
-function proposition(p) {
-  if (!p || typeof p !== 'object') return null;
-  const votes = liste(p.votes_lies).filter((v) => v && typeof v === 'object');
-  let blocVotes;
-  if (votes.length) blocVotes = h('ul', { class: 'votes-lies' }, votes.map(voteLie));
-  else if (p.votes_verifies === true) blocVotes = h('p', { class: 'votes-statut verifie' }, 'Aucun vote connu sur ce sujet');
-  else blocVotes = h('p', { class: 'votes-statut' }, 'Votes pas encore vérifiés');
-  return h('article', { class: 'proposition' },
-    h('h4', { class: 'prop-titre' }, p.titre || 'Proposition'),
-    p.detail ? md(p.detail, 'md prop-detail') : null,
-    source(p.source, 'Source : '),
-    h('div', { class: 'prop-votes' },
-      h('p', { class: 'prop-votes-titre' }, 'Votes liés'),
-      blocVotes));
-}
-
-function voteLie(v) {
-  const s = SENS[v.sens] || { cle: 'inconnu', icone: 'tilde', candidat: 'Vote lié', groupe: (g) => `Son groupe (${g}) a voté` };
-  const groupe = v.qui === 'groupe';
-  const libelle = groupe ? s.groupe(v.groupe || 'nom non précisé') : s.candidat;
-  const meta = [v.date ? dateCourte(v.date) : null, INSTITUTIONS[v.institution] || v.institution, v.scrutin].filter(Boolean).join(' · ');
-  return h('li', { class: `vote-lie sens-${s.cle}` },
-    h('p', { class: 'vote-sens' }, h('span', { class: 'vote-sens-icone', 'aria-hidden': 'true' }, icone(s.icone, 16)), libelle),
-    h('p', { class: 'vote-texte' },
-      VOTE[v.vote] ? h('span', { class: `pastille vote-${v.vote}` }, groupe ? `Groupe : ${VOTE[v.vote].toLowerCase()}` : `Vote : ${VOTE[v.vote].toLowerCase()}`) : null,
-      ' ', v.texte || ''),
-    meta ? h('p', { class: 'vote-meta' }, meta) : null,
-    v.explication ? h('p', { class: 'vote-expl' }, v.explication) : null,
-    source(v.source, 'Source : '));
-}
-
-// ---------- Autres sections ----------
-
-function listeVotes(votes) {
-  const l = liste(votes).filter((v) => v && v.texte);
-  if (!l.length) return null;
-  return h('ul', { class: 'liste-simple' }, l.map((v) => h('li', { class: 'vote' },
-    h('p', { class: 'vote-meta' }, [v.date ? dateCourte(v.date) : null, INSTITUTIONS[v.institution] || v.institution].filter(Boolean).join(' · ')),
-    h('p', { class: 'vote-texte' }, VOTE[v.vote] ? h('span', { class: `pastille vote-${v.vote}` }, VOTE[v.vote]) : null, ' ', v.texte),
-    v.explication ? h('p', { class: 'vote-expl' }, v.explication) : null,
-    source(v.source, 'Source : '))));
-}
-
-function listePositions(pos) {
-  const l = liste(pos).filter((p) => p && (p.sujet || p.position));
-  if (!l.length) return null;
-  return h('ul', { class: 'liste-simple' }, l.map((p) => h('li', null,
-    h('h3', { class: 'sous-titre' }, p.sujet || ''),
-    p.position ? md(p.position) : null,
-    p.evolution ? h('p', { class: 'evolution' }, h('strong', null, 'Évolution : '), p.evolution) : null,
-    source(p.source, 'Source : '))));
-}
-
-function listeControverses(cs) {
-  const l = liste(cs).filter((x) => x && (x.titre || x.resume));
-  if (!l.length) return null;
-  return h('ul', { class: 'liste-simple' }, l.map((x) => h('li', null,
-    h('h3', { class: 'sous-titre' }, x.titre || ''),
-    md(x.resume),
-    listeSources(x.sources))));
-}
-
-function listeSoutiens(ss) {
-  const l = liste(ss).filter((s) => s && s.nom);
-  if (!l.length) return null;
-  return h('ul', { class: 'liste-simple' }, l.map((s) => h('li', null,
-    h('p', null, h('strong', null, s.nom), s.qualite ? h('span', null, ' — ', s.qualite) : null),
-    s.date ? h('p', { class: 'vote-meta' }, dateCourte(s.date)) : null,
-    source(s.source, 'Source : '))));
-}
-
-function sourcesRepliables(sources) {
-  const l = liste(sources).filter((s) => s && typeof s === 'object');
-  if (!l.length) return null;
-  if (l.length <= 5) return listeSources(l);
-  const reste = h('div', { hidden: true }, listeSources(l.slice(5)));
-  const btn = h('button', { class: 'btn', type: 'button', onclick: () => { reste.hidden = false; btn.remove(); } }, `Voir les ${l.length - 5} autres`);
-  return [listeSources(l.slice(0, 5)), reste, btn];
-}
-
