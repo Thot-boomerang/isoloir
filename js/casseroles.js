@@ -17,7 +17,7 @@ const STATUTS = {
   relaxe: { libelle: 'Relaxe', ton: 'clos' },
   non_lieu: { libelle: 'Non-lieu', ton: 'clos' },
   classement: { libelle: 'Classée sans suite', ton: 'clos' },
-  sans_suite_judiciaire: { libelle: 'Pas de procédure judiciaire', ton: 'neutre' },
+  sans_suite_judiciaire: { libelle: 'Pas de poursuite pénale', ton: 'neutre' },
 };
 export const PRESOMPTION = 'Toute personne est présumée innocente tant qu’elle n’a pas été définitivement condamnée.';
 

@@ -4,7 +4,7 @@
 //   On ne garde que les 2 dernières éditions lues.
 // - Leaflet (version fixée) : cache d'abord.
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
