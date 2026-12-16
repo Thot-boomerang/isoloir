@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests · calcul de la boussole</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 16px; color: #111; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    #bilan { font-weight: 700; padding: 8px 12px; border-radius: 10px; display: inline-block; }
+    .ok { color: #0B6B4E; } .ko { color: #A3360B; }
+    #bilan.ok { background: #E3F8EF; } #bilan.ko { background: #FFE9DE; }
+    li { margin: 2px 0; }
+    code { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Calcul de la boussole des programmes</h1>
+  <p>Sans dépendance : ouvrir cette page dans un navigateur, depuis un petit serveur local (<code>python3 -m http.server</code> à la racine du dépôt, puis <code>/web/tests/boussole.html</code>).</p>
+  <p id="bilan">Tests en cours…</p>
+  <ol id="liste"></ol>
+  <script type="module" src="boussole-tests.js"></script>
+</body>
+</html>

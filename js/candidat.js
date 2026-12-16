@@ -116,7 +116,8 @@ function enTeteFiche(c, nomCourt) {
           h('p', { class: 'etiquette' }, 'Sur l’échiquier'),
           h('p', { class: 'placement-etiquette' }, etiquette || (p ? 'Non classé' : 'Pas encore renseigné')),
           p && !place ? h('p', { class: 'placement-sans' }, 'Pas assez d’éléments pour le placer') : null,
-          lien))),
+          lien)),
+      h('a', { class: 'btn-comparer btn-comparer-haut', href: `#/comparateur/duel/${c.id}` }, icone('comparer', 20), 'Comparer avec un autre candidat')),
     panneau,
   ];
 }
@@ -206,7 +207,7 @@ function ongletResume(c, programme, base, ed, dossiers, presentation) {
     articles.length ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Dans l’actu'),
       h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId })))) : null,
     h('section', { class: 'bloc-fiche actions-fiche' },
-      h('a', { class: 'btn-comparer', href: '#/comparateur' }, icone('comparer', 20), 'Comparer avec un autre candidat'),
+      h('a', { class: 'btn-comparer', href: `#/comparateur/duel/${c.id}` }, icone('comparer', 20), 'Comparer avec un autre candidat'),
       btnSources, listeSrc),
   ];
 }

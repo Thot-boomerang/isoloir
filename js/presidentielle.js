@@ -5,6 +5,8 @@ import { enTete, libelleEdition, bulle, carteArticle, vide, sousOnglets } from '
 import { aideInstallation } from './installation.js';
 import { carteMoyenne, carteAvertissement } from './sondages.js';
 import { carteQuizAccueil, lienQuizCandidats } from './quiz.js';
+import { carteBoussole } from './boussole.js';
+import { AXES } from './candidat.js';
 
 // Filtres gardés pendant la visite.
 const filtre = { statut: 'tous', texte: '' };
@@ -18,12 +20,11 @@ const SOUS_ONGLETS = [
 const NB_TITRES = 4;
 
 export async function vuePresidentielle(ctx, sous = 'essentiel') {
-  const [ed, index, sond, dossiers, comparateur, quiz] = await Promise.all([
+  const [ed, index, sond, dossiers, quiz] = await Promise.all([
     D.derniereEdition(),
     D.siPossible(D.indexCandidats(), { candidats: [] }),
     D.siPossible(D.sondages()),
     D.siPossible(D.indexDossiers(), { dossiers: [] }),
-    sous === 'candidats' ? D.siPossible(D.comparateur()) : null,
     sous === 'candidats' ? lienQuizCandidats() : sous === 'essentiel' ? carteQuizAccueil() : null,
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
@@ -34,19 +35,23 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
   let corps;
   if (sous === 'candidats') {
     corps = h('section', { class: 'bloc', id: 'candidats' },
+      // Comparer et Boussole : visibles sans défiler (docs/design.md, « Comparer doit se voir »).
+      h('div', { class: 'gros-boutons' },
+        h('a', { class: 'gros-bouton gros-comparer', href: '#/comparateur' },
+          h('span', { class: 'gros-bouton-icone', 'aria-hidden': 'true' }, icone('comparer', 24)),
+          h('strong', null, 'Comparer'), h('span', null, 'Qui propose quoi, thème par thème')),
+        h('a', { class: 'gros-bouton gros-boussole', href: '#/boussole' },
+          h('span', { class: 'gros-bouton-icone', 'aria-hidden': 'true' }, icone('boussole', 24)),
+          h('strong', null, 'Boussole'), h('span', null, 'Les programmes proches de vos idées'))),
       h('h2', { class: 'bloc-titre' }, 'Les candidats'),
       candidats.length ? h('a', { class: 'lien-echiquier', href: '#/echiquier' },
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('echiquier', 22)),
         h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Échiquier politique'), h('span', null, 'Tous les candidats de gauche à droite')),
         icone('suite', 20)) : null,
-      liste(comparateur && comparateur.questions).length ? h('a', { class: 'lien-echiquier lien-comparateur', href: '#/comparateur' },
-        h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('comparer', 22)),
-        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Comparateur'), h('span', null, 'Qui propose quoi, sujet par sujet')),
-        icone('suite', 20)) : null,
       quiz,
       candidats.length ? h('a', { class: 'lien-echiquier lien-casseroles', href: '#/casseroles' },
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('casserole', 22)),
-        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Casseroles'), h('span', null, 'Les affaires de chaque candidat, sans classement')),
+        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Casseroles'), h('span', null, 'Les affaires de chaque candidat, triables par nombre')),
         icone('suite', 20)) : null,
       listeCandidats(candidats, candidatsRecents(ed, ctx.visitePrecedente)));
   } else if (sous === 'actu') {
@@ -55,6 +60,8 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
     corps = [
       aideInstallation(),
       blocEssentiel(ed),
+      carteComparer(),
+      carteBoussole(),
       quiz,
       h('section', { class: 'bloc', id: 'titres' },
         h('h2', { class: 'bloc-titre' }, 'Les titres du moment'),
@@ -73,6 +80,18 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
     enTete({ surtitre: 'Présidentielle 2027', titre: 'Présidentielle', pastille: libelleEdition(ed) }),
     sousOnglets(SOUS_ONGLETS, sous, { label: 'Rubriques de la présidentielle' }),
     corps);
+}
+
+/** Grande carte « Comparer les candidats », juste sous L'essentiel. */
+function carteComparer() {
+  return h('a', { class: 'carte-entree carte-comparer', href: '#/comparateur' },
+    h('span', { class: 'carte-entree-icone', 'aria-hidden': 'true' }, icone('comparer', 26)),
+    h('span', { class: 'carte-entree-texte' },
+      h('span', { class: 'carte-entree-sur' }, 'Qui propose quoi ?'),
+      h('strong', { class: 'carte-entree-titre' }, 'Comparer les candidats'),
+      h('span', { class: 'carte-entree-detail' }, 'Thème par thème, ou deux candidats en duel.'),
+      h('span', { class: 'carte-entree-themes', 'aria-hidden': 'true' }, AXES.map((a) => h('span', { class: `axe-${a.id}` }, icone(a.icone, 16))))),
+    icone('suite', 22));
 }
 
 /** Une ligne « titre du moment » : rubrique en couleur et titre, vers l'article. */

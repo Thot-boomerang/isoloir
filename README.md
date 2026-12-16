@@ -19,12 +19,17 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 ## Navigation
 
 `#/` (Présidentielle · L'essentiel), `#/candidats`, `#/actu`, `#/geopolitique` (Europe), `#/geopolitique/<continent>`
-(`moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (vues « Par sujet » et « Vue d'ensemble »), `#/echiquier`, `#/casseroles`,
+(`moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (entrée : six tuiles de grands thèmes, et le duel), `#/echiquier`, `#/casseroles` (tri par ordre alphabétique ou par nombre d'affaires),
 `#/candidat/<id>` (Résumé), `#/candidat/<id>/promesses[/<thème>]` (thème : `international`, `economie-emploi`, `services-publics`,
 `securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`.
 Quiz « Qui propose quoi ? » : `#/quiz` (quiz de la semaine, quiz libre avec filtre par grand thème, quiz précédents),
 `#/quiz/semaine/<AAAA-MM-JJ>`, `#/quiz/libre[/<thème>]`. Sans `quiz/index.json`, les entrées disent « Le quiz arrive bientôt ».
 Scores, réponses et série en cours restent dans le navigateur (`localStorage`, clés `actu.quiz.*`).
+Comparer : `#/comparateur/<thème>` (même thèmes que ci-dessus, barre de candidats fixe, 2 à 4 candidats choisis),
+`#/comparateur/tout` (toutes les questions), `#/comparateur/duel[/<id A>[/<id B>]]` (deux candidats côte à côte, bilan en tête).
+Boussole des programmes : `#/boussole`. Le calcul suit `docs/contrat-editions.md` (section boussole) et vit à part, dans
+`js/boussole-calcul.js` (aucune dépendance) ; ses tests s'ouvrent dans le navigateur : `tests/boussole.html`
+(serveur local, puis lire le bilan en haut de page). Les réponses restent dans le navigateur (`localStorage`, clé `actu.boussole`).
 
 Photos : seules les adresses `raw.githubusercontent.com/…/photos/…` (dépôt des éditions) et Wikimedia sont affichées.
 

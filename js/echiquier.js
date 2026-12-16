@@ -6,6 +6,9 @@ import * as D from './donnees.js';
 import { barreRetour, bulle, vide, deduireNomCourt } from './composants.js';
 
 const ZONES = ['Extrême gauche', 'Gauche', 'Centre', 'Droite', 'Extrême droite'];
+// Familles « radicales » (docs/design.md, 16/12/2026) : leur nom sur un second rang, entre gauche et extrême gauche (2 sur 10)
+// et entre droite et extrême droite (8 sur 10), pour ne jamais les fondre dans « Gauche » ou « Droite ».
+const ZONES_RADICALES = [['Gauche radicale', 22], ['Droite radicale', 78]]; // un peu vers le centre : le nom ne bute pas sur « Extrême … »
 const METHODE = 'De 0 (extrême gauche) à 10 (extrême droite) : note gauche-droite du parti attribuée par des politologues (Chapel Hill Expert Survey) ; à défaut, estimation Isoloir par rapport aux partis notés.';
 export const FAMILLES = {
   extreme_gauche: 'Extrême gauche', gauche_radicale: 'Gauche radicale', gauche: 'Gauche', centre_gauche: 'Centre gauche',
@@ -48,13 +51,15 @@ let compteur = 0;
 
 /**
  * Arc de fond gris, dégradé (en entier, ou rempli jusqu'à une note par `remplir(x)`), graduations et noms des zones.
- * g = { cx, cy, R (rayon du milieu de l'arc), sw (épaisseur), rTexte (ligne des noms de zones), W, H }.
+ * g = { cx, cy, R (rayon du milieu de l'arc), sw (épaisseur), rTexte (ligne des noms de zones),
+ *       rTexte2 (second rang, noms des familles radicales), W, H }.
  */
 function hemicycle(g, { plein = false, estimee = false, zones: avecZones = true } = {}) {
   const id = `hemi-${++compteur}`;
   const forme = s('path', { d: '' });
   const defs = s('defs', null,
     s('path', { id: `${id}-zones`, d: arc(g, g.rTexte, 0, 10) }),
+    g.rTexte2 ? s('path', { id: `${id}-zones2`, d: arc(g, g.rTexte2, 0, 10) }) : null,
     plein ? null : s('clipPath', { id: `${id}-clip` }, forme));
   const segments = [];
   for (let i = 0; i < SEGMENTS; i++) {
@@ -72,6 +77,12 @@ function hemicycle(g, { plein = false, estimee = false, zones: avecZones = true 
   });
   const zones = !avecZones ? [] : ZONES.map((z, i) => s('text', { class: 'hemi-zone' },
     s('textPath', { href: `#${id}-zones`, startOffset: `${10 + 20 * i}%`, 'text-anchor': 'middle' }, z)));
+  if (avecZones && g.rTexte2) {
+    for (const [z, pos] of ZONES_RADICALES) {
+      zones.push(s('text', { class: 'hemi-zone hemi-zone-radicale' },
+        s('textPath', { href: `#${id}-zones2`, startOffset: `${pos}%`, 'text-anchor': 'middle' }, z)));
+    }
+  }
   const svg = s('svg', { viewBox: `0 0 ${f2(g.W)} ${f2(g.H)}`, focusable: 'false' },
     defs,
     s('path', { class: 'hemi-fond', d: arc(g, g.R, 0, 10), 'stroke-width': g.sw }),
@@ -173,7 +184,7 @@ export function blocPositionnement(c) {
   const etiquetteEstimee = p && estEstimation(p.methode_etiquette);
   const reperes = estimee ? liste(p.reperes).filter((r) => r && echelleValide(r.echelle)) : [];
 
-  const G = { cx: 151, cy: 151, R: 118, sw: 17, rTexte: 139, W: 302, H: 173 }; // noms des zones hors de portée de la pastille
+  const G = { cx: 156, cy: 170, R: 118, sw: 17, rTexte: 142, rTexte2: 157, W: 312, H: 192 }; // noms des zones hors de portée de la pastille
   const dessin = hemicycle(G, { estimee });
   dessin.svg.setAttribute('role', 'img');
   dessin.svg.setAttribute('aria-label', place
@@ -353,7 +364,8 @@ function ligneOrdre(c) {
     h('span', { class: 'siege-liste' + (estimee ? ' estime' : '') }, bulle(c, { taille: 'siege', lien: false })),
     h('span', { class: 'hemi-ligne-texte' },
       h('span', { class: 'hemi-ligne-nom' }, nomDe(c)),
-      c.parti ? h('span', { class: 'hemi-ligne-parti' }, c.parti) : null),
+      c.parti ? h('span', { class: 'hemi-ligne-parti' }, c.parti) : null,
+      FAMILLES[c.famille] && c.famille !== 'inclassable' ? h('span', { class: `hemi-ligne-famille famille-${c.famille}` }, FAMILLES[c.famille]) : null),
     h('span', { class: 'hemi-ligne-note' + (estimee ? ' estime' : '') },
       h('span', { class: 'hemi-ligne-point', style: { background: couleurA(c.echelle) }, 'aria-hidden': 'true' }),
       note(c.echelle), ' / 10', estimee ? h('span', { class: 'hemi-ligne-estim' }, 'estimation') : null)));
@@ -371,8 +383,8 @@ function disposer(salle, places) {
     return;
   }
   const P = W < 520 ? 31 : 40; // diamètre d'une pastille
-  const R = W / 2 - P / 2 - 16;
-  const g = { cx: W / 2, cy: R + P / 2 + 16, R, sw: Math.round(R * 0.14), rTexte: R + P / 2 + 4, W };
+  const R = W / 2 - P / 2 - 21;
+  const g = { cx: W / 2, cy: R + P / 2 + 36, R, sw: Math.round(R * 0.14), rTexte: R + P / 2 + 7, rTexte2: R + P / 2 + 23, W };
   g.H = g.cy + P / 2 + 6;
   const dessin = hemicycle(g, { plein: true });
   dessin.svg.setAttribute('aria-hidden', 'true');

@@ -8,7 +8,8 @@ import { vueCandidat } from './candidat.js';
 import { vueArticle } from './article.js';
 import { vueGeopolitique, vueDossier } from './geopolitique.js';
 import { vueEchiquier } from './echiquier.js';
-import { vueComparateur } from './comparateur.js';
+import { vueComparateur, vueDuel } from './comparateur.js';
+import { vueBoussole } from './boussole.js';
 import { vueCasseroles } from './casseroles.js';
 import { vueQuiz, vuePartie } from './quiz.js';
 
@@ -28,7 +29,11 @@ const ROUTES = [
   { re: /^\/geopolitique(?:\/([^/]+))?$/, onglet: 'geopolitique', sous: true, vue: (id) => vueGeopolitique(id), titre: 'Géopolitique' },
   { re: /^\/sondages$/, onglet: 'presidentielle', vue: () => vueSondages(), titre: 'Sondages' },
   { re: /^\/guide-sondages$/, onglet: 'presidentielle', vue: () => vueGuideSondages(), titre: 'Comment lire les sondages' },
-  { re: /^\/comparateur$/, onglet: 'presidentielle', vue: () => vueComparateur(), titre: 'Comparateur' },
+  { re: /^\/comparateur$/, onglet: 'presidentielle', vue: () => vueComparateur(), titre: 'Comparer les candidats' },
+  { re: /^\/comparateur\/duel(?:\/([^/]+))?(?:\/([^/]+))?$/, onglet: 'presidentielle', vue: (a, b) => vueDuel(a, b), titre: 'Duel' },
+  // Thèmes du comparateur : retour depuis une fiche à la même hauteur de page.
+  { re: /^\/comparateur\/([^/]+)$/, onglet: 'presidentielle', sous: true, groupe: () => 'comparateur', vue: (slug) => vueComparateur({ slug }), titre: 'Comparer' },
+  { re: /^\/boussole$/, onglet: 'presidentielle', vue: () => vueBoussole(), titre: 'Boussole des programmes' },
   { re: /^\/echiquier$/, onglet: 'presidentielle', vue: () => vueEchiquier(), titre: 'Échiquier politique' },
   { re: /^\/casseroles$/, onglet: 'presidentielle', vue: () => vueCasseroles(), titre: 'Casseroles' },
   { re: /^\/quiz$/, onglet: 'presidentielle', vue: () => vueQuiz(), titre: 'Quiz' },

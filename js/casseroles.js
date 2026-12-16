@@ -1,5 +1,6 @@
 // Casseroles (contrat, section « Casseroles ») : l'onglet de la fiche candidat, et la vue qui réunit
-// tous les candidats (#/casseroles), sans classement : l'ordre est celui de l'index, comme partout ailleurs.
+// tous les candidats (#/casseroles), par ordre alphabétique ou par nombre d'affaires recensées (`nb_casseroles` de l'index,
+// 16/12/2026), avec la mention « Nombre d'affaires recensées, pas leur gravité ».
 // Sujet où l'erreur est grave : on montre la situation judiciaire telle qu'écrite, et la présomption d'innocence.
 import { h, icone, md, liste, listeSources, dateCourte, LIBELLE_STATUT_PLURIEL } from './outils.js';
 import * as D from './donnees.js';
@@ -106,23 +107,42 @@ function etatVide(cle, titre, texte) {
 
 // ---------- Vue « Casseroles » : tous les candidats ----------
 
-const filtre = { statut: 'tous' };
+const filtre = { statut: 'tous', tri: 'alpha' };
 const STATUTS_CANDIDAT = ['tous', 'declare', 'pressenti', 'retire'];
+const TRIS = [['alpha', 'Ordre alphabétique'], ['nombre', 'Nombre d’affaires']];
 const LOTS = 6; // fiches lues en même temps
+const nomTri = (c) => c.nom_court || deduireNomCourt(c.nom);
 
 export async function vueCasseroles() {
   const index = await D.indexCandidats();
   const tous = liste(index.candidats).filter((c) => c && c.id);
-  const lignes = new Map(tous.map((c) => [c.id, ligneCandidat(c)]));
+  // Nombre d'affaires : `nb_casseroles` de l'index ; absent, compté dans la fiche une fois lue ; sinon inconnu.
+  const comptes = new Map(tous.map((c) => [c.id, Number.isInteger(c.nb_casseroles) && c.nb_casseroles >= 0 ? c.nb_casseroles : null]));
+  const lignes = new Map(tous.map((c) => [c.id, ligneCandidat(c, comptes.get(c.id))]));
   const zone = h('ol', { class: 'casseroles-liste' });
   const compte = h('p', { class: 'compte', 'aria-live': 'polite' });
+  const mention = h('p', { class: 'casseroles-mention' }, icone('info', 16), 'Nombre d’affaires recensées, pas leur gravité.');
   const puces = {};
+  const boutonsTri = {};
 
+  const alpha = (a, b) => nomTri(a).localeCompare(nomTri(b), 'fr') || String(a.nom).localeCompare(String(b.nom), 'fr');
   const maj = () => {
     const l = tous.filter((c) => filtre.statut === 'tous' || c.statut === filtre.statut);
+    if (filtre.tri === 'nombre') {
+      // Les comptes connus d'abord, du plus grand au plus petit ; à égalité et pour les inconnus, l'ordre alphabétique.
+      l.sort((a, b) => {
+        const x = comptes.get(a.id); const y = comptes.get(b.id);
+        if (x == null || y == null) return (x == null) - (y == null) || alpha(a, b);
+        return y - x || alpha(a, b);
+      });
+    } else l.sort(alpha);
+    for (const c of l) lignes.get(c.id).montrerCompte(filtre.tri === 'nombre');
     zone.replaceChildren(...l.map((c) => lignes.get(c.id).li));
-    compte.textContent = `${l.length} candidat${l.length > 1 ? 's' : ''}, dans l’ordre habituel de la liste (ce n’est pas un classement)`;
+    zone.classList.toggle('par-nombre', filtre.tri === 'nombre');
+    mention.hidden = filtre.tri !== 'nombre';
+    compte.textContent = `${l.length} candidat${l.length > 1 ? 's' : ''}, ${filtre.tri === 'nombre' ? 'du plus grand nombre d’affaires recensées au plus petit' : 'par ordre alphabétique'}`;
     for (const st of STATUTS_CANDIDAT) puces[st].setAttribute('aria-pressed', String(filtre.statut === st));
+    for (const [t, b] of Object.entries(boutonsTri)) b.setAttribute('aria-pressed', String(filtre.tri === t));
   };
   const barre = h('div', { class: 'filtres', role: 'group', 'aria-label': 'Filtrer par statut' }, STATUTS_CANDIDAT.map((st) => {
     const nb = st === 'tous' ? tous.length : tous.filter((c) => c.statut === st).length;
@@ -130,50 +150,76 @@ export async function vueCasseroles() {
       st === 'tous' ? 'Tous' : LIBELLE_STATUT_PLURIEL[st], h('span', { class: 'puce-nb' }, String(nb)));
     return puces[st];
   }));
+  const tri = h('div', { class: 'choix-vue casseroles-tri', role: 'group', 'aria-label': 'Ordre de la liste' }, TRIS.map(([t, l]) => {
+    boutonsTri[t] = h('button', { class: 'choix-vue-bouton', type: 'button', onclick: () => { filtre.tri = t; maj(); } }, l);
+    return boutonsTri[t];
+  }));
   maj();
 
-  // Les fiches complètes sont lues à la suite (l'index ne dit pas les casseroles), par petits lots.
+  // Les fiches complètes sont lues à la suite, par petits lots, pour les types d'affaires (et le compte si l'index ne l'a pas).
+  // Le tri par nombre ne les attend pas ; s'il manquait des comptes, la liste est retriée une fois toutes les fiches lues.
+  // Une fiche sans affaire dont la recherche n'est pas faite compte comme inconnue (après les zéros).
+  let retrier = [...comptes.values()].some((n) => n == null);
   const file = [...tous];
   const lire = async () => {
     for (let c = file.shift(); c; c = file.shift()) {
       const fiche = await D.siPossible(D.candidat(c.id));
-      lignes.get(c.id).remplir(fiche);
+      if (fiche && comptes.get(c.id) == null) comptes.set(c.id, valides(fiche).length);
+      if (fiche && !valides(fiche).length && fiche.controverses_verifiees !== true && comptes.get(c.id) === 0) {
+        comptes.set(c.id, null); retrier = true;
+      }
+      lignes.get(c.id).remplir(fiche, comptes.get(c.id));
     }
   };
-  Promise.all(Array.from({ length: LOTS }, lire));
+  Promise.all(Array.from({ length: LOTS }, lire)).then(() => { if (retrier && filtre.tri === 'nombre' && zone.isConnected) maj(); });
 
   return h('div', { class: 'page' },
     barreRetour('Casseroles', 'presidentielle'),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page' }, 'Les casseroles des candidats'),
       h('p', { class: 'aide' }, 'Affaires judiciaires, propos, argent, polémiques : seulement des faits rapportés par des médias de référence ou par la justice. Toute personne est présumée innocente tant qu’aucune condamnation n’est définitive.'),
-      tous.length ? [barre, compte, zone] : vide('La liste des candidats n’est pas disponible pour le moment.')));
+      tous.length ? [tri, barre, mention, compte, zone] : vide('La liste des candidats n’est pas disponible pour le moment.')));
 }
 
-/** Ligne d'un candidat : bulle, nom, parti, puis (une fois sa fiche lue) le nombre et les types de casseroles. */
-function ligneCandidat(c) {
+/** Ligne d'un candidat : bulle, nom, parti, compte (tri par nombre), puis (une fois sa fiche lue) le nombre et les types de casseroles. */
+function ligneCandidat(c, nbIndex) {
   const etat = h('span', { class: 'casseroles-etat attente' }, 'Lecture…');
+  const badge = h('span', { class: 'casseroles-nb', hidden: true });
+  let nb = nbIndex;
+  let enCours = false; // fiche lue : aucune affaire, mais la recherche n'est pas faite
+  const majBadge = () => {
+    badge.replaceChildren(...(nb == null || enCours
+      ? [h('span', { class: 'casseroles-nb-chiffre' }, '?'), h('span', null, enCours ? 'recherche en cours' : 'pas encore compté')]
+      : [h('span', { class: 'casseroles-nb-chiffre' }, String(nb)), h('span', null, nb > 1 ? 'affaires' : 'affaire')]));
+    badge.classList.toggle('zero', nb === 0 && !enCours);
+    badge.classList.toggle('inconnu', nb == null || enCours);
+  };
+  majBadge();
   const li = h('li', null, h('a', { class: 'casseroles-ligne', href: `#/candidat/${c.id}/casseroles` },
     bulle(c, { taille: 'siege', lien: false }),
     h('span', { class: 'casseroles-qui' },
       h('span', { class: 'casseroles-nom' }, c.nom || c.nom_court || deduireNomCourt(c.nom)),
       c.parti ? h('span', { class: 'casseroles-parti' }, c.parti) : null,
       etat),
+    badge,
     icone('suite', 18)));
-  const remplir = (fiche) => {
+  const montrerCompte = (oui) => { badge.hidden = !oui; };
+  const remplir = (fiche, n) => {
+    if (n != null && nb == null) { nb = n; majBadge(); }
     if (!fiche) { etat.className = 'casseroles-etat attente'; etat.textContent = 'Fiche indisponible pour le moment'; return; }
     const l = valides(fiche);
     if (!l.length) {
       const ok = fiche.controverses_verifiees === true;
       etat.className = `casseroles-etat ${ok ? 'aucune' : 'verif'}`;
       etat.replaceChildren(ok ? 'Aucune casserole trouvée' : 'On vérifie encore');
+      if (!ok && !enCours) { enCours = true; majBadge(); }
       return;
     }
     const types = [...new Set(l.map((x) => CATEGORIES[x.categorie]).filter(Boolean))];
     etat.className = 'casseroles-etat';
-    etat.replaceChildren(...[h('strong', null, `${l.length} casserole${l.length > 1 ? 's' : ''}`),
+    etat.replaceChildren(...[h('strong', { class: 'casseroles-etat-nb' }, `${l.length} casserole${l.length > 1 ? 's' : ''}`),
       ...types.map((t) => h('span', { class: 'pastille casserole-cat' }, t)),
       fiche.controverses_verifiees === true ? null : h('span', { class: 'casseroles-encours' }, 'recherche en cours')].filter(Boolean));
   };
-  return { li, remplir };
+  return { li, remplir, montrerCompte };
 }
