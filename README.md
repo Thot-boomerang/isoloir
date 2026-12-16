@@ -28,10 +28,18 @@ Scores, réponses et série en cours restent dans le navigateur (`localStorage`,
 Comparer : `#/comparateur/<thème>` (même thèmes que ci-dessus, barre de candidats fixe, 2 à 4 candidats choisis),
 `#/comparateur/tout` (toutes les questions), `#/comparateur/duel[/<id A>[/<id B>]]` (deux candidats côte à côte, bilan en tête).
 Boussole des programmes : `#/boussole`. Le calcul suit `docs/contrat-editions.md` (section boussole) et vit à part, dans
-`js/boussole-calcul.js` (aucune dépendance) ; ses tests s'ouvrent dans le navigateur : `tests/boussole.html`
+`js/boussole-calcul.js` (aucune dépendance) ; ses tests s'ouvrent dans le navigateur : `tests/boussole.html` (avec ceux de l'image des articles)
 (serveur local, puis lire le bilan en haut de page). Les réponses restent dans le navigateur (`localStorage`, clé `actu.boussole`).
 
 Photos : seules les adresses `raw.githubusercontent.com/…/photos/…` (dépôt des éditions) et Wikimedia sont affichées.
+
+Image des articles monde (contrat, « Image d'un article ») : `js/image-article.js`, sous le titre des cartes d'articles
+de Géopolitique (onglets par continent et Positif) et en haut de l'article. Photo (copie `raw.githubusercontent.com/…/images/…jpg`
+seulement ; légende, puis « crédit · licence », en lien vers la page Commons sur l'article), carte fixe avec un point
+(`type: "carte"`), sinon carte du premier dossier lié ; une photo qui ne charge pas est remplacée par cette carte.
+Les cartes Leaflet sont partagées avec les fiches dans `js/carte.js` et ne se dessinent qu'à l'approche de l'écran.
+Le service worker garde les photos des candidats et les images d'articles (cache `actu-images`, 150 au plus).
+Tests : `tests/boussole.html` (section « Image des articles monde »).
 
 ## Publier sur GitHub Pages
 

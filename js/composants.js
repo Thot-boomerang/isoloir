@@ -1,5 +1,6 @@
 // Briques d'interface partagées entre les écrans.
 import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCourte, dateRelative, liste, RUBRIQUES } from './outils.js';
+import { imageArticle } from './image-article.js';
 
 /** Barre du haut des écrans de détail : bouton retour et titre court. */
 export function barreRetour(titre, ongletParDefaut, sombre = false) {
@@ -48,14 +49,15 @@ export function deduireNomCourt(nom) {
   return mots.length > 1 ? mots.slice(1).join(' ') : mots[0] || '?';
 }
 
-/** Carte d'article dans une liste. */
-export function carteArticle(a, { candidatsParId, dossiersParId } = {}) {
+/** Carte d'article dans une liste. `image` : photo ou carte sous le titre (articles monde, listes de Géopolitique). */
+export function carteArticle(a, { candidatsParId, dossiersParId, image = false } = {}) {
   const rub = RUBRIQUES[a.rubrique] ? a.rubrique : 'neutre';
   const nbSources = liste(a.sources).length;
   const dossiers = liste(a.dossiers).map((id) => dossiersParId && dossiersParId.get(id)).filter(Boolean);
   return h('a', { class: `carte-article rub-${rub}` + (a.importance === 1 ? ' majeur' : ''), href: `#/article/${a.id}` },
     h('p', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu', a.nouveau ? h('span', { class: 'badge-nouveau' }, 'Nouveau') : null),
     h('h3', { class: 'carte-titre' }, a.titre || 'Sans titre'),
+    image ? imageArticle(a, { dansCarte: true }) : null,
     a.chapo ? h('p', { class: 'carte-chapo' }, a.chapo) : null,
     dossiers.length ? h('p', { class: 'carte-fiches' }, 'Fiche : ', dossiers.map((d, i) => [i ? ', ' : '', d.titre])) : null,
     h('p', { class: 'carte-meta' },

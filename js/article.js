@@ -2,6 +2,7 @@
 import { h, md, liste, source, listeSources, dateHeure, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
 import { barreRetour, bulle } from './composants.js';
+import { imageArticle } from './image-article.js';
 
 export async function vueArticle({ id }) {
   const [trouve, index, dossiers] = await Promise.all([
@@ -26,6 +27,7 @@ export async function vueArticle({ id }) {
       h('header', { class: `entete-article rub-${rub}` },
         h('p', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu'),
         h('h1', { class: 'titre-article' }, a.titre || 'Sans titre'),
+        monde ? imageArticle(a) : null,
         a.chapo ? h('p', { class: 'chapo' }, a.chapo) : null,
         h('p', { class: 'carte-meta' }, a.publie_le ? dateHeure(a.publie_le, true) : null, edition.titre_edition ? ` · ${edition.titre_edition}` : null)),
       h('div', { class: 'contenu' },

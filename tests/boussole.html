@@ -3,22 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tests · calcul de la boussole</title>
+  <title>Tests du site · boussole et images</title>
   <style>
     body { font: 15px/1.45 system-ui, sans-serif; margin: 16px; color: #111; }
     h1 { font-size: 22px; margin: 0 0 8px; }
-    #bilan { font-weight: 700; padding: 8px 12px; border-radius: 10px; display: inline-block; }
+    h2 { font-size: 18px; margin: 24px 0 8px; }
+    #bilan, #bilan-images { font-weight: 700; padding: 8px 12px; border-radius: 10px; display: inline-block; }
     .ok { color: #0B6B4E; } .ko { color: #A3360B; }
-    #bilan.ok { background: #E3F8EF; } #bilan.ko { background: #FFE9DE; }
+    #bilan.ok, #bilan-images.ok { background: #E3F8EF; } #bilan.ko, #bilan-images.ko { background: #FFE9DE; }
     li { margin: 2px 0; }
     code { font-size: 13px; }
   </style>
 </head>
 <body>
-  <h1>Calcul de la boussole des programmes</h1>
+  <h1>Tests du site</h1>
   <p>Sans dépendance : ouvrir cette page dans un navigateur, depuis un petit serveur local (<code>python3 -m http.server</code> à la racine du dépôt, puis <code>/web/tests/boussole.html</code>).</p>
+  <h2>Calcul de la boussole des programmes</h2>
   <p id="bilan">Tests en cours…</p>
   <ol id="liste"></ol>
+  <h2>Image des articles monde</h2>
+  <p id="bilan-images">Tests en cours…</p>
+  <ol id="liste-images"></ol>
   <script type="module" src="boussole-tests.js"></script>
+  <script type="module" src="images-tests.js"></script>
 </body>
 </html>

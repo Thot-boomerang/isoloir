@@ -3,6 +3,7 @@ import { h, md, liste, listeSources, section, dateCourte } from './outils.js';
 import * as D from './donnees.js';
 import { enTete, libelleEdition, carteArticle, barreRetour, vide, majLe, puceAncre, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
+import { chargerLeaflet, coucheOsm, liensAttribution, lireCarteDossier } from './carte.js';
 
 const TYPES = { conflit: 'Conflit', pays: 'Pays', theme: 'Thème' };
 
@@ -41,7 +42,7 @@ export async function vueGeopolitique(sous) {
     corps = [
       h('section', { class: 'bloc', id: 'articles-monde' },
         h('h2', { class: 'bloc-titre' }, 'Les articles'),
-        arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId })))
+        arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId, image: true })))
           : vide(reg.sur ? `Pas d’article sur ${reg.sur} dans cette édition.` : 'Pas d’article de portée mondiale dans cette édition.')),
       h('section', { class: 'bloc', id: 'fiches' },
         h('h2', { class: 'bloc-titre' }, 'Fiches pays et conflits'),
@@ -75,7 +76,7 @@ async function sectionPositif(dossiersParId) {
   return h('section', { class: 'bloc', id: 'positif' },
     h('h2', { class: 'bloc-titre' }, 'Bonnes nouvelles'),
     h('p', { class: 'aide' }, 'Actualités positives vérifiées et sourcées, dans les dernières éditions.'),
-    arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId })))
+    arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId, image: true })))
       : vide('Pas de bonne nouvelle vérifiée dans les dernières éditions.'));
 }
 
@@ -121,36 +122,10 @@ export async function vueDossier({ id }) {
 
 // ---------- Carte ----------
 
-const LEAFLET = {
-  js: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  jsSri: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=',
-  css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  cssSri: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=',
-};
-let promesseLeaflet = null;
-
-function chargerLeaflet() {
-  if (window.L) return Promise.resolve(window.L);
-  if (!promesseLeaflet) {
-    promesseLeaflet = new Promise((ok, ko) => {
-      document.head.appendChild(h('link', { rel: 'stylesheet', href: LEAFLET.css, integrity: LEAFLET.cssSri, crossorigin: 'anonymous' }));
-      const s = h('script', { src: LEAFLET.js, integrity: LEAFLET.jsSri, crossorigin: 'anonymous' });
-      s.addEventListener('load', () => ok(window.L));
-      s.addEventListener('error', () => { promesseLeaflet = null; s.remove(); ko(new Error('leaflet')); });
-      document.head.appendChild(s);
-    });
-  }
-  return promesseLeaflet;
-}
-
-const nombre = (x) => typeof x === 'number' && isFinite(x);
-
 function blocCarte(carte) {
-  if (!carte || typeof carte !== 'object') return null;
-  const points = liste(carte.points).filter((p) => p && nombre(p.lat) && nombre(p.lon));
-  const centre = Array.isArray(carte.centre) && nombre(carte.centre[0]) && nombre(carte.centre[1]) ? carte.centre : (points[0] ? [points[0].lat, points[0].lon] : null);
-  if (!centre) return null;
-  const zoom = nombre(carte.zoom) ? Math.min(18, Math.max(1, carte.zoom)) : 5;
+  const lue = lireCarteDossier(carte);
+  if (!lue) return null;
+  const { centre, zoom, points } = lue;
   const zone = h('div', { class: 'carte-geo', role: 'region', 'aria-label': 'Carte' }, h('p', { class: 'carte-attente' }, 'Chargement de la carte…'));
   const aide = h('p', { class: 'carte-aide' }, 'Touchez la carte pour la déplacer.');
   const legende = points.length ? h('ol', { class: 'reperes' }, points.map((p, i) => h('li', null,
@@ -162,10 +137,7 @@ function blocCarte(carte) {
     if (!zone.isConnected) return;
     zone.replaceChildren();
     const map = L.map(zone, { center: centre, zoom, scrollWheelZoom: false, dragging: !L.Browser.mobile, tap: false });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
+    coucheOsm(L).addTo(map);
     map.attributionControl.setPrefix(false);
     if (L.Browser.mobile) map.once('click', () => { map.dragging.enable(); aide.textContent = 'Carte déplaçable. Pincez pour zoomer.'; });
     else aide.textContent = 'Glissez pour déplacer la carte ; boutons + et − pour zoomer.';
@@ -174,8 +146,7 @@ function blocCarte(carte) {
       const bulleInfo = h('div', { class: 'popup' }, h('strong', null, p.nom || `Point ${i + 1}`), p.note ? h('p', null, p.note) : null);
       L.marker([p.lat, p.lon], { icon, title: p.nom || '', keyboard: true }).addTo(map).bindPopup(bulleInfo);
     });
-    // Liens de l'attribution : nouvel onglet, sans transmettre la page d'origine.
-    zone.querySelectorAll('.leaflet-control-attribution a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+    liensAttribution(zone);
   }).catch(() => {
     zone.replaceChildren(h('p', { class: 'carte-attente' }, 'Carte indisponible (hors ligne ?). Les lieux sont listés ci-dessous.'));
     aide.remove();
