@@ -83,6 +83,14 @@ export async function editionsRecentes(n) {
   return eds.filter(Boolean);
 }
 export const indexCandidats = () => json('candidats/index.json');
+
+// Quiz « Qui propose quoi ? » (contrat, « Quiz présidentiel »). Tout est facultatif : sans `quiz/index.json`, le quiz arrive bientôt.
+export const quizIndex = () => json('quiz/index.json');
+const cheminQuizValide = (c) => typeof c === 'string' && /^quiz\/(banque|semaines\/\d{4}-\d{2}-\d{2})\.json$/.test(c);
+export function quizFichier(chemin) {
+  if (!cheminQuizValide(chemin)) return Promise.reject(new Error('absent'));
+  return json(chemin);
+}
 export const indexDossiers = () => json('dossiers/index.json');
 
 export function candidat(id) {

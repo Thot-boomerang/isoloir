@@ -4,14 +4,14 @@
 //   On ne garde que les 2 dernières éditions lues.
 // - Leaflet (version fixée) : cache d'abord.
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
 const SITE = [
   './', 'index.html', 'manifest.webmanifest', 'css/site.css',
   'js/app.js', 'js/config.js', 'js/outils.js', 'js/donnees.js', 'js/composants.js', 'js/installation.js',
-  'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js',
+  'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js', 'js/quiz.js',
   'polices/inter_400.woff2', 'polices/inter_500.woff2', 'polices/inter_600.woff2', 'polices/inter_700.woff2',
   'polices/bricolage_grotesque_700.woff2', 'polices/bricolage_grotesque_800.woff2',
   'icones/icone-192.png', 'icones/apple-touch-icon.png',

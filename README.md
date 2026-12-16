@@ -22,6 +22,9 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 (`moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (vues « Par sujet » et « Vue d'ensemble »), `#/echiquier`, `#/casseroles`,
 `#/candidat/<id>` (Résumé), `#/candidat/<id>/promesses[/<thème>]` (thème : `international`, `economie-emploi`, `services-publics`,
 `securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`.
+Quiz « Qui propose quoi ? » : `#/quiz` (quiz de la semaine, quiz libre avec filtre par grand thème, quiz précédents),
+`#/quiz/semaine/<AAAA-MM-JJ>`, `#/quiz/libre[/<thème>]`. Sans `quiz/index.json`, les entrées disent « Le quiz arrive bientôt ».
+Scores, réponses et série en cours restent dans le navigateur (`localStorage`, clés `actu.quiz.*`).
 
 Photos : seules les adresses `raw.githubusercontent.com/…/photos/…` (dépôt des éditions) et Wikimedia sont affichées.
 

@@ -4,6 +4,7 @@ import * as D from './donnees.js';
 import { enTete, libelleEdition, bulle, carteArticle, vide, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
 import { carteMoyenne, carteAvertissement } from './sondages.js';
+import { carteQuizAccueil, lienQuizCandidats } from './quiz.js';
 
 // Filtres gardés pendant la visite.
 const filtre = { statut: 'tous', texte: '' };
@@ -17,12 +18,13 @@ const SOUS_ONGLETS = [
 const NB_TITRES = 4;
 
 export async function vuePresidentielle(ctx, sous = 'essentiel') {
-  const [ed, index, sond, dossiers, comparateur] = await Promise.all([
+  const [ed, index, sond, dossiers, comparateur, quiz] = await Promise.all([
     D.derniereEdition(),
     D.siPossible(D.indexCandidats(), { candidats: [] }),
     D.siPossible(D.sondages()),
     D.siPossible(D.indexDossiers(), { dossiers: [] }),
     sous === 'candidats' ? D.siPossible(D.comparateur()) : null,
+    sous === 'candidats' ? lienQuizCandidats() : sous === 'essentiel' ? carteQuizAccueil() : null,
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
   const parId = new Map(candidats.map((c) => [c.id, c]));
@@ -41,6 +43,7 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('comparer', 22)),
         h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Comparateur'), h('span', null, 'Qui propose quoi, sujet par sujet')),
         icone('suite', 20)) : null,
+      quiz,
       candidats.length ? h('a', { class: 'lien-echiquier lien-casseroles', href: '#/casseroles' },
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('casserole', 22)),
         h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Casseroles'), h('span', null, 'Les affaires de chaque candidat, sans classement')),
@@ -52,6 +55,7 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
     corps = [
       aideInstallation(),
       blocEssentiel(ed),
+      quiz,
       h('section', { class: 'bloc', id: 'titres' },
         h('h2', { class: 'bloc-titre' }, 'Les titres du moment'),
         articles.length ? [
