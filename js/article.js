@@ -1,5 +1,5 @@
 // Écran Article : titre, chapô, résumé, « Pour comprendre », citations, liens vers fiches et sources.
-import { h, md, liste, source, listeSources, dateHeure, RUBRIQUES } from './outils.js';
+import { h, md, liste, source, listeSources, dateCarte, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
 import { barreRetour, bulle } from './composants.js';
 import { imageArticle } from './image-article.js';
@@ -12,7 +12,9 @@ export async function vueArticle({ id }) {
   ]);
   if (!trouve) throw new Error('absent');
   const { article: a, edition } = trouve;
-  const monde = a.rubrique === 'monde' || liste(edition.monde).includes(a);
+  // `edition` est null quand l'article vient du fil (une édition plus ancienne) : `partie` dit alors où il était.
+  const monde = a.rubrique === 'monde' || a.partie === 'monde' || (!!edition && liste(edition.monde).includes(a));
+  const quand = dateCarte(a.publie_le, { avecHeure: true });
   const rub = RUBRIQUES[a.rubrique] ? a.rubrique : 'neutre';
   const parId = new Map(liste(index.candidats).map((c) => [c.id, c]));
   const dParId = new Map(liste(dossiers.dossiers).map((d) => [d.id, d]));
@@ -29,7 +31,7 @@ export async function vueArticle({ id }) {
         h('h1', { class: 'titre-article' }, a.titre || 'Sans titre'),
         monde ? imageArticle(a) : null,
         a.chapo ? h('p', { class: 'chapo' }, a.chapo) : null,
-        h('p', { class: 'carte-meta' }, a.publie_le ? dateHeure(a.publie_le, true) : null, edition.titre_edition ? ` · ${edition.titre_edition}` : null)),
+        quand ? h('p', { class: 'carte-meta' }, h('time', { class: 'carte-date', datetime: a.publie_le }, quand)) : null),
       h('div', { class: 'contenu' },
         fiches.length ? h('div', { class: 'liens-fiches' }, fiches.map((d) => h('a', { class: 'lien-fiche', href: `#/dossier/${d.id}` },
           h('span', { class: 'etiquette' }, 'Fiche'), h('span', null, d.titre)))) : null,

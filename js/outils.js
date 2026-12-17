@@ -218,6 +218,48 @@ export function dateRelative(s, maintenant = new Date()) {
   return h ? `${jour}, ${h}` : jour;
 }
 
+const JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+
+/** Parties (heure de Paris) d'une date-heure ISO, ou d'une date seule `AAAA-MM-JJ` (alors `seule` et sans heure). */
+function partiesDate(s) {
+  if (typeof s !== 'string') return null;
+  const seule = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const p = seule ? { a: +seule[1], m: +seule[2], j: +seule[3], seule: true } : (s.includes('T') ? partiesParis(s) : null);
+  return p && p.m >= 1 && p.m <= 12 && p.j >= 1 && p.j <= 31 ? p : null;
+}
+const ecartJours = (p, auj) => Math.round((Date.UTC(auj.a, auj.m - 1, auj.j) - Date.UTC(p.a, p.m - 1, p.j)) / 86400000);
+const heureCourte = (p) => `${p.h} h${p.min ? ' ' + String(p.min).padStart(2, '0') : ''}`;
+/** « Jeu. 18 déc. » (année ajoutée si ce n'est pas celle de `auj`). */
+const jourCourt = (p, auj) => `${JOURS[new Date(Date.UTC(p.a, p.m - 1, p.j)).getUTCDay()]} ${p.j === 1 ? '1er' : p.j} ${MOIS[p.m - 1]}${auj && p.a !== auj.a ? ' ' + p.a : ''}`;
+
+/**
+ * Date d'une carte d'article (contrat, « fil.json ») : « Aujourd'hui · 19 h 40 », « Hier · 8 h 15 », puis « Mar. 15 déc. ».
+ * `avecHeure` : l'heure aussi pour les jours plus anciens (« Mar. 15 déc. · 14 h 20 », haut d'un article). Vide si illisible.
+ */
+export function dateCarte(s, { maintenant = new Date(), avecHeure = false } = {}) {
+  const p = partiesDate(s);
+  if (!p) return '';
+  const auj = partiesParis(maintenant.toISOString());
+  const ecart = ecartJours(p, auj);
+  const jour = ecart === 0 ? 'Aujourd’hui' : ecart === 1 ? 'Hier' : jourCourt(p, auj);
+  return !p.seule && (ecart === 0 || ecart === 1 || avecHeure) ? `${jour} · ${heureCourte(p)}` : jour;
+}
+
+/** Date du jour pour l'en-tête : « Jeu. 18 déc. » (heure de Paris). */
+export function dateDuJour(maintenant = new Date()) {
+  return jourCourt(partiesParis(maintenant.toISOString()));
+}
+
+/** Sous la date du jour : « mis à jour à 11 h 55 », « mis à jour hier à 19 h 55 », « mis à jour le 15 déc. à 19 h 55 ». */
+export function misAJour(iso, maintenant = new Date()) {
+  const p = partiesDate(iso);
+  if (!p || p.seule) return '';
+  const auj = partiesParis(maintenant.toISOString());
+  const ecart = ecartJours(p, auj);
+  const quand = ecart === 0 ? '' : ecart === 1 ? 'hier ' : `le ${p.j === 1 ? '1er' : p.j} ${MOIS[p.m - 1]}${p.a !== auj.a ? ' ' + p.a : ''} `;
+  return `mis à jour ${quand}à ${heureCourte(p)}`;
+}
+
 export function heure(iso) {
   const p = partiesParis(iso);
   return p ? `${p.h} h ${String(p.min).padStart(2, '0')}` : '';

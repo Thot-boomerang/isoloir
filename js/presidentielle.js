@@ -1,7 +1,7 @@
 // Onglet Présidentielle, en trois sous-onglets : L'essentiel (#/), Candidats (#/candidats), L'actu en détail (#/actu).
 import { h, icone, liste, sansAccents, dateRelative, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
-import { enTete, libelleEdition, bulle, carteArticle, vide, sousOnglets } from './composants.js';
+import { enTete, bulle, carteArticle, vide, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
 import { carteNotificationsAccueil } from './notifications.js';
 import { carteMoyenne, carteAvertissement } from './sondages.js';
@@ -21,8 +21,10 @@ const SOUS_ONGLETS = [
 const NB_TITRES = 4;
 
 export async function vuePresidentielle(ctx, sous = 'essentiel') {
-  const [ed, index, sond, dossiers, quiz] = await Promise.all([
+  const [ed, fl, l, index, sond, dossiers, quiz] = await Promise.all([
     D.derniereEdition(),
+    sous === 'essentiel' || sous === 'actu' ? D.filLu() : null,
+    D.siPossible(D.latest()),
     D.siPossible(D.indexCandidats(), { candidats: [] }),
     D.siPossible(D.sondages()),
     D.siPossible(D.indexDossiers(), { dossiers: [] }),
@@ -32,6 +34,9 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
   const parId = new Map(candidats.map((c) => [c.id, c]));
   const dossiersParId = new Map(liste(dossiers.dossiers).map((d) => [d.id, d]));
   const articles = liste(ed.presidentielle).filter((a) => a && a.id);
+  // L'actu en détail : les articles gardés (fil.json, 10 par onglet sur 30 jours), sinon ceux de la dernière édition.
+  const onglet = (cle, garde) => D.articlesOnglet(fl, cle, { repli: articles.filter(garde), ed, garde: (a) => liste(ed.presidentielle).includes(a) && garde(a), genereLatest: l && l.genere_le });
+  const toutes = onglet('presidentielle', () => true);
 
   let corps;
   if (sous === 'candidats') {
@@ -56,7 +61,8 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
         icone('suite', 20)) : null,
       listeCandidats(candidats, candidatsRecents(ed, ctx.visitePrecedente)));
   } else if (sous === 'actu') {
-    corps = sectionActu(articles, dossiersParId);
+    const parRubrique = Object.fromEntries(Object.keys(RUBRIQUES).map((r) => [r, onglet(`presidentielle/${r}`, (a) => a.rubrique === r).articles]));
+    corps = sectionActu(toutes, parRubrique, dossiersParId);
   } else {
     corps = [
       aideInstallation(),
@@ -69,7 +75,8 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
         h('h2', { class: 'bloc-titre' }, 'Les titres du moment'),
         articles.length ? [
           h('ol', { class: 'titres' }, articles.slice(0, NB_TITRES).map(ligneTitre)),
-          h('a', { class: 'lien-suite', href: '#/actu' }, `Toute l’actu en détail (${articles.length} article${articles.length > 1 ? 's' : ''})`, icone('suite', 18)),
+          h('a', { class: 'lien-suite', href: '#/actu' }, toutes.depuisFil ? 'Toute l’actu en détail (les derniers articles)'
+            : `Toute l’actu en détail (${articles.length} article${articles.length > 1 ? 's' : ''})`, icone('suite', 18)),
         ] : vide('Pas d’article présidentielle dans cette édition.')),
       h('section', { class: 'bloc', id: 'sondages' },
         h('h2', { class: 'bloc-titre' }, 'Sondages'),
@@ -79,7 +86,7 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
   }
 
   return h('div', { class: 'page' },
-    enTete({ surtitre: 'Présidentielle 2027', titre: 'Présidentielle', pastille: libelleEdition(ed) }),
+    enTete({ surtitre: 'Présidentielle 2027', titre: 'Présidentielle', edition: ed }),
     sousOnglets(SOUS_ONGLETS, sous, { label: 'Rubriques de la présidentielle' }),
     corps);
 }
@@ -100,20 +107,23 @@ function carteComparer() {
 function ligneTitre(a) {
   const rub = RUBRIQUES[a.rubrique] ? a.rubrique : 'neutre';
   return h('li', null, h('a', { class: `ligne-titre rub-${rub}`, href: `#/article/${a.id}` },
-    h('span', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu', a.nouveau ? h('span', { class: 'badge-nouveau' }, 'Nouveau') : null),
+    h('span', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu', a.nouveau === true ? h('span', { class: 'badge-nouveau' }, 'Nouveau') : null),
     h('span', { class: 'ligne-titre-texte' }, a.titre || 'Sans titre'),
     icone('suite', 18)));
 }
 
-/** Tous les articles présidentielle de l'édition, filtrables par rubrique. */
-function sectionActu(articles, dossiersParId) {
-  const rubriques = Object.keys(RUBRIQUES).filter((r) => articles.some((a) => a.rubrique === r));
+/**
+ * Les articles présidentielle, filtrables par rubrique. `toutes` : `{ articles, depuisFil }` de l'onglet ;
+ * `parRubrique` : rubrique → ses articles (avec le fil, chaque rubrique a ses 10 derniers, pas seulement ceux de « Toutes »).
+ */
+function sectionActu({ articles, depuisFil }, parRubrique, dossiersParId) {
+  const rubriques = Object.keys(RUBRIQUES).filter((r) => r !== 'monde' && liste(parRubrique[r]).length);
   if (!rubriques.includes(filtreActu.rubrique)) filtreActu.rubrique = 'tous';
   const zone = h('div', { class: 'liste-cartes' });
   const compte = h('p', { class: 'compte', 'aria-live': 'polite' });
   const puces = {};
   const maj = () => {
-    const l = articles.filter((a) => filtreActu.rubrique === 'tous' || a.rubrique === filtreActu.rubrique);
+    const l = filtreActu.rubrique === 'tous' ? articles : liste(parRubrique[filtreActu.rubrique]);
     zone.replaceChildren(...l.map((a) => carteArticle(a, { dossiersParId })));
     compte.textContent = `${l.length} article${l.length > 1 ? 's' : ''}`;
     for (const [r, b] of Object.entries(puces)) b.setAttribute('aria-pressed', String(filtreActu.rubrique === r));
@@ -122,13 +132,15 @@ function sectionActu(articles, dossiersParId) {
     ['tous', ...rubriques].map((r) => {
       puces[r] = h('button', { class: 'puce filtre', type: 'button', onclick: () => { filtreActu.rubrique = r; maj(); } },
         r === 'tous' ? 'Toutes' : RUBRIQUES[r],
-        h('span', { class: 'puce-nb' }, String(r === 'tous' ? articles.length : articles.filter((a) => a.rubrique === r).length)));
+        h('span', { class: 'puce-nb' }, String(r === 'tous' ? articles.length : liste(parRubrique[r]).length)));
       return puces[r];
     })) : null;
   if (articles.length) maj();
   return h('section', { class: 'bloc', id: 'articles' },
-    h('h2', { class: 'bloc-titre' }, 'Les articles de l’édition'),
-    articles.length ? [barre, compte, zone] : vide('Pas d’article présidentielle dans cette édition.'));
+    h('h2', { class: 'bloc-titre' }, depuisFil ? 'Les derniers articles' : 'Les articles de l’édition'),
+    depuisFil && articles.length ? h('p', { class: 'aide' }, 'Les 10 plus récents de chaque rubrique, sur 30 jours.') : null,
+    articles.length ? [barre, compte, zone]
+      : vide(depuisFil ? 'Pas d’article présidentielle ces 30 derniers jours.' : 'Pas d’article présidentielle dans cette édition.'));
 }
 
 /** Candidats cités dans un article publié depuis la visite précédente (contour jaune). */

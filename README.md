@@ -5,7 +5,8 @@ Site statique pour les personnes qui ne peuvent pas installer l'APK. Il lit les 
 
 - HTML, CSS et JavaScript simples (modules ES) : pas de npm, pas d'étape de build.
 - Seule dépendance externe : Leaflet 1.9.4 (unpkg, `integrity` SRI), chargé uniquement sur les fiches pays / conflits,
-  avec les tuiles OpenStreetMap.
+  avec les tuiles OpenStreetMap France (`osmfr`, noms en français ; conditions : site public, sans but lucratif, trafic
+  modéré, attribution visible avec lien vers osm.org/copyright — voir `js/carte.js`).
 - Polices Inter et Bricolage Grotesque en woff2, réduites aux caractères latins (licence OFL dans `polices/`).
 - Lecture hors ligne : `sw.js` garde le site et les dernières données lues (2 éditions au plus).
 
@@ -18,8 +19,8 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 
 ## Navigation
 
-`#/` (Présidentielle · L'essentiel), `#/candidats`, `#/actu`, `#/geopolitique` (Europe), `#/geopolitique/<continent>`
-(`moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (entrée : six tuiles de grands thèmes, et le duel), `#/echiquier`, `#/casseroles` (tri par ordre alphabétique ou par nombre d'affaires),
+`#/` (Présidentielle · L'essentiel), `#/candidats`, `#/actu`, `#/geopolitique` (Tout), `#/geopolitique/<continent>`
+(`europe`, `moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (entrée : six tuiles de grands thèmes, et le duel), `#/echiquier`, `#/casseroles` (tri par ordre alphabétique ou par nombre d'affaires),
 `#/candidat/<id>` (Résumé), `#/candidat/<id>/promesses[/<thème>]` (thème : `international`, `economie-emploi`, `services-publics`,
 `securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`.
 Quiz « Qui propose quoi ? » : `#/quiz` (quiz de la semaine, quiz libre avec filtre par grand thème, quiz précédents),
@@ -30,6 +31,14 @@ Comparer : `#/comparateur/<thème>` (même thèmes que ci-dessus, barre de candi
 Boussole des programmes : `#/boussole`. Le calcul suit `docs/contrat-editions.md` (section boussole) et vit à part, dans
 `js/boussole-calcul.js` (aucune dépendance) ; ses tests s'ouvrent dans le navigateur : `tests/boussole.html` (avec ceux de l'image des articles)
 (serveur local, puis lire le bilan en haut de page). Les réponses restent dans le navigateur (`localStorage`, clé `actu.boussole`).
+
+Articles gardés (contrat, « `fil.json` ») : L'actu en détail (et ses filtres de rubrique), Géopolitique (Tout et
+chaque continent, compteurs compris) et Positif montrent les 10 articles les plus récents de chaque onglet sur 30 jours,
+lus dans `fil.json` (`js/donnees.js`, `articlesOnglet`) ; sans ce fichier, ceux de la dernière édition. L'essentiel,
+les titres du moment et les notifications restent ceux de la dernière édition. `#/article/<id>` cherche dans la dernière
+édition, puis dans le fil, puis dans les éditions récentes. Chaque carte porte sa date (« Aujourd'hui · 19 h 40 »,
+« Hier · 8 h 15 », « Mar. 15 déc. ») ; l'en-tête montre la date du jour et « mis à jour à 11 h 55 ».
+Tests : `tests/fil.html`.
 
 Photos : seules les adresses `raw.githubusercontent.com/…/photos/…` (dépôt des éditions) et Wikimedia sont affichées.
 

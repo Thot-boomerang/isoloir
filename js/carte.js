@@ -28,17 +28,42 @@ export function chargerLeaflet() {
 
 export const nombre = (x) => typeof x === 'number' && isFinite(x);
 
-/** Fond OpenStreetMap. `lien` : faux dans une carte d'article (déjà un lien) : la mention reste, sans lien imbriqué. */
+// Fond OpenStreetMap France (« osmfr ») : noms des pays, mers et grandes villes en français.
+// Conditions d'usage (openstreetmap.fr/usage) : site public et sans but lucratif, trafic modéré, attribution visible
+// dans un coin de la carte avec un lien vers osm.org/copyright. Les tuiles exigent un sous-domaine a, b ou c
+// (tile.openstreetmap.fr sans sous-domaine répond 404). HTTPS, CORS ouvert ; à ajouter à « img-src » dans index.html.
+export const TUILES = 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png';
+export const LIEN_COPYRIGHT = 'https://www.openstreetmap.org/copyright';
+const LIEN_OSMFR = 'https://www.openstreetmap.fr/';
+
+/**
+ * Fond OSM France. `lien` : faux dans une carte d'article (déjà un lien) : la mention garde des liens
+ * sans balise <a> imbriquée (voir liensAttribution).
+ */
 export function coucheOsm(L, { lien = true } = {}) {
-  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: lien ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' : '© OpenStreetMap',
+  const a = (href, texte) => (lien ? `<a href="${href}">${texte}</a>` : `<span class="lien-attribution" role="link" tabindex="0" data-href="${href}">${texte}</span>`);
+  return L.tileLayer(TUILES, {
+    subdomains: 'abc',
+    maxZoom: 19,
+    attribution: `© ${a(LIEN_COPYRIGHT, 'contributeurs d’OpenStreetMap')} · fond ${a(LIEN_OSMFR, 'OSM France')}`,
   });
 }
 
-/** Liens de l'attribution : nouvel onglet, sans transmettre la page d'origine. */
+/**
+ * Liens de l'attribution : nouvel onglet, sans transmettre la page d'origine.
+ * Dans une carte d'article, les « liens » sont des <span> : les toucher ouvre la page sans ouvrir l'article.
+ */
 export function liensAttribution(zone) {
   zone.querySelectorAll('.leaflet-control-attribution a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+  zone.querySelectorAll('.leaflet-control-attribution .lien-attribution').forEach((s) => {
+    const ouvrir = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(s.dataset.href, '_blank', 'noopener,noreferrer');
+    };
+    s.addEventListener('click', ouvrir);
+    s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') ouvrir(e); });
+  });
 }
 
 /** Le champ `carte` d'une fiche : centre (sinon le premier point), zoom (5 par défaut), points valides. Null sans centre. */

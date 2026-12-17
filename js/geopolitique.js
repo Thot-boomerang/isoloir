@@ -1,13 +1,13 @@
 // Onglet Géopolitique et fiches pays / conflits (avec carte Leaflet).
 import { h, md, liste, listeSources, section, dateCourte } from './outils.js';
 import * as D from './donnees.js';
-import { enTete, libelleEdition, carteArticle, barreRetour, vide, majLe, puceAncre, sousOnglets } from './composants.js';
+import { enTete, carteArticle, barreRetour, vide, majLe, puceAncre, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
 import { chargerLeaflet, coucheOsm, liensAttribution, lireCarteDossier } from './carte.js';
 
 const TYPES = { conflit: 'Conflit', pays: 'Pays', theme: 'Thème' };
 
-// Sous-onglets : un par continent (valeurs `region` du contrat), puis « Monde » et « Positif ».
+// Sous-onglets : « Tout » (par défaut), un par continent (valeurs `region` du contrat), puis « Monde » et « Positif ».
 // Un article ou une fiche sans `region` reconnue va dans « Monde ».
 const REGIONS = [
   { id: 'europe', region: 'Europe', libelle: 'Europe', sur: 'l’Europe' },
@@ -17,67 +17,99 @@ const REGIONS = [
   { id: 'asie', region: 'Asie', libelle: 'Asie', sur: 'l’Asie' },
   { id: 'monde', region: 'Monde', libelle: 'Monde', sur: null },
 ];
-const NB_EDITIONS_POSITIF = 6; // environ trois jours à deux éditions par jour
+const NB_EDITIONS_POSITIF = 6; // sans fil.json : environ deux jours à trois éditions par jour
 const regionDe = (x) => (REGIONS.some((r) => r.region === x.region) ? x.region : 'Monde');
 
 export async function vueGeopolitique(sous) {
-  const choix = sous || 'europe';
+  const choix = sous || 'tout';
   const reg = REGIONS.find((r) => r.id === choix);
-  if (!reg && choix !== 'positif') throw new Error('absent');
-  const [ed, index] = await Promise.all([D.derniereEdition(), D.siPossible(D.indexDossiers(), { dossiers: [] })]);
+  if (!reg && choix !== 'positif' && choix !== 'tout') throw new Error('absent');
+  const [ed, fl, l, index] = await Promise.all([D.derniereEdition(), D.filLu(), D.siPossible(D.latest()),
+    D.siPossible(D.indexDossiers(), { dossiers: [] })]);
   const dossiers = liste(index.dossiers).filter((d) => d && d.id);
   const dossiersParId = new Map(dossiers.map((d) => [d.id, d]));
-  const articles = liste(ed.monde).filter((a) => a && a.id);
+  const articlesEd = liste(ed.monde).filter((a) => a && a.id);
+  // Les articles gardés (fil.json, 10 par onglet sur 30 jours), sinon ceux de la dernière édition.
+  const onglet = (cle, garde) => D.articlesOnglet(fl, cle, {
+    repli: articlesEd.filter(garde), ed, garde: (a) => liste(ed.monde).includes(a) && garde(a), genereLatest: l && l.genere_le,
+  });
+  const tout = onglet('monde', () => true);
+  const parRegion = Object.fromEntries(REGIONS.map((r) => [r.id, onglet(`monde/${r.region}`, (a) => regionDe(a) === r.region)]));
+  const periode = tout.depuisFil ? 'ces 30 derniers jours' : 'dans cette édition';
 
   const onglets = [
-    ...REGIONS.map((r) => ({ id: r.id, libelle: r.libelle, href: r.id === 'europe' ? '#/geopolitique' : `#/geopolitique/${r.id}`,
-      nb: articles.filter((a) => regionDe(a) === r.region).length })),
+    { id: 'tout', libelle: 'Tout', href: '#/geopolitique', nb: tout.articles.length },
+    ...REGIONS.map((r) => ({ id: r.id, libelle: r.libelle, href: `#/geopolitique/${r.id}`, nb: parRegion[r.id].articles.length })),
     { id: 'positif', libelle: 'Positif', href: '#/geopolitique/positif' },
   ];
 
   let corps;
-  if (reg) {
-    const arts = articles.filter((a) => regionDe(a) === reg.region);
+  if (choix === 'tout') {
+    corps = [
+      blocArticles('L’actu du monde', tout, dossiersParId, `Pas d’article international ${periode}.`),
+      h('section', { class: 'bloc', id: 'fiches' },
+        h('h2', { class: 'bloc-titre' }, 'Toutes les fiches'),
+        dossiers.length ? REGIONS.map((r) => {
+          const fiches = dossiers.filter((d) => regionDe(d) === r.region);
+          return fiches.length ? h('div', { class: 'groupe-fiches' },
+            h('h3', { class: 'sous-titre' }, r.region === 'Monde' ? 'Sujets mondiaux' : r.libelle),
+            h('div', { class: 'grille-fiches' }, fiches.map(carteDossier))) : null;
+        }) : vide('Pas encore de fiche pays ou conflit.')),
+    ];
+  } else if (reg) {
     const fiches = dossiers.filter((d) => regionDe(d) === reg.region);
     corps = [
-      h('section', { class: 'bloc', id: 'articles-monde' },
-        h('h2', { class: 'bloc-titre' }, 'Les articles'),
-        arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId, image: true })))
-          : vide(reg.sur ? `Pas d’article sur ${reg.sur} dans cette édition.` : 'Pas d’article de portée mondiale dans cette édition.')),
+      blocArticles('Les articles', parRegion[reg.id], dossiersParId,
+        reg.sur ? `Pas d’article sur ${reg.sur} ${periode}.` : `Pas d’article de portée mondiale ${periode}.`),
       h('section', { class: 'bloc', id: 'fiches' },
         h('h2', { class: 'bloc-titre' }, 'Fiches pays et conflits'),
         fiches.length ? h('div', { class: 'grille-fiches' }, fiches.map(carteDossier))
           : vide(reg.sur ? `Pas encore de fiche sur ${reg.sur}.` : 'Pas encore de fiche sur un sujet mondial.')),
     ];
   } else {
-    corps = await sectionPositif(dossiersParId);
+    corps = await sectionPositif(fl, dossiersParId, ed, l);
   }
 
   return h('div', { class: 'page' },
-    enTete({ surtitre: 'Monde', titre: 'Géopolitique', pastille: libelleEdition(ed), sombre: true }),
+    enTete({ surtitre: 'Monde', titre: 'Géopolitique', edition: ed, sombre: true }),
     sousOnglets(onglets, choix, { sombre: true, label: 'Continents' }),
-    reg && reg.id === 'europe' ? aideInstallation() : null,
+    choix === 'tout' ? aideInstallation() : null,
     corps);
 }
 
-/** Les bonnes nouvelles (`positif: true`) des éditions récentes, sans doublon, plus récentes d'abord. */
-async function sectionPositif(dossiersParId) {
-  const eds = await D.siPossible(D.editionsRecentes(NB_EDITIONS_POSITIF), []);
-  const vus = new Set();
-  const arts = [];
-  for (const e of eds) {
-    for (const a of [...liste(e.monde), ...liste(e.presidentielle)]) {
-      if (!a || a.positif !== true || !a.id || vus.has(a.id)) continue;
-      vus.add(a.id);
-      arts.push(a);
+/** Liste d'articles d'un onglet, avec la photo ou la carte sous le titre. */
+function blocArticles(titre, { articles, depuisFil }, dossiersParId, texteVide) {
+  return h('section', { class: 'bloc', id: 'articles-monde' },
+    h('h2', { class: 'bloc-titre' }, titre),
+    depuisFil && articles.length ? h('p', { class: 'aide' }, 'Les 10 plus récents, sur 30 jours.') : null,
+    articles.length ? h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId, image: true })))
+      : vide(texteVide));
+}
+
+/** Les bonnes nouvelles (`positif: true`) : celles du fil, sinon celles des éditions récentes, sans doublon, plus récentes d'abord. */
+async function sectionPositif(fl, dossiersParId, ed, l) {
+  let arts;
+  if (fl) {
+    arts = D.articlesOnglet(fl, 'positif', { ed, garde: (a) => a.positif === true, genereLatest: l && l.genere_le }).articles;
+  } else {
+    const eds = await D.siPossible(D.editionsRecentes(NB_EDITIONS_POSITIF), []);
+    const vus = new Set();
+    arts = [];
+    for (const e of eds) {
+      for (const a of [...liste(e.monde), ...liste(e.presidentielle)]) {
+        if (!a || a.positif !== true || !a.id || vus.has(a.id)) continue;
+        vus.add(a.id);
+        arts.push(a);
+      }
     }
+    arts.sort((x, y) => (Date.parse(y.publie_le) || 0) - (Date.parse(x.publie_le) || 0));
   }
-  arts.sort((x, y) => (Date.parse(y.publie_le) || 0) - (Date.parse(x.publie_le) || 0));
   return h('section', { class: 'bloc', id: 'positif' },
     h('h2', { class: 'bloc-titre' }, 'Bonnes nouvelles'),
-    h('p', { class: 'aide' }, 'Actualités positives vérifiées et sourcées, dans les dernières éditions.'),
+    h('p', { class: 'aide' }, fl ? 'Actualités positives vérifiées et sourcées : les 10 plus récentes, sur 30 jours.'
+      : 'Actualités positives vérifiées et sourcées, dans les dernières éditions.'),
     arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId, image: true })))
-      : vide('Pas de bonne nouvelle vérifiée dans les dernières éditions.'));
+      : vide(fl ? 'Pas de bonne nouvelle vérifiée ces 30 derniers jours.' : 'Pas de bonne nouvelle vérifiée dans les dernières éditions.'));
 }
 
 function carteDossier(d) {

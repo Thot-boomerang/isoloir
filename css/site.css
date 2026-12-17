@@ -64,8 +64,11 @@ p { margin: 0; }
 .entete.sombre .logo-point { background: var(--monde-accent); }
 .entete-titre { font: 800 32px/1.05 var(--titre); letter-spacing: -.6px; margin: 10px 0 12px; }
 .pastille { display: inline-block; border-radius: 999px; padding: 4px 11px; font: 600 12.5px/1.35 var(--corps); }
-.pastille-entete { background: rgba(255, 255, 255, .16); color: #fff; }
-.entete.sombre .pastille-entete { color: var(--monde-accent); background: rgba(95, 227, 178, .12); }
+/* Date du jour bien lisible, heure de la dernière édition en petit dessous (18/12/2026). */
+.entete-date { display: flex; flex-direction: column; gap: 3px; }
+.entete-jour { font: 700 19px/1.15 var(--titre); letter-spacing: -.2px; }
+.entete-maj { font: 500 13px/1.3 var(--corps); opacity: .86; }
+.entete.sombre .entete-maj { color: var(--monde-accent); opacity: .9; }
 
 .barre-retour {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 4px;
@@ -175,6 +178,7 @@ a.essentiel-lien:active { background: rgba(0, 0, 0, .06); }
 .carte-chapo { color: #222; margin-top: 6px; font-size: 14.5px; }
 .carte-fiches { margin-top: 8px; font-size: 13px; font-weight: 600; }
 .carte-meta { color: var(--gris); font-size: 12.5px; margin-top: 10px; font-weight: 500; }
+.carte-date { white-space: nowrap; }
 .badge-nouveau { color: var(--rt); border: 1.5px solid currentColor; border-radius: 999px; padding: 1px 7px; letter-spacing: .5px; }
 .rub-sondage { --rf: #E8F1FF; --rt: #0B4FB3; }
 .rub-coulisses { --rf: #FFE9DE; --rt: #A3360B; }
@@ -198,7 +202,8 @@ a.essentiel-lien:active { background: rgba(0, 0, 0, .06); }
 .image-carte-fond { position: absolute; inset: 0; z-index: 0; }
 .image-carte .leaflet-container { pointer-events: none; cursor: inherit; background: #E8EEF2; }
 .image-carte .leaflet-control-attribution { font-size: 10px; line-height: 1.4; padding: 0 6px; margin: 0 8px 6px 0 !important; border-radius: 6px; background: rgba(255, 255, 255, .85); color: #333; }
-.entete-article .image-carte .leaflet-control-attribution { pointer-events: auto; }
+.image-carte .leaflet-control-attribution { pointer-events: auto; }
+.lien-attribution { text-decoration: underline; cursor: pointer; }
 .image-lieu {
   position: absolute; z-index: 2; left: 8px; top: 8px; max-width: calc(100% - 16px);
   background: #111; color: #fff; font: 600 12.5px/1.2 var(--corps); padding: 5px 10px; border-radius: 999px;
@@ -475,6 +480,8 @@ a.barre-nom { padding: 6px 0; }
 .region { margin-top: 18px; }
 .region:first-of-type { margin-top: 0; }
 .region-titre { font: 700 13px/1.3 var(--corps); letter-spacing: 1px; text-transform: uppercase; color: var(--gris); margin-bottom: 8px; }
+.groupe-fiches + .groupe-fiches { margin-top: 14px; }
+.groupe-fiches > .sous-titre { margin-bottom: 8px; }
 .grille-fiches { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .carte-dossier { display: block; background: var(--monde); color: var(--monde-accent); border-radius: 20px; padding: 14px 16px; text-decoration: none; min-height: 48px; }
 .carte-dossier .carte-titre { color: #fff; margin-top: 6px; font-size: 18px; }

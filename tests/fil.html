@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests du site · articles gardés (fil.json) et dates</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 16px; color: #111; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    #bilan-fil { font-weight: 700; padding: 8px 12px; border-radius: 10px; display: inline-block; }
+    .ok { color: #0B6B4E; } .ko { color: #A3360B; }
+    #bilan-fil.ok { background: #E3F8EF; } #bilan-fil.ko { background: #FFE9DE; }
+    li { margin: 2px 0; }
+    code { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Articles gardés, dates et en-tête</h1>
+  <p>Lecture de <code>fil.json</code> et repli sans fil, format des dates, en-tête, ouverture d’un article ancien. Données servies par un faux <code>fetch</code>.
+    Sans dépendance : depuis la racine du dépôt, <code>python3 -m http.server</code>, puis <code>/web/tests/fil.html</code>.</p>
+  <p id="bilan-fil">Tests en cours…</p>
+  <ol id="liste-fil"></ol>
+  <script type="module" src="fil-tests.js"></script>
+</body>
+</html>

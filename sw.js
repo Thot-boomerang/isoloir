@@ -8,7 +8,7 @@
 // - Notifications (Web Push, lot 30) : affichage (`push`), ouverture du site au toucher (`notificationclick`),
 //   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v14';
+const VERSION = 'v15';
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
@@ -54,7 +54,7 @@ self.addEventListener('fetch', (e) => {
   } else if (url.origin === location.origin) {
     e.respondWith(site(req));
   }
-  // Le reste (tuiles OpenStreetMap) passe par le cache normal du navigateur.
+  // Le reste (tuiles OpenStreetMap France) passe par le cache normal du navigateur.
 });
 
 function avecDelai(promesse, ms) {
