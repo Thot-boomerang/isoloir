@@ -12,6 +12,7 @@ import { vueComparateur, vueDuel } from './comparateur.js';
 import { vueBoussole } from './boussole.js';
 import { vueCasseroles } from './casseroles.js';
 import { vueQuiz, vuePartie } from './quiz.js';
+import { vueNotifications } from './notifications.js';
 
 // Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
 const ctx = { visitePrecedente: 0 };
@@ -41,6 +42,7 @@ const ROUTES = [
   { re: /^\/quiz\/libre(?:\/([^/]+))?$/, onglet: 'presidentielle', vue: (slug) => vuePartie({ slug }), titre: 'Quiz libre' },
   { re: /^\/candidat\/([^/]+)(?:\/(promesses|casseroles|parcours)(?:\/([^/]+))?)?$/, onglet: 'presidentielle', sous: true, groupe: (id) => `candidat:${id}`,
     vue: (id, onglet, axe) => vueCandidat({ id, onglet, axe }), titre: 'Candidat' },
+  { re: /^\/notifications$/, onglet: 'presidentielle', vue: () => vueNotifications(), titre: 'Notifications' },
   { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
   { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueArticle({ id }), titre: 'Article' },
 ];
@@ -158,4 +160,13 @@ majBandeau();
 // Lecture hors ligne : le service worker garde le site et les dernières données lues.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker non installé', e));
+  // Toucher une notification alors que le site est déjà ouvert : le service worker demande d'aller à l'article.
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const d = e.data || {};
+    if (d.type !== 'ouvrir' || typeof d.url !== 'string') return;
+    try {
+      const u = new URL(d.url, location.href);
+      if (u.origin === location.origin) location.href = u.href;
+    } catch { /* adresse invalide */ }
+  });
 }

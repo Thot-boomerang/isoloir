@@ -3,6 +3,7 @@ import { h, icone, liste, sansAccents, dateRelative, LIBELLE_STATUT_PLURIEL, RUB
 import * as D from './donnees.js';
 import { enTete, libelleEdition, bulle, carteArticle, vide, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
+import { carteNotificationsAccueil } from './notifications.js';
 import { carteMoyenne, carteAvertissement } from './sondages.js';
 import { carteQuizAccueil, lienQuizCandidats } from './quiz.js';
 import { carteBoussole } from './boussole.js';
@@ -63,6 +64,7 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
       carteComparer(),
       carteBoussole(),
       quiz,
+      carteNotificationsAccueil(),
       h('section', { class: 'bloc', id: 'titres' },
         h('h2', { class: 'bloc-titre' }, 'Les titres du moment'),
         articles.length ? [

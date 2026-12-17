@@ -1,7 +1,7 @@
 # Isoloir — site web (iPhone et tout navigateur)
 
 Site statique pour les personnes qui ne peuvent pas installer l'APK. Il lit les mêmes données publiques que l'app
-(`Thot-boomerang/actu-editions`, format `docs/contrat-editions.md`), sans jeton, sans compte, sans notification.
+(`Thot-boomerang/actu-editions`, format `docs/contrat-editions.md`), sans jeton, sans compte. Notifications facultatives (Web Push, voir plus bas).
 
 - HTML, CSS et JavaScript simples (modules ES) : pas de npm, pas d'étape de build.
 - Seule dépendance externe : Leaflet 1.9.4 (unpkg, `integrity` SRI), chargé uniquement sur les fiches pays / conflits,
@@ -41,11 +41,39 @@ Les cartes Leaflet sont partagées avec les fiches dans `js/carte.js` et ne se d
 Le service worker garde les photos des candidats et les images d'articles (cache `actu-images`, 150 au plus).
 Tests : `tests/boussole.html` (section « Image des articles monde »).
 
+## Page « Installer Isoloir » (lot 30)
+
+`installer/index.html`, adresse courte : `…/actu-site/installer` (GitHub Pages ajoute le « / » final).
+Pensée pour être projetée en classe : sur ordinateur, un grand QR code vers la page elle-même (dessiné par `js/qr.js`,
+sans dépendance) et les deux marches à suivre côte à côte. Sur téléphone, elle reconnaît Android ou iPhone (`js/plateforme.js`)
+et ne montre que la bonne marche à suivre (l'autre est à un toucher, ou `?pour=android` / `?pour=iphone`).
+Android : bouton « Télécharger l'app » vers le fichier `isoloir-<version>.apk` de la dernière release (API GitHub,
+`API_DERNIERE_APK` dans `js/config.js` ; sans réponse, le bouton mène à la page de la release), 3 étapes illustrées.
+iPhone : Partager → Sur l'écran d'accueil, puis ouvrir Isoloir et activer les notifications. Ouverte depuis l'écran d'accueil,
+la page renvoie au site.
+
+## Notifications (Web Push, lot 30)
+
+- Une constante : `ADRESSE_NOTIFICATIONS` dans `js/config.js`, l'adresse du Cloudflare Worker (dossier `push/` du dépôt de code).
+  **Vide : tout reste caché** (cloche de l'en-tête, carte de l'accueil, réglages). Worker hors `*.workers.dev` : ajouter son
+  adresse à `connect-src` dans `index.html`.
+- Réglages : `#/notifications` (cloche en haut à droite des en-têtes). Carte discrète sur L'essentiel tant que ce n'est pas
+  activé, masquable (`actu.notifications.carteMasquee`).
+- La demande d'autorisation ne part qu'au clic sur « Activer les notifications ». Chaque changement (créneaux 0655, 1155, 1955 ;
+  « Seulement la plus importante » ; quiz du dimanche) est envoyé au Worker (`POST /abonnement`) et n'est gardé que si le
+  Worker l'a reçu. « Tout couper » : `POST /desabonnement`, puis `unsubscribe()`.
+- iPhone hors écran d'accueil : pas de bouton (Apple ne le permet pas), les étapes pour ajouter le site à l'écran d'accueil.
+- `sw.js` : `push` (titre, texte, icône, petite icône `icones/badge-96.png`, `tag`), `notificationclick` (ouvre ou montre le site
+  sur `url`, seulement une page du site), `pushsubscriptionchange` (réabonnement avec les réglages gardés dans le cache
+  `actu-reglages`).
+- Tests : `tests/installation.html` (détection du téléphone, QR code relu par le décodeur du navigateur, dernier APK,
+  préférences envoyées à un faux Worker).
+
 ## Publier sur GitHub Pages
 
 Copier **le contenu** de ce dossier `web/` (pas `README.md`, facultatif) à la racine de la branche publiée,
 dans le dépôt public de données ou dans un dépôt public dédié :
-`index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `polices/`, `icones/`.
+`index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `polices/`, `icones/`, `installer/`.
 `sw.js` doit rester à côté d'`index.html` (il ne gère que son dossier).
 Dans le dépôt : Settings → Pages → Source « Deploy from a branch », branche et dossier choisis, puis « Enforce HTTPS ».
 

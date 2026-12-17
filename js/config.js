@@ -5,3 +5,13 @@ export const SOURCE_DONNEES = 'https://raw.githubusercontent.com/Thot-boomerang/
 // Repli pour les tests locaux seulement (site servi depuis la racine du dépôt de code) :
 // http://localhost:8000/web/?exemples lit ../docs/exemples/. Ignoré hors de localhost.
 export const REPLI_EXEMPLES = '../docs/exemples/';
+
+// Notifications du site (Web Push) : adresse du Cloudflare Worker qui garde les abonnements et envoie les notifications
+// (dossier push/ du dépôt de code), sans « / » final, par exemple 'https://isoloir-push.<compte>.workers.dev'.
+// Vide : tout ce qui touche aux notifications reste caché sur le site (cloche, carte de l'accueil, réglages).
+// Si le Worker n'est pas sur *.workers.dev, ajouter son adresse à « connect-src » dans index.html.
+export const ADRESSE_NOTIFICATIONS = '';
+
+// Dernière version de l'app Android (page « Installer Isoloir ») : release GitHub, fichier isoloir-<version>.apk.
+// Sans réponse (limite de 60 appels par heure et par adresse IP), le bouton mène à la page de la dernière release.
+export const API_DERNIERE_APK = 'https://api.github.com/repos/Thot-boomerang/actu-editions/releases/latest';

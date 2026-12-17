@@ -6,7 +6,8 @@ export function typo(texte) {
   return String(texte)
     .replace(/[ \u00A0]+([%:;!?»])/g, '\u202F$1')
     .replace(/«[ \u00A0]+/g, '«\u202F')
-    .replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202F'); // « 3 404 » : pas de coupure dans un nombre
+    .replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202F') // « 3 404 » : pas de coupure dans un nombre
+    .replace(/(\d)[ \u00A0]h[ \u00A0](?=\d{2}\b)/g, '$1\u00A0h\u00A0'); // « 11 h 55 » : pas de coupure dans une heure
 }
 
 /**
@@ -73,6 +74,10 @@ const ICONES = {
   ecart: ['M4 12h16', 'M8 8l-4 4 4 4', 'M16 8l4 4-4 4'],
   question: ['M9 9.2a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1.3-1.6 2.5', 'M12 17.5h.01'],
   casserole: ['M3 11h13v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z', 'M16 12.5h5', 'M7.5 4.5c-.8 1 .8 2 0 3', 'M11.5 4.5c-.8 1 .8 2 0 3'],
+  cloche: ['M6 16v-5a6 6 0 0 1 12 0v5l1.6 2.2H4.4z', 'M10 20.6a2.1 2.1 0 0 0 4 0'],
+  telecharger: ['M12 4v11', 'M7 10.5l5 5l5-5', 'M5 20h14'],
+  telephone: ['M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 7 2.5z', 'M11 18.5h2'],
+  ordinateur: ['M4 5h16v11H4z', 'M2 19h20'],
   horsligne: ['M2 8.5a15 15 0 0 1 4-2.6', 'M10 5.1a15 15 0 0 1 12 3.4', 'M5 12.5a10 10 0 0 1 3.5-2', 'M15.5 10.6a10 10 0 0 1 3.5 1.9', 'M8.5 16a5 5 0 0 1 7 0', 'M12 20h.01', 'M3 3l18 18'],
 };
 

@@ -1,6 +1,7 @@
 // Briques d'interface partagées entre les écrans.
 import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCourte, dateRelative, liste, RUBRIQUES } from './outils.js';
 import { imageArticle } from './image-article.js';
+import { lienReglages } from './notifications.js';
 
 /** Barre du haut des écrans de détail : bouton retour et titre court. */
 export function barreRetour(titre, ongletParDefaut, sombre = false) {
@@ -16,7 +17,7 @@ export function barreRetour(titre, ongletParDefaut, sombre = false) {
 /** En-tête coloré des onglets. */
 export function enTete({ surtitre, titre, pastille, sombre }) {
   return h('header', { class: 'entete' + (sombre ? ' sombre' : '') },
-    h('p', { class: 'entete-marque' }, h('span', { class: 'logo-point', 'aria-hidden': 'true' }), h('span', { class: 'entete-nom' }, 'Isoloir'), surtitre ? h('span', { class: 'entete-sur' }, ' · ', surtitre) : null),
+    h('p', { class: 'entete-marque' }, h('span', { class: 'logo-point', 'aria-hidden': 'true' }), h('span', { class: 'entete-nom' }, 'Isoloir'), surtitre ? h('span', { class: 'entete-sur' }, ' · ', surtitre) : null, lienReglages()),
     h('h1', { class: 'entete-titre' }, titre),
     pastille ? h('p', { class: 'pastille pastille-entete' }, pastille) : null);
 }

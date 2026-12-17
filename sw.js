@@ -5,12 +5,15 @@
 // - Leaflet (version fixée) : cache d'abord.
 // - Images du dépôt des éditions (photos des candidats `photos/`, images des articles monde `images/`) :
 //   la copie gardée d'abord, rafraîchie en arrière-plan ; les 150 dernières seulement.
+// - Notifications (Web Push, lot 30) : affichage (`push`), ouverture du site au toucher (`notificationclick`),
+//   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v13';
+const VERSION = 'v14';
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
 const CACHE_IMAGES = 'actu-images';
+const CACHE_REGLAGES = 'actu-reglages'; // réglages des notifications (écrits par js/notifications.js)
 const MAX_IMAGES = 150;
 const SITE = [
   './', 'index.html', 'manifest.webmanifest', 'css/site.css',
@@ -18,6 +21,7 @@ const SITE = [
   'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js', 'js/quiz.js',
   'js/carte.js', 'js/image-article.js',
   'js/boussole.js', 'js/boussole-calcul.js',
+  'js/plateforme.js', 'js/notifications.js', 'js/qr.js', 'js/installer.js', 'installer/',
   'polices/inter_400.woff2', 'polices/inter_500.woff2', 'polices/inter_600.woff2', 'polices/inter_700.woff2',
   'polices/bricolage_grotesque_700.woff2', 'polices/bricolage_grotesque_800.woff2',
   'icones/icone-192.png', 'icones/apple-touch-icon.png',
@@ -29,7 +33,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  const gardes = [CACHE_SITE, CACHE_DONNEES, CACHE_LEAFLET, CACHE_IMAGES];
+  const gardes = [CACHE_SITE, CACHE_DONNEES, CACHE_LEAFLET, CACHE_IMAGES, CACHE_REGLAGES];
   e.waitUntil(caches.keys()
     .then((cles) => Promise.all(cles.filter((k) => k.startsWith('actu-') && !gardes.includes(k)).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
@@ -60,16 +64,23 @@ function avecDelai(promesse, ms) {
   });
 }
 
+/** Clé de cache d'une page : l'accueil du site ('./') ou la page d'installation ('installer/'). */
+function clePage(req) {
+  if (req.mode !== 'navigate') return req;
+  return /\/installer\/?(index\.html)?$/.test(new URL(req.url).pathname) ? 'installer/' : './';
+}
+
 async function site(req) {
   const cache = await caches.open(CACHE_SITE);
+  const cle = clePage(req);
   try {
     let r = await avecDelai(fetch(req), DELAI_RESEAU);
     // Safari refuse une page servie par le service worker si elle a été redirigée : on la recopie.
     if (r.redirected && req.mode === 'navigate') r = new Response(await r.blob(), { status: r.status, headers: r.headers });
-    else if (r.ok && r.type === 'basic') cache.put(req.mode === 'navigate' ? './' : req, r.clone());
+    else if (r.ok && r.type === 'basic') cache.put(cle, r.clone());
     return r;
   } catch (err) {
-    const copie = await cache.match(req.mode === 'navigate' ? './' : req, { ignoreSearch: true });
+    const copie = await cache.match(cle, { ignoreSearch: true });
     if (copie) return copie;
     throw err;
   }
@@ -128,3 +139,84 @@ async function cacheDAbord(req, nom) {
   if (r.ok) cache.put(req, r.clone());
   return r;
 }
+
+// ---------- Notifications (Web Push) ----------
+// Message envoyé par le Worker (dossier push/) : JSON { titre, texte, url, tag }.
+
+/** Adresse à ouvrir : seulement une page de ce site ; sinon l'accueil. */
+function adresseSure(url) {
+  const racine = self.registration.scope;
+  try {
+    const u = new URL(url || './', racine);
+    return u.href.startsWith(racine) ? u.href : racine;
+  } catch {
+    return racine;
+  }
+}
+
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { texte: e.data ? e.data.text() : '' }; }
+  const texte = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const options = {
+    body: texte(d.texte, 300),
+    icon: new URL('icones/icone-192.png', self.registration.scope).href,
+    badge: new URL('icones/badge-96.png', self.registration.scope).href,
+    lang: 'fr',
+    data: { url: adresseSure(d.url) },
+  };
+  // Même `tag` : la nouvelle notification remplace l'ancienne au lieu de s'empiler.
+  const tag = texte(d.tag, 100);
+  if (tag) { options.tag = tag; options.renotify = true; }
+  e.waitUntil(self.registration.showNotification(texte(d.titre, 100) || 'Isoloir', options));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = adresseSure(e.notification.data && e.notification.data.url);
+  e.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const site = fenetres.find((c) => c.url.startsWith(self.registration.scope));
+    if (site) {
+      // Site déjà ouvert : on le montre, puis on va à la bonne page.
+      await site.focus().catch(() => null);
+      if (site.url === url) return;
+      const r = 'navigate' in site ? await site.navigate(url).catch(() => null) : null;
+      if (!r) site.postMessage({ type: 'ouvrir', url }); // page pas encore contrôlée : elle change d'adresse elle-même
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
+});
+
+/** Clé publique : texte brut ou JSON (même lecture que js/notifications.js). */
+function extraireCle(texte) {
+  let t = String(texte).trim();
+  if (t.startsWith('{') || t.startsWith('"')) {
+    const j = JSON.parse(t);
+    t = typeof j === 'string' ? j : (j.cle || j.cle_publique || j.publicKey || j.key || '');
+  }
+  const s = t.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+// Le navigateur a renouvelé (ou perdu) l'abonnement : on se réabonne avec les mêmes réglages.
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil((async () => {
+    const copie = await (await caches.open(CACHE_REGLAGES)).match('notifications.json');
+    if (!copie) return; // notifications coupées
+    const { base, prefs } = await copie.json();
+    if (!base || !prefs) return;
+    const url = (chemin) => `${String(base).replace(/\/+$/, '')}${chemin}`;
+    const poster = (chemin, corps) => fetch(url(chemin), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+    let sub = e.newSubscription || null;
+    if (!sub) {
+      let cle = e.oldSubscription && e.oldSubscription.options ? e.oldSubscription.options.applicationServerKey : null;
+      if (!cle) cle = extraireCle(await (await fetch(url('/cle'))).text());
+      sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
+    }
+    if (e.oldSubscription && e.oldSubscription.endpoint !== sub.endpoint) await poster('/desabonnement', { endpoint: e.oldSubscription.endpoint }).catch(() => null);
+    await poster('/abonnement', { subscription: sub.toJSON(), creneaux: prefs.creneaux, principale_seulement: prefs.principale_seulement, quiz: prefs.quiz });
+  })());
+});

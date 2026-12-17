@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Installer Isoloir</title>
+  <meta name="description" content="Installer Isoloir sur Android ou sur iPhone : la présidentielle 2027 et l'actualité du monde, expliquées simplement.">
+  <meta name="theme-color" content="#1B2A4A">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Isoloir">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="../icones/icone-192.png">
+  <link rel="apple-touch-icon" href="../icones/apple-touch-icon.png">
+  <link rel="preload" href="../polices/inter_400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../polices/bricolage_grotesque_800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../css/site.css">
+  <script type="module" src="../js/installer.js"></script>
+</head>
+<body class="installer" data-pour="tout">
+  <header class="inst-entete">
+    <div class="inst-entete-corps">
+      <img class="inst-icone" src="../icones/icone-192.png" alt="" width="72" height="72">
+      <div>
+        <h1 class="inst-titre">Installer Isoloir</h1>
+        <p class="inst-accroche">La présidentielle 2027 et l’actu du monde, expliquées simplement. Gratuit, sans pub, sans compte.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="inst-page">
+    <!-- Choix du téléphone (sur téléphone seulement) : le bon est déjà choisi. -->
+    <div class="inst-choix" role="group" aria-label="Votre téléphone" hidden>
+      <span class="inst-choix-titre">Votre téléphone :</span>
+      <button type="button" class="inst-choix-btn" data-pour="android" aria-pressed="false">Android</button>
+      <button type="button" class="inst-choix-btn" data-pour="iphone" aria-pressed="false">iPhone</button>
+    </div>
+
+    <div class="inst-grille">
+      <!-- QR code vers cette page : grand sur ordinateur (projeté en classe), en bas sur téléphone. -->
+      <section class="inst-qr" aria-labelledby="titre-qr">
+        <h2 id="titre-qr" class="inst-qr-titre">Visez ce code avec l’appareil photo</h2>
+        <div id="qr-code" class="inst-qr-code"></div>
+        <p class="inst-qr-ou">ou tapez l’adresse :</p>
+        <p class="inst-adresse" id="adresse">thot-boomerang.github.io/actu-site/installer</p>
+      </section>
+
+      <section class="inst-carte inst-android" id="android" aria-labelledby="titre-android">
+        <h2 class="inst-carte-titre" id="titre-android">
+          <span class="inst-pastille-os" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 7 2.5z"/><path d="M11 18.5h2"/></svg>
+          </span>
+          Sur Android
+        </h2>
+        <a class="inst-telecharger" id="lien-apk" href="https://github.com/Thot-boomerang/actu-editions/releases/latest">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5l5 5l5-5"/><path d="M5 20h14"/></svg>
+          <span class="inst-telecharger-texte">
+            <strong>Télécharger l’app</strong>
+            <span id="apk-detail">Fichier .apk, gratuit</span>
+          </span>
+        </a>
+        <p class="inst-puis">Puis, sur le téléphone :</p>
+        <ol class="inst-etapes">
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><circle class="ill-camera" cx="32" cy="9" r="2"/>
+              <rect class="ill-voile" x="6" y="14" width="52" height="84" rx="4"/>
+              <rect class="ill-boite" x="9" y="30" width="46" height="44" rx="6"/>
+              <rect class="ill-gris" x="14" y="37" width="30" height="4" rx="2"/><rect class="ill-gris" x="14" y="45" width="22" height="4" rx="2"/>
+              <rect class="ill-actif" x="31" y="57" width="18" height="10" rx="5"/><circle class="ill-blanc" cx="44" cy="62" r="3.4"/>
+              <circle class="ill-repere" cx="40" cy="62" r="12"/>
+            </svg>
+            <div>
+              <h3>Autorisez l’installation</h3>
+              <p>Le téléphone demande s’il peut installer des applis venant du navigateur. Touchez <strong>Paramètres</strong>, activez <strong>Autoriser</strong>, puis revenez en arrière.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><circle class="ill-camera" cx="32" cy="9" r="2"/>
+              <rect class="ill-voile" x="6" y="14" width="52" height="84" rx="4"/>
+              <rect class="ill-boite" x="9" y="26" width="46" height="52" rx="6"/>
+              <path class="ill-alerte" d="M32 31l7.5 13h-15z"/><rect class="ill-primaire" x="31.2" y="35.5" width="1.6" height="4.5" rx=".8"/><circle class="ill-primaire" cx="32" cy="41.8" r=".9"/>
+              <rect class="ill-gris" x="15" y="49" width="34" height="3.5" rx="1.75"/><rect class="ill-gris" x="19" y="55" width="26" height="3.5" rx="1.75"/>
+              <rect class="ill-gris" x="13" y="64" width="17" height="8" rx="4"/><rect class="ill-actif" x="34" y="64" width="17" height="8" rx="4"/>
+              <rect class="ill-repere" x="30.5" y="60.5" width="24" height="15" rx="7.5"/>
+            </svg>
+            <div>
+              <h3>L’avertissement est normal</h3>
+              <p>Un message « appli inconnue » ou « Play Protect » peut s’afficher : Isoloir ne vient pas du Play Store. Touchez <strong>Installer</strong> (ou <strong>Installer quand même</strong>).</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><circle class="ill-camera" cx="32" cy="9" r="2"/>
+              <rect class="ill-accueil" x="6" y="14" width="52" height="84" rx="4"/>
+              <rect class="ill-appli" x="11" y="20" width="11" height="11" rx="3"/><rect class="ill-appli" x="26.5" y="20" width="11" height="11" rx="3"/><rect class="ill-appli" x="42" y="20" width="11" height="11" rx="3"/>
+              <rect class="ill-appli" x="11" y="37" width="11" height="11" rx="3"/><rect class="ill-appli" x="26.5" y="37" width="11" height="11" rx="3"/><rect class="ill-appli" x="42" y="37" width="11" height="11" rx="3"/>
+              <rect class="ill-appli" x="11" y="54" width="11" height="11" rx="3"/><rect class="ill-primaire" x="26.5" y="54" width="11" height="11" rx="3"/><rect class="ill-appli" x="42" y="54" width="11" height="11" rx="3"/>
+              <rect class="ill-creme" x="30.8" y="59.6" width="2.4" height="3.8" rx=".8"/><circle class="ill-or" cx="32" cy="57.4" r="1.7"/>
+              <circle class="ill-repere" cx="32" cy="59.5" r="10"/>
+              <rect class="ill-appli" x="11" y="71" width="11" height="11" rx="3"/><rect class="ill-appli" x="42" y="71" width="11" height="11" rx="3"/>
+            </svg>
+            <div>
+              <h3>Ouvrez Isoloir</h3>
+              <p>Touchez <strong>Ouvrir</strong>, ou l’icône <strong>Isoloir</strong> parmi vos applis. Acceptez les notifications pour recevoir les infos à 6 h 55, 11 h 55 et 19 h 55.</p>
+            </div>
+          </li>
+        </ol>
+        <a class="inst-second" href="../">Utiliser le site sans rien installer
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7l-7 7"/></svg></a>
+      </section>
+
+      <section class="inst-carte inst-iphone" id="iphone" aria-labelledby="titre-iphone">
+        <h2 class="inst-carte-titre" id="titre-iphone">
+          <span class="inst-pastille-os" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 7 2.5z"/><path d="M10.5 5h3"/></svg>
+          </span>
+          Sur iPhone
+        </h2>
+        <p class="inst-iphone-intro">Rien à télécharger : Isoloir s’ajoute à l’écran d’accueil depuis <strong>Safari</strong>, comme une app.</p>
+        <ol class="inst-etapes">
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><rect class="ill-ilot" x="25" y="6.5" width="14" height="4.5" rx="2.25"/>
+              <rect class="ill-gris" x="10" y="18" width="44" height="14" rx="3"/><rect class="ill-gris" x="10" y="37" width="36" height="3.5" rx="1.75"/><rect class="ill-gris" x="10" y="44" width="42" height="3.5" rx="1.75"/><rect class="ill-gris" x="10" y="51" width="30" height="3.5" rx="1.75"/><rect class="ill-gris" x="10" y="58" width="40" height="3.5" rx="1.75"/>
+              <rect class="ill-barre" x="6" y="78" width="52" height="20" rx="4"/>
+              <path class="ill-trait" d="M14 84.5l-2.5 3l2.5 3"/><path class="ill-trait" d="M21 84.5l2.5 3l-2.5 3"/>
+              <path class="ill-trait" d="M29 86.5v5.5h6v-5.5"/><path class="ill-trait" d="M32 89.5v-7.5"/><path class="ill-trait" d="M29.8 84.2l2.2-2.2l2.2 2.2"/>
+              <path class="ill-trait" d="M42 84.5h5.5v6.5l-2.75-1.8l-2.75 1.8z"/><rect class="ill-trait" x="51" y="84" width="5" height="6.5" rx="1"/>
+              <circle class="ill-repere" cx="32" cy="87" r="8.5"/>
+            </svg>
+            <div>
+              <h3>Touchez Partager</h3>
+              <p>Le carré avec une flèche vers le haut, en bas de Safari (en haut sur iPad). Sur les iPhone récents, il peut être dans le menu <strong>•••</strong>.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><rect class="ill-ilot" x="25" y="6.5" width="14" height="4.5" rx="2.25"/>
+              <rect class="ill-voile" x="6" y="14" width="52" height="84" rx="4"/>
+              <rect class="ill-boite" x="6" y="38" width="52" height="60" rx="7"/>
+              <rect class="ill-gris" x="11" y="45" width="6" height="6" rx="1.5"/><rect class="ill-gris" x="20" y="46.5" width="26" height="3.5" rx="1.75"/>
+              <rect class="ill-gris" x="11" y="56" width="6" height="6" rx="1.5"/><rect class="ill-gris" x="20" y="57.5" width="20" height="3.5" rx="1.75"/>
+              <rect class="ill-trait" x="11" y="67" width="6.5" height="6.5" rx="1.6"/><path class="ill-trait" d="M14.25 68.6v3.3M12.6 70.25h3.3"/><rect class="ill-actif" x="20" y="68.5" width="28" height="3.5" rx="1.75"/>
+              <rect class="ill-gris" x="11" y="78" width="6" height="6" rx="1.5"/><rect class="ill-gris" x="20" y="79.5" width="24" height="3.5" rx="1.75"/>
+              <rect class="ill-repere" x="8" y="64" width="48" height="12.5" rx="6.25"/>
+            </svg>
+            <div>
+              <h3>Choisissez « Sur l’écran d’accueil »</h3>
+              <p>Faites défiler la liste si besoin (sur les derniers iPhone : « Ajouter à l’écran d’accueil »), puis touchez <strong>Ajouter</strong>.</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><rect class="ill-ilot" x="25" y="6.5" width="14" height="4.5" rx="2.25"/>
+              <rect class="ill-accueil" x="6" y="14" width="52" height="84" rx="4"/>
+              <rect class="ill-appli" x="11" y="20" width="11" height="11" rx="3"/><rect class="ill-appli" x="26.5" y="20" width="11" height="11" rx="3"/><rect class="ill-appli" x="42" y="20" width="11" height="11" rx="3"/>
+              <rect class="ill-appli" x="11" y="37" width="11" height="11" rx="3"/><rect class="ill-appli" x="26.5" y="37" width="11" height="11" rx="3"/><rect class="ill-appli" x="42" y="37" width="11" height="11" rx="3"/>
+              <rect class="ill-appli" x="11" y="54" width="11" height="11" rx="3"/><rect class="ill-primaire" x="26.5" y="54" width="11" height="11" rx="3"/><rect class="ill-appli" x="42" y="54" width="11" height="11" rx="3"/>
+              <rect class="ill-creme" x="30.8" y="59.6" width="2.4" height="3.8" rx=".8"/><circle class="ill-or" cx="32" cy="57.4" r="1.7"/>
+              <circle class="ill-repere" cx="32" cy="59.5" r="10"/>
+              <rect class="ill-barre" x="9" y="82" width="46" height="13" rx="5"/>
+            </svg>
+            <div>
+              <h3>Ouvrez Isoloir depuis l’écran d’accueil</h3>
+              <p>Puis touchez la cloche, et <strong>Activer les notifications</strong> pour recevoir les infos à 6 h 55, 11 h 55 et 19 h 55.</p>
+            </div>
+          </li>
+        </ol>
+        <p class="inst-note" id="note-safari">Pas de bouton Partager ? Ouvrez cette page dans <strong>Safari</strong>.</p>
+        <a class="inst-second" href="../">Ouvrir le site
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7l-7 7"/></svg></a>
+      </section>
+    </div>
+
+    <p class="inst-privee">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9c-4.5-1-8-4-8-9V6z"/></svg>
+      <span><strong>Rien n’est collecté.</strong> Pas de compte, pas de nom, pas de pub, pas de pisteur. Pour les notifications, seule une adresse technique anonyme est gardée, avec les heures choisies.</span>
+    </p>
+  </main>
+</body>
+</html>
