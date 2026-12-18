@@ -114,16 +114,36 @@ Les trois fichiers sont lus au repos après le premier affichage, puis gardés p
 - Tests : `tests/nouveautes.html` (rumeurs, onglet Vrai/Faux, recherche des candidats, lecture et absence des fichiers, compte à rebours, détection du nouveau, repérage du
   glossaire, fenêtre de définition, liens de partage, texte lu).
 
-## Page « Installer Isoloir » (lot 30)
+## Page « Installer Isoloir » (lot 30, 3 versions depuis le lot 47)
+
+**Isoloir existe en 3 versions**, présentées en haut de la page, toujours toutes les trois : **Android** (« Télécharger l’app »,
+le dernier APK), **iPhone** (« Ajouter à l’écran d’accueil », ouvre les étapes Safari) et **Web** (« Ouvrir Isoloir dans le
+navigateur », vers le site, pour ordinateur, tablette et tout téléphone). La version de l’appareil passe en premier, bordée et
+marquée « Pour cet appareil » (`ordreVersions` dans `js/plateforme.js` ; ordinateur : Web, Android, iPhone). Sur ordinateur, le
+QR code « Sur ton téléphone, scanne ce code » est à droite des 3 versions ; sur téléphone, il passe en bas
+(« Pour un autre téléphone, visez ce code »). `?pour=android|iphone|web` montre la page comme sur un autre appareil.
 
 `installer/index.html`, adresse courte : `…/isoloir/installer` (GitHub Pages ajoute le « / » final).
 Pensée pour être projetée en classe : sur ordinateur, un grand QR code vers la page elle-même (dessiné par `js/qr.js`,
 sans dépendance) et les deux marches à suivre côte à côte. Sur téléphone, elle reconnaît Android ou iPhone (`js/plateforme.js`)
-et ne montre que la bonne marche à suivre (l'autre est à un toucher, ou `?pour=android` / `?pour=iphone`).
+et ne montre que la bonne marche à suivre (l'autre est à un toucher, « Les étapes pour : Android / iPhone »).
 Android : bouton « Télécharger l'app » vers le fichier `isoloir-<version>.apk` de la dernière release (API GitHub,
 `API_DERNIERE_APK` dans `js/config.js` ; sans réponse, le bouton mène à la page de la release), 3 étapes illustrées.
 iPhone : Partager → Sur l'écran d'accueil, puis ouvrir Isoloir et activer les notifications. Ouverte depuis l'écran d'accueil,
 la page renvoie au site.
+
+**Aperçu du lien** (WhatsApp, SMS, Messenger…) : balises Open Graph et Twitter dans `index.html` et `installer/index.html`
+(titre « Isoloir · la présidentielle 2027 et le monde, expliqués simplement », description « Gratuit, sur Android, iPhone et
+le web. Sans pub, sans compte. »), image `icones/apercu.png` (1200 × 630, adresse absolue sur le site publié). Source :
+`icones/apercu.svg` ; pour la refaire, depuis `web/` :
+`"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot=icones/apercu.png "file://$PWD/icones/apercu.svg"`.
+Les messageries gardent l’aperçu en cache : après un changement, il peut falloir du temps (ou un lien avec `?v=2`).
+
+**Inviter des amis** (lot 47) : carte de `#/notifications` (« Notifications et réglages »), qui partage le lien
+`ADRESSE_INSTALLER` (`js/config.js`) avec un texte qui présente les 3 versions (`donneesInvitation` dans `js/partager.js`) ;
+sans feuille de partage, le texte et le lien sont copiés (« Texte et lien copiés »).
+**Sur ordinateur** (ni téléphone ni tablette reconnus, hors écran d’accueil), une petite ligne grise en bas de chaque page,
+« Version web · aussi sur Android et iPhone », mène à la page d’installation (`mentionVersionWeb` dans `js/installation.js`).
 
 ## Notifications (Web Push, lot 30)
 
@@ -153,6 +173,11 @@ Contrat : `docs/contrat-editions.md`, « Statistiques anonymes ». Module `js/st
   `POST ADRESSE_NOTIFICATIONS/stat` (`source: "site"`, `version` = `VERSION_SITE` de `js/config.js`, égale à `VERSION` de `sw.js`).
   `jours_semaine` dans le bilan du premier jour d'usage d'une semaine, si la semaine précédente a servi ; `premiere_fois`
   au tout premier bilan d'un navigateur (pas pour un navigateur déjà venu avant ce lot).
+- Depuis la v21 (lot 47) : `ouvertures`, le nombre de connexions du jour : chargement de la page, ou retour sur l'onglet resté
+  caché au moins 30 minutes (`regleConnexions`, `suivreConnexions` ; l'écran revu compte aussi comme une ouverture d'écran) ;
+  `jours_mois` dans le bilan du premier jour d'usage d'un mois, si le mois précédent a servi (jours d'usage de ce mois, 1 à 31).
+  Un jour commencé avant la v21 part sans `ouvertures` ; le premier `jours_mois` (janvier 2027) ne compte que les jours de
+  décembre depuis la v21.
 - Échec réseau ou serveur indisponible : le bilan attend (7 jours au plus). Refus du serveur (400) : abandonné.
 - Interrupteur « Statistiques anonymes » dans `#/notifications` (« Notifications et réglages ») : coupé (`actu.stats.coupe`),
   rien n'est compté ni envoyé, compteurs effacés. `ADRESSE_NOTIFICATIONS` vide : rien n'est compté.

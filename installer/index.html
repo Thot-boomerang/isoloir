@@ -5,7 +5,24 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://api.github.com https://*.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Installer Isoloir</title>
-  <meta name="description" content="Installer Isoloir sur Android ou sur iPhone : la présidentielle 2027 et l'actualité du monde, expliquées simplement.">
+  <meta name="description" content="Isoloir · la présidentielle 2027 et le monde, expliqués simplement. Gratuit, sur Android, iPhone et le web.">
+  <!-- Aperçu du lien envoyé par message (WhatsApp, SMS, Messenger…) : Open Graph et Twitter. Adresses absolues. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Isoloir">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://thot-boomerang.github.io/isoloir/installer/">
+  <meta property="og:title" content="Isoloir · la présidentielle 2027 et le monde, expliqués simplement">
+  <meta property="og:description" content="Gratuit, sur Android, iPhone et le web. Sans pub, sans compte.">
+  <meta property="og:image" content="https://thot-boomerang.github.io/isoloir/icones/apercu.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Isoloir : la présidentielle 2027 et le monde, expliqués simplement. Android · iPhone · Web.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Isoloir · la présidentielle 2027 et le monde, expliqués simplement">
+  <meta name="twitter:description" content="Gratuit, sur Android, iPhone et le web. Sans pub, sans compte.">
+  <meta name="twitter:image" content="https://thot-boomerang.github.io/isoloir/icones/apercu.png">
+  <meta name="twitter:image:alt" content="Isoloir : la présidentielle 2027 et le monde, expliqués simplement. Android · iPhone · Web.">
   <meta name="theme-color" content="#1B2A4A">
   <meta name="color-scheme" content="light">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,28 +43,79 @@
       <img class="inst-icone" src="../icones/icone-192.png" alt="" width="72" height="72">
       <div>
         <h1 class="inst-titre">Installer Isoloir</h1>
-        <p class="inst-accroche">La présidentielle 2027 et l’actu du monde, expliquées simplement. Gratuit, sans pub, sans compte.</p>
+        <p class="inst-accroche">La présidentielle 2027 et l’actu du monde, expliquées simplement. Gratuit, sans pub, sans compte, sur Android, iPhone et le web.</p>
       </div>
     </div>
   </header>
 
   <main class="inst-page">
-    <!-- Choix du téléphone (sur téléphone seulement) : le bon est déjà choisi. -->
-    <div class="inst-choix" role="group" aria-label="Votre téléphone" hidden>
-      <span class="inst-choix-titre">Votre téléphone :</span>
+    <!-- Les 3 versions, toujours visibles. Celle de l'appareil passe en premier, marquée « Pour cet appareil » (js/installer.js). -->
+    <div class="inst-haut">
+      <section class="inst-versions-bloc" aria-labelledby="titre-versions">
+        <h2 id="titre-versions" class="inst-versions-titre">3 versions, toutes gratuites</h2>
+        <ul class="inst-versions">
+          <li class="inst-version" data-version="android">
+            <p class="inst-pour-ici" hidden>Pour cet appareil</p>
+            <div class="inst-version-tete">
+              <span class="inst-pastille-os" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 7 2.5z"/><path d="M11 18.5h2"/></svg>
+              </span>
+              <h3 class="inst-version-nom">Android</h3>
+            </div>
+            <p class="inst-version-texte">L’app à installer sur un téléphone Android, avec les notifications.</p>
+            <a class="inst-version-btn" data-apk href="https://github.com/Thot-boomerang/actu-editions/releases/latest">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5l5 5l5-5"/><path d="M5 20h14"/></svg>
+              <span class="inst-version-btn-texte"><strong>Télécharger l’app</strong><span data-apk-detail>Fichier .apk, gratuit</span></span>
+            </a>
+          </li>
+          <li class="inst-version" data-version="iphone">
+            <p class="inst-pour-ici" hidden>Pour cet appareil</p>
+            <div class="inst-version-tete">
+              <span class="inst-pastille-os" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 7 2.5z"/><path d="M10.5 5h3"/></svg>
+              </span>
+              <h3 class="inst-version-nom">iPhone</h3>
+            </div>
+            <p class="inst-version-texte">Sur iPhone et iPad : le site ajouté à l’écran d’accueil depuis Safari, comme une app, avec les notifications.</p>
+            <a class="inst-version-btn" href="#iphone" data-montrer="iphone">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7"/><path d="M8.5 12h7"/></svg>
+              <span class="inst-version-btn-texte"><strong>Ajouter à l’écran d’accueil</strong><span>3 étapes dans Safari</span></span>
+            </a>
+          </li>
+          <li class="inst-version" data-version="web">
+            <p class="inst-pour-ici" hidden>Pour cet appareil</p>
+            <div class="inst-version-tete">
+              <span class="inst-pastille-os" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0z"/><path d="M3.5 12h17"/><path d="M12 3.5C9.3 6 8.2 9 8.2 12C8.2 15 9.3 18 12 20.5"/><path d="M12 3.5C14.7 6 15.8 9 15.8 12C15.8 15 14.7 18 12 20.5"/></svg>
+              </span>
+              <h3 class="inst-version-nom">Web</h3>
+            </div>
+            <p class="inst-version-texte">Dans n’importe quel navigateur : ordinateur, tablette ou téléphone. Rien à installer.</p>
+            <a class="inst-version-btn" href="../">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="M13 6l6 6l-6 6"/></svg>
+              <span class="inst-version-btn-texte"><strong>Ouvrir Isoloir dans le navigateur</strong><span>Sans compte, sans rien installer</span></span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <!-- QR code vers cette page : en haut à droite sur ordinateur (projeté en classe), en bas sur téléphone. -->
+      <section class="inst-qr" aria-labelledby="titre-qr">
+        <h2 id="titre-qr" class="inst-qr-titre"><span class="inst-qr-ordi">Sur ton téléphone, scanne ce code</span><span class="inst-qr-tel">Pour un autre téléphone, visez ce code</span></h2>
+        <div id="qr-code" class="inst-qr-code"></div>
+        <p class="inst-qr-ou">ou tapez l’adresse :</p>
+        <p class="inst-adresse" id="adresse">thot-boomerang.github.io/isoloir/installer</p>
+      </section>
+    </div>
+
+    <!-- Choix des étapes (sur téléphone seulement) : celles de l'appareil sont déjà choisies. -->
+    <div class="inst-choix" role="group" aria-label="Les étapes pour" hidden>
+      <span class="inst-choix-titre">Les étapes pour :</span>
       <button type="button" class="inst-choix-btn" data-pour="android" aria-pressed="false">Android</button>
       <button type="button" class="inst-choix-btn" data-pour="iphone" aria-pressed="false">iPhone</button>
     </div>
 
     <div class="inst-grille">
-      <!-- QR code vers cette page : grand sur ordinateur (projeté en classe), en bas sur téléphone. -->
-      <section class="inst-qr" aria-labelledby="titre-qr">
-        <h2 id="titre-qr" class="inst-qr-titre">Visez ce code avec l’appareil photo</h2>
-        <div id="qr-code" class="inst-qr-code"></div>
-        <p class="inst-qr-ou">ou tapez l’adresse :</p>
-        <p class="inst-adresse" id="adresse">thot-boomerang.github.io/isoloir/installer</p>
-      </section>
-
       <section class="inst-carte inst-android" id="android" aria-labelledby="titre-android">
         <h2 class="inst-carte-titre" id="titre-android">
           <span class="inst-pastille-os" aria-hidden="true">
@@ -55,11 +123,11 @@
           </span>
           Sur Android
         </h2>
-        <a class="inst-telecharger" id="lien-apk" href="https://github.com/Thot-boomerang/actu-editions/releases/latest">
+        <a class="inst-telecharger" id="lien-apk" data-apk href="https://github.com/Thot-boomerang/actu-editions/releases/latest">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5l5 5l5-5"/><path d="M5 20h14"/></svg>
           <span class="inst-telecharger-texte">
             <strong>Télécharger l’app</strong>
-            <span id="apk-detail">Fichier .apk, gratuit</span>
+            <span id="apk-detail" data-apk-detail>Fichier .apk, gratuit</span>
           </span>
         </a>
         <p class="inst-puis">Puis, sur le téléphone :</p>

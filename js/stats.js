@@ -2,7 +2,8 @@
 // Le navigateur compte lui-même, dans localStorage (aucun cookie), les ouvertures d'écran du jour par onglet et les jours
 // où le site a servi (heure de Paris). Une fois par jour au plus, à la première ouverture du jour suivant, il envoie le
 // bilan de la veille (POST <serveur>/stat), puis l'efface. Aucun identifiant, aucune empreinte : le bilan ne contient
-// que la date, la source, la version, les compteurs, `jours_semaine` et `premiere_fois`.
+// que la date, la source, la version, les compteurs, `ouvertures`, `jours_semaine`, `jours_mois` et `premiere_fois`.
+// `ouvertures` (connexions) : chargement de la page, ou retour sur l'onglet après au moins 30 minutes caché.
 // Hors ligne : le bilan attend et repart à une ouverture suivante, 7 jours au plus, puis il est abandonné.
 // Refus (interrupteur de #/notifications) : plus rien n'est compté ni envoyé, les compteurs sont effacés.
 import { ADRESSE_NOTIFICATIONS, VERSION_SITE } from './config.js';
@@ -12,9 +13,13 @@ export const ONGLETS_STATS = Object.freeze(['accueil', 'essentiel', 'candidats',
   'quiz', 'actu', 'article', 'monde', 'positif', 'dossier', 'calendrier', 'mes_candidats', 'lexique', 'verifications',
   'sondages', 'reglages', 'installer']);
 const MAX_COMPTE = 500;
+const MAX_OUVERTURES = 200;
 const GARDE_JOURS = 7;
+/** Une connexion de plus quand on revient sur l'onglet après au moins 30 minutes (contrat, `ouvertures`). */
+export const DELAI_CONNEXION = 30 * 60 * 1000;
 
-const CLE = 'actu.stats'; // { jour, onglets, jours_semaine, semaine, jours, attente: [bilans] }
+// { jour, onglets, ouvertures, jours_semaine, semaine, jours, jours_mois, mois, jours_du_mois, attente: [bilans] }
+const CLE = 'actu.stats';
 const CLE_COUPE = 'actu.stats.coupe'; // '1' : statistiques refusées
 const CLE_DEJA = 'actu.stats.deja'; // '1' : un premier bilan a déjà été préparé (premiere_fois: false ensuite)
 
@@ -38,10 +43,17 @@ export function lundi(jour) {
   return versJour(t - ((new Date(t).getUTCDay() + 6) % 7) * JOUR_MS);
 }
 
+/** Mois précédent d'un mois « AAAA-MM » (« 2027-01 » → « 2026-12 »). */
+export function moisPrecedent(mois) {
+  const a = +mois.slice(0, 4); const m = +mois.slice(5, 7);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`;
+}
+
 /** Nombre de jours de `a` à `b` (b - a). */
 export const ecartJours = (a, b) => Math.round((enUTC(b) - enUTC(a)) / JOUR_MS);
 
 const estJour = (j) => typeof j === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j);
+const estMois = (m) => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m);
 
 // ---------- Compteur (stockage et horloge injectés : testés dans tests/stats.html) ----------
 
@@ -58,9 +70,14 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
     return {
       jour: estJour(e.jour) ? e.jour : null,
       onglets: e.onglets && typeof e.onglets === 'object' ? e.onglets : {},
+      // Absent (jour commencé avant le site v21) : pas de champ `ouvertures` dans son bilan.
+      ouvertures: Number.isInteger(e.ouvertures) ? e.ouvertures : null,
       jours_semaine: Number.isInteger(e.jours_semaine) ? e.jours_semaine : null,
       semaine: estJour(e.semaine) ? e.semaine : null,
       jours: Number.isInteger(e.jours) ? e.jours : 0,
+      jours_mois: Number.isInteger(e.jours_mois) ? e.jours_mois : null,
+      mois: estMois(e.mois) ? e.mois : null,
+      jours_du_mois: Number.isInteger(e.jours_du_mois) ? e.jours_du_mois : 0,
       attente: Array.isArray(e.attente) ? e.attente.filter((b) => b && estJour(b.jour)) : [],
     };
   };
@@ -79,14 +96,17 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
     let deja = true;
     try { deja = stockage.getItem(CLE_DEJA) === '1'; stockage.setItem(CLE_DEJA, '1'); } catch { deja = true; }
     const b = { jour: e.jour, source: 'site', version: String(version).slice(0, 12), onglets };
+    if (e.ouvertures !== null) b.ouvertures = Math.min(MAX_OUVERTURES, Math.max(0, e.ouvertures));
     if (e.jours_semaine >= 1 && e.jours_semaine <= 7) b.jours_semaine = e.jours_semaine;
+    if (e.jours_mois >= 1 && e.jours_mois <= 31) b.jours_mois = e.jours_mois;
     b.premiere_fois = !deja;
     return b;
   };
 
   /**
    * Passe au jour `j` : le jour précédent est clos (son bilan rejoint la file d'attente). Le premier jour d'usage d'une
-   * nouvelle semaine retient le nombre de jours d'usage de la semaine précédente (`jours_semaine`), s'il y en a eu.
+   * nouvelle semaine retient le nombre de jours d'usage de la semaine précédente (`jours_semaine`), s'il y en a eu ;
+   * de même, le premier jour d'usage d'un nouveau mois retient ceux du mois précédent (`jours_mois`).
    */
   const passerAuJour = (e, j) => {
     if (e.jour === j) return e;
@@ -96,7 +116,9 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
     }
     e.jour = j;
     e.onglets = {};
+    e.ouvertures = 0;
     e.jours_semaine = null;
+    e.jours_mois = null;
     return e;
   };
 
@@ -116,8 +138,24 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
           e.jours = 0;
         }
         e.jours += 1;
+        // Et un jour d'usage de plus dans le mois (heure de Paris).
+        const m = j.slice(0, 7);
+        if (e.mois !== m) {
+          if (e.mois && e.mois === moisPrecedent(m) && e.jours_du_mois > 0) e.jours_mois = Math.min(31, e.jours_du_mois);
+          e.mois = m;
+          e.jours_du_mois = 0;
+        }
+        e.jours_du_mois += 1;
       }
       e.onglets[onglet] = Math.min(MAX_COMPTE, (Number(e.onglets[onglet]) || 0) + 1);
+      ecrire(e);
+      return true;
+    },
+    /** Une connexion (`ouvertures`) : chargement de la page, ou retour sur l'onglet après au moins 30 minutes. */
+    connexion() {
+      if (!actif()) return false;
+      const e = passerAuJour(lire(), jourParis(maintenant()));
+      e.ouvertures = Math.min(MAX_OUVERTURES, (e.ouvertures || 0) + 1);
       ecrire(e);
       return true;
     },
@@ -183,7 +221,7 @@ export function statsSite() {
     try { stockage = window.localStorage; } catch { stockage = null; }
     instance = stockage
       ? compteurStats({ stockage, envoiPossible: location.protocol === 'https:' })
-      : { actif: () => false, compter: () => false, enAttente: () => [], envoyer: async () => 0, regler() {}, accepte: () => false };
+      : { actif: () => false, compter: () => false, connexion: () => false, enAttente: () => [], envoyer: async () => 0, regler() {}, accepte: () => false };
   }
   return instance;
 }
@@ -211,4 +249,43 @@ export function envoyerPlusTard() {
   prevu = true;
   const auCalme = window.requestIdleCallback || ((fn) => setTimeout(fn, 2000));
   auCalme(() => { statsSite().envoyer().catch(() => 0).finally(() => { prevu = false; }); });
+}
+
+/**
+ * Règle des connexions du site (contrat, `ouvertures`) : une au chargement de la page, puis une à chaque retour sur
+ * l'onglet resté caché au moins 30 minutes. `surConnexion(raison)` : 'chargement' ou 'retour'. Horloge injectée (tests).
+ */
+export function regleConnexions({ maintenant = () => Date.now(), surConnexion, delai = DELAI_CONNEXION }) {
+  let cacheDepuis = null;
+  return {
+    chargement() { surConnexion('chargement'); },
+    cache() { if (cacheDepuis === null) cacheDepuis = maintenant(); },
+    visible() {
+      const retour = cacheDepuis !== null && maintenant() - cacheDepuis >= delai;
+      cacheDepuis = null;
+      if (retour) surConnexion('retour');
+      return retour;
+    },
+  };
+}
+
+let suivi = false;
+/**
+ * Compte les connexions de cette page (une seule fois par page). `ongletCourant()` : l'onglet affiché ; au retour après
+ * 30 minutes, l'écran revu compte aussi comme une ouverture d'écran (le jour a donc bien servi, même après minuit).
+ */
+export function suivreConnexions(ongletCourant) {
+  if (suivi || typeof document === 'undefined') return;
+  suivi = true;
+  const r = regleConnexions({
+    surConnexion: (raison) => {
+      const s = statsSite();
+      s.connexion();
+      if (raison === 'retour') compterEcran(ongletCourant());
+    },
+  });
+  r.chargement();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') r.cache(); else r.visible();
+  });
 }

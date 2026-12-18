@@ -3,7 +3,7 @@
 // Texte partagé : le titre, puis le lien, et « via Isoloir ». Feuille de partage du téléphone (navigator.share),
 // sinon copie du lien dans le presse-papiers et un petit message « Lien copié ».
 import { h, icone, idValide } from './outils.js';
-import { ADRESSE_SITE } from './config.js';
+import { ADRESSE_SITE, ADRESSE_INSTALLER } from './config.js';
 
 const CHEMINS = { article: 'article', candidat: 'candidat', dossier: 'dossier', verification: 'verification' };
 
@@ -19,6 +19,22 @@ export function donneesPartage(type, id, titre, base = ADRESSE_SITE) {
   if (!url) return null;
   const t = String(titre || 'Isoloir').replace(/\s+/g, ' ').trim();
   return { title: t, text: `${t}\n${url}\nvia Isoloir`, url };
+}
+
+/**
+ * « Inviter des amis » : le lien de la page d'installation, avec un texte qui présente les 3 versions.
+ * Même forme que donneesPartage : `{ title, text, url }`, le lien dans le texte.
+ */
+export function donneesInvitation(lien = ADRESSE_INSTALLER) {
+  const text = [
+    'Isoloir : la présidentielle 2027 et le monde, expliqués simplement. Gratuit, sans pub, sans compte.',
+    'Il existe en 3 versions :',
+    '• Android : l’app à télécharger',
+    '• iPhone : le site à ajouter à l’écran d’accueil depuis Safari',
+    '• Web : dans n’importe quel navigateur, sur ordinateur aussi',
+    `Pour choisir la tienne : ${lien}`,
+  ].join('\n');
+  return { title: 'Isoloir', text, url: lien };
 }
 
 /**

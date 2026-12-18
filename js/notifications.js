@@ -10,6 +10,7 @@ import { ADRESSE_NOTIFICATIONS } from './config.js';
 import { plateformeActuelle, possibiliteNotifications, apiPush } from './plateforme.js';
 import { lireSuivis } from './suivi.js';
 import { statsSite } from './stats.js';
+import { donneesInvitation, partager, annoncer } from './partager.js';
 
 // « Mes candidats suivis » (contrat, « Suivre ses candidats ») : préférence gardée sur l'appareil seulement.
 // Le serveur ne connaît pas les candidats suivis (ils ne sont jamais envoyés) : il ne peut pas encore s'en servir.
@@ -228,14 +229,14 @@ export function vueNotifications() {
   page.appendChild(contenu);
   contenu.appendChild(h('h1', { class: 'titre-page' }, 'Notifications et réglages'));
   if (!notificationsOuvertes()) {
-    contenu.appendChild(h('p', { class: 'vide' }, 'Les notifications du site arrivent bientôt.'));
+    contenu.append(h('p', { class: 'vide' }, 'Les notifications du site arrivent bientôt.'), carteInviter());
     return page;
   }
   contenu.appendChild(h('p', { class: 'notif-intro' },
     'Isoloir vous envoie l’essentiel trois fois par jour : ', h('strong', null, '0 à 2 infos'),
     ' à 6 h 55, 11 h 55 et 19 h 55. Vous choisissez les heures, et vous pouvez tout couper quand vous voulez.'));
   const zone = h('div', { class: 'notif-zone' });
-  contenu.append(zone, blocStatistiques(), notePrivee());
+  contenu.append(zone, carteInviter(), blocStatistiques(), notePrivee());
 
   const p = plateformeActuelle();
   const poss = possibiliteNotifications(p, apiPush());
@@ -284,6 +285,26 @@ function blocEcranAccueil() {
       h('li', null, 'Choisissez ', h('strong', null, 'Sur l’écran d’accueil'), ', puis ', h('strong', null, 'Ajouter'), '.'),
       h('li', null, 'Ouvrez ', h('strong', null, 'Isoloir'), ' depuis l’écran d’accueil, puis revenez ici avec la cloche.')),
     h('a', { class: 'lien-suite', href: 'installer/' }, 'Voir les étapes en images', icone('suite', 18)));
+}
+
+/**
+ * Carte « Inviter des amis » : partage le lien de la page d'installation avec un texte qui présente les 3 versions
+ * (feuille de partage du téléphone, sinon copie du texte et du lien).
+ */
+export function carteInviter() {
+  const bouton = h('button', { type: 'button', class: 'btn-inviter' }, icone('partager', 20), h('span', null, 'Inviter des amis'));
+  bouton.addEventListener('click', async () => {
+    const r = await partager(donneesInvitation());
+    if (r === 'copie') annoncer('Texte et lien copiés');
+    else if (r === 'echec') annoncer('Impossible de copier le lien');
+  });
+  return h('section', { class: 'carte carte-inviter', 'aria-labelledby': 'titre-inviter' },
+    h('div', { class: 'carte-inviter-tete' },
+      h('span', { class: 'carte-inviter-icone', 'aria-hidden': 'true' }, icone('candidats', 22)),
+      h('h2', { id: 'titre-inviter', class: 'carte-inviter-titre' }, 'Inviter des amis')),
+    h('p', null, 'Envoyez-leur le lien d’Isoloir : chacun choisit sa version, ',
+      h('strong', null, 'Android'), ', ', h('strong', null, 'iPhone'), ' ou ', h('strong', null, 'web'), ' (sur ordinateur aussi).'),
+    bouton);
 }
 
 // Texte du contrat (« Statistiques anonymes »).

@@ -1,5 +1,5 @@
 // Tests des statistiques anonymes (docs/contrat-editions.md, « Statistiques anonymes »). Sans dépendance.
-import { compteurStats, jourParis, lundi, ecartJours, ONGLETS_STATS, noterAncienVisiteur } from '../js/stats.js';
+import { compteurStats, jourParis, lundi, ecartJours, moisPrecedent, ONGLETS_STATS, noterAncienVisiteur, regleConnexions, DELAI_CONNEXION } from '../js/stats.js';
 import { VERSION_SITE } from '../js/config.js';
 
 const tests = [];
@@ -127,7 +127,7 @@ test('Bilan conforme : exactement les champs du contrat, sans identifiant, moins
   c.compter('accueil');
   await c.envoyer();
   const b = s.recus[0];
-  egal(Object.keys(b), ['jour', 'source', 'version', 'onglets', 'premiere_fois'], 'champs :');
+  egal(Object.keys(b), ['jour', 'source', 'version', 'onglets', 'ouvertures', 'premiere_fois'], 'champs :');
   egal([b.jour, b.source, b.version, b.premiere_fois], ['2026-12-18', 'site', 'v18', true]);
   egal(Object.keys(b.onglets), ONGLETS_STATS, 'onglets :');
   vrai(Object.values(b.onglets).every((n) => n === 500), 'compteurs plafonnés à 500');
@@ -198,6 +198,154 @@ test('Bascule de semaine à minuit de Paris, dimanche soir → lundi', async () 
   h.a('2026-12-22T09:00:00+01:00'); c.compter('accueil');
   await c.envoyer();
   egal(s.recus.map((b) => [b.jour, b.jours_semaine ?? null]), [['2026-12-20', null], ['2026-12-21', 1]]);
+});
+
+// ---------- Connexions (`ouvertures`, lot 47) ----------
+
+/** Règle des 30 minutes avec une horloge en millisecondes. */
+function regle() {
+  const r = { t: 0, connexions: [] };
+  r.regle = regleConnexions({ maintenant: () => r.t, surConnexion: (raison) => r.connexions.push(raison) });
+  r.min = (n) => { r.t += n * 60000; };
+  return r;
+}
+
+test('Connexion : une au chargement de la page', () => {
+  const r = regle();
+  r.regle.chargement();
+  egal(r.connexions, ['chargement']);
+  egal(DELAI_CONNEXION, 30 * 60 * 1000);
+});
+
+test('Règle des 30 minutes : retour après 29 min 59 s, rien ; après 30 min tout juste ou plus, une connexion', () => {
+  const r = regle();
+  r.regle.chargement();
+  r.regle.cache(); r.t += 30 * 60000 - 1000; egal(r.regle.visible(), false, '29 min 59 s :');
+  r.regle.cache(); r.min(30); egal(r.regle.visible(), true, '30 min :');
+  r.regle.cache(); r.min(240); egal(r.regle.visible(), true, '4 h :');
+  egal(r.connexions, ['chargement', 'retour', 'retour']);
+});
+
+test('Règle des 30 minutes : les absences courtes ne s’additionnent pas', () => {
+  const r = regle();
+  r.regle.chargement();
+  for (let i = 0; i < 5; i++) { r.regle.cache(); r.min(20); r.regle.visible(); r.min(5); }
+  egal(r.connexions, ['chargement'], '5 × 20 min :');
+  r.regle.visible(); // déjà visible : rien
+  egal(r.connexions.length, 1);
+  r.regle.cache(); r.min(10); r.regle.cache(); r.min(25); // « caché » deux fois de suite : on compte depuis le premier
+  egal(r.regle.visible(), true, '35 min :');
+});
+
+test('ouvertures : connexions du jour dans le bilan, 200 au plus, remises à zéro chaque jour', async () => {
+  const { c, h, s } = nouveau();
+  c.connexion(); c.compter('accueil');
+  c.connexion(); c.connexion();
+  h.a('2026-12-19T08:00:00+01:00');
+  for (let i = 0; i < 250; i++) c.connexion();
+  c.compter('accueil');
+  h.a('2026-12-20T08:00:00+01:00');
+  c.connexion(); c.compter('monde');
+  await c.envoyer();
+  egal(s.recus.map((b) => [b.jour, b.ouvertures]), [['2026-12-18', 3], ['2026-12-19', 200]]);
+});
+
+test('ouvertures : connexion après minuit comptée pour le nouveau jour', async () => {
+  const { c, h, s } = nouveau({ debut: '2026-12-18T23:20:00+01:00' });
+  c.connexion(); c.compter('accueil');
+  h.a('2026-12-19T00:05:00+01:00'); // retour après 45 min : nouveau jour à Paris
+  c.connexion(); c.compter('accueil');
+  h.a('2026-12-20T09:00:00+01:00'); c.connexion(); c.compter('accueil');
+  await c.envoyer();
+  egal(s.recus.map((b) => [b.jour, b.ouvertures]), [['2026-12-18', 1], ['2026-12-19', 1]]);
+});
+
+test('ouvertures : refus ou adresse vide, rien n’est compté', () => {
+  const coupe = nouveau();
+  coupe.c.regler(false);
+  egal(coupe.c.connexion(), false);
+  egal(coupe.stockage.getItem('actu.stats'), null);
+  const vide = nouveau({ base: '' });
+  egal(vide.c.connexion(), false);
+});
+
+test('ouvertures : jour commencé avant la v21 (sans compteur) : pas de champ ouvertures', async () => {
+  const stockage = faux();
+  stockage.setItem('actu.stats', JSON.stringify({ jour: '2026-12-18', onglets: { accueil: 2 }, semaine: '2026-12-14', jours: 1, attente: [] }));
+  const { c, h, s } = nouveau({ stockage, debut: '2026-12-19T09:00:00+01:00' });
+  c.connexion(); c.compter('accueil');
+  h.a('2026-12-20T09:00:00+01:00'); c.compter('accueil');
+  await c.envoyer();
+  egal(s.recus.map((b) => [b.jour, 'ouvertures' in b ? b.ouvertures : 'absent']), [['2026-12-18', 'absent'], ['2026-12-19', 1]]);
+});
+
+// ---------- Mois (`jours_mois`, lot 47) ----------
+
+test('Mois précédent, y compris janvier → décembre', () => {
+  egal(moisPrecedent('2027-01'), '2026-12');
+  egal(moisPrecedent('2026-12'), '2026-11');
+  egal(moisPrecedent('2027-10'), '2027-09');
+});
+
+test('jours_mois : dans le bilan du premier jour d’un nouveau mois, jours d’usage du mois précédent (décembre → janvier)', async () => {
+  const { c, h, s } = nouveau({ debut: '2026-12-05T08:00:00+01:00' });
+  // Décembre : 5, 18 (deux fois), 26, 31 ; janvier : 2 (le 1er sans usage), 3, 4.
+  for (const d of ['2026-12-05', '2026-12-18', '2026-12-18', '2026-12-26', '2026-12-31', '2027-01-02', '2027-01-03', '2027-01-04']) {
+    h.a(`${d}T12:00:00+01:00`);
+    c.compter('accueil');
+    await c.envoyer();
+  }
+  // Les bilans du 5 et du 18 sont trop vieux quand le jour suivant d'usage arrive (plus de 7 jours) : abandonnés.
+  egal(s.recus.map((b) => [b.jour, b.jours_mois ?? null]), [
+    ['2026-12-26', null], ['2026-12-31', null], ['2027-01-02', 4], ['2027-01-03', null],
+  ]);
+  egal(s.recus.map((b) => b.jours_semaine ?? null), [1, 1, null, null], 'jours_semaine, indépendant :');
+});
+
+test('jours_mois : bascule à minuit de Paris le 31 décembre, encore le 31 en UTC', async () => {
+  const { c, h, s } = nouveau({ debut: '2026-12-31T23:30:00+01:00' });
+  c.compter('accueil');
+  h.a('2027-01-01T00:15:00+01:00'); c.compter('accueil'); // 23 h 15 UTC le 31
+  h.a('2027-01-02T09:00:00+01:00'); c.compter('accueil');
+  await c.envoyer();
+  egal(s.recus.map((b) => [b.jour, b.jours_mois ?? null]), [['2026-12-31', null], ['2027-01-01', 1]]);
+});
+
+test('jours_mois : absent si le mois précédent était vide, plafonné à 31, et pas pour un autre mois que le précédent', async () => {
+  const { c, h, s } = nouveau({ debut: '2026-11-20T08:00:00+01:00' });
+  c.compter('accueil'); // novembre
+  h.a('2027-01-05T08:00:00+01:00'); c.compter('accueil'); // décembre vide
+  h.a('2027-01-06T08:00:00+01:00'); c.compter('accueil');
+  await c.envoyer();
+  egal(s.recus.map((b) => [b.jour, 'jours_mois' in b]), [['2027-01-05', false]]);
+  // Mars : 31 jours d'usage, puis le 1er avril.
+  const m = nouveau({ debut: '2027-03-01T08:00:00+01:00' });
+  for (let d = 1; d <= 31; d++) { m.h.a(`2027-03-${String(d).padStart(2, '0')}T12:00:00+01:00`); m.c.compter('accueil'); await m.c.envoyer(); }
+  m.h.a('2027-04-01T12:00:00+02:00'); m.c.compter('accueil');
+  m.h.a('2027-04-02T12:00:00+02:00'); m.c.compter('accueil'); await m.c.envoyer();
+  egal(m.s.recus.filter((b) => b.jours_mois).map((b) => [b.jour, b.jours_mois]), [['2027-04-01', 31]]);
+});
+
+test('Bilan complet conforme au contrat : ordre et bornes des champs', async () => {
+  const { c, h, s } = nouveau({ debut: '2026-12-28T09:00:00+01:00' });
+  c.connexion(); c.compter('accueil');
+  h.a('2027-01-01T09:00:00+01:00'); c.connexion(); c.connexion(); c.compter('quiz');
+  h.a('2027-01-04T09:00:00+01:00'); c.connexion(); c.compter('accueil');
+  h.a('2027-01-05T09:00:00+01:00'); c.compter('accueil');
+  await c.envoyer();
+  const b = s.recus.find((x) => x.jour === '2027-01-04');
+  egal(Object.keys(b), ['jour', 'source', 'version', 'onglets', 'ouvertures', 'jours_semaine', 'premiere_fois'], 'champs (4 janvier) :');
+  egal([b.ouvertures, b.jours_semaine], [1, 2]);
+  const j1 = s.recus.find((x) => x.jour === '2027-01-01');
+  egal(Object.keys(j1), ['jour', 'source', 'version', 'onglets', 'ouvertures', 'jours_mois', 'premiere_fois'], 'champs (1er janvier) :');
+  egal([j1.ouvertures, j1.jours_mois], [2, 1]);
+});
+
+test('Connexions branchées : le site et la page d’installation appellent suivreConnexions', async () => {
+  const app = await (await fetch('../js/app.js', { cache: 'no-store' })).text();
+  const inst = await (await fetch('../js/installer.js', { cache: 'no-store' })).text();
+  vrai(/suivreConnexions\(\(\) => statCourante\)/.test(app), 'app.js');
+  vrai(/suivreConnexions\(\(\) => 'installer'\)/.test(inst), 'installer.js');
 });
 
 // ---------- Refus ----------

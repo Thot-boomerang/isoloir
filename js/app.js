@@ -18,7 +18,8 @@ import { vueAgenda } from './agenda.js';
 import { vueLexique } from './glossaire.js';
 import { vueVerifications, vueVerification } from './verifications.js';
 import { vueMesCandidats } from './suivi.js';
-import { compterEcran, envoyerPlusTard, noterAncienVisiteur } from './stats.js';
+import { compterEcran, envoyerPlusTard, noterAncienVisiteur, suivreConnexions } from './stats.js';
+import { mentionVersionWeb } from './installation.js';
 import * as donnees from './donnees.js';
 
 // Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
@@ -29,6 +30,9 @@ try {
 } catch { /* stockage indisponible */ }
 // Statistiques anonymes : un navigateur déjà venu avant leur arrivée ne compte pas comme une première visite.
 noterAncienVisiteur(ctx.visitePrecedente);
+// Connexions (contrat, `ouvertures`) : une au chargement, une au retour sur l'onglet après 30 minutes (l'écran revu compte aussi).
+let statCourante = 'accueil';
+suivreConnexions(() => statCourante);
 
 // Les vues de chaque route (js/navigation.js : routes, onglets, anciennes adresses).
 const VUES = {
@@ -130,7 +134,8 @@ async function afficher() {
     return;
   }
   marquerOnglet(route.onglet);
-  compterEcran(statDe(route, params));
+  statCourante = statDe(route, params);
+  compterEcran(statCourante);
   const groupeQuitte = routeAvant;
   const groupe = route.sous ? (route.groupe ? route.groupe(...params) : route.onglet) : null;
   routeAvant = groupe;
@@ -195,6 +200,9 @@ etat.ecouteurs.add(majBandeau);
 window.addEventListener('online', () => { etat.horsLigne = false; viderMemoire(); majBandeau(); envoyerPlusTard(); });
 window.addEventListener('offline', majBandeau);
 majBandeau();
+
+// Sur ordinateur : petite mention « Version web · aussi sur Android et iPhone », vers la page d'installation.
+mentionVersionWeb(document.getElementById('mention-web'));
 
 // Lecture hors ligne : le service worker garde le site et les dernières données lues.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

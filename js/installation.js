@@ -29,3 +29,14 @@ export function aideInstallation() {
     h('button', { type: 'button', class: 'btn-fermer', 'aria-label': 'Masquer ce conseil', onclick: () => { afficherCetteVisite = false; el.remove(); } }, icone('fermer', 18)));
   return el;
 }
+
+/**
+ * Montrer la mention « Version web · aussi sur Android et iPhone » ? Seulement sur ordinateur (pas de téléphone ni
+ * de tablette reconnus) et hors écran d'accueil.
+ */
+export const mentionWebVisible = (p) => p.os === 'ordinateur' && !p.ecranAccueil;
+
+/** Petite mention discrète en bas des pages, sur ordinateur : elle mène à la page d'installation (3 versions). */
+export function mentionVersionWeb(el, p = plateformeActuelle()) {
+  if (el) el.hidden = !mentionWebVisible(p);
+}

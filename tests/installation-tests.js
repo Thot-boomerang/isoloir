@@ -1,6 +1,9 @@
 // Tests de la page d'installation et des notifications du site (lot 30), sans dépendance.
 // Le Worker et le PushManager sont remplacés par des faux : rien ne sort de la page.
-import { detecterPlateforme, possibiliteNotifications, choisirApk } from '../js/plateforme.js';
+import { detecterPlateforme, possibiliteNotifications, choisirApk, ordreVersions, versionPourAppareil, VERSIONS } from '../js/plateforme.js';
+import { mentionWebVisible } from '../js/installation.js';
+import { donneesInvitation } from '../js/partager.js';
+import { ADRESSE_INSTALLER } from '../js/config.js';
 import { qrMatrice } from '../js/qr.js';
 import {
   normaliserPreferences, basculerCreneau, corpsAbonnement, extraireCle, cleEnOctets, urlWorker, controleurNotifications, PREFS_DEFAUT,
@@ -272,6 +275,123 @@ test('activer une 2e fois réutilise l’abonnement existant', async () => {
   await c.activer();
   egal(p.etat.souscriptions.length, 1);
   egal(posts(w, '/abonnement').length, 2);
+});
+
+// ---------- Les 3 versions (lot 47) ----------
+
+const ids = (o) => o.map((v) => v.id);
+const marquees = (o) => o.filter((v) => v.pourCetAppareil).map((v) => v.id);
+
+test('3 versions : Android, iPhone, Web', () => egal(VERSIONS, ['android', 'iphone', 'web']));
+test('ordre des versions : celle de l’appareil d’abord, seule marquée « Pour cet appareil », les 3 toujours là', () => {
+  const cas = [
+    [UA.androidChrome, 5, ['android', 'iphone', 'web']],
+    [UA.androidSamsung, 5, ['android', 'iphone', 'web']],
+    [UA.iphoneSafari, 5, ['iphone', 'android', 'web']],
+    [UA.iphoneInstagram, 5, ['iphone', 'android', 'web']],
+    [UA.ipadBureau, 5, ['iphone', 'android', 'web']],
+    [UA.ipadBureau, 0, ['web', 'android', 'iphone']], // Mac
+    [UA.windowsChrome, 0, ['web', 'android', 'iphone']],
+    [UA.linuxFirefox, 0, ['web', 'android', 'iphone']],
+  ];
+  for (const [ua, pointsTactiles, attendu] of cas) {
+    const o = ordreVersions(detecterPlateforme({ ua, pointsTactiles }).os);
+    egal(ids(o), attendu, ua.slice(0, 40));
+    egal(marquees(o), [attendu[0]], `marquée (${ua.slice(0, 30)})`);
+    egal([...ids(o)].sort(), ['android', 'iphone', 'web'], 'les 3 :');
+  }
+});
+test('ordre des versions : ?pour= l’emporte, valeur inconnue ignorée', () => {
+  egal(ids(ordreVersions('ordinateur', 'android')), ['android', 'iphone', 'web']);
+  egal(ids(ordreVersions('android', 'iphone')), ['iphone', 'android', 'web']);
+  egal(ids(ordreVersions('ios', 'web')), ['web', 'android', 'iphone']);
+  egal(ids(ordreVersions('ios', 'windows')), ['iphone', 'android', 'web'], 'inconnue :');
+  egal(versionPourAppareil('ordinateur'), 'web');
+});
+test('mention « Version web » : sur ordinateur seulement, jamais depuis l’écran d’accueil', () => {
+  egal(mentionWebVisible(detecterPlateforme({ ua: UA.windowsChrome })), true, 'Windows');
+  egal(mentionWebVisible(detecterPlateforme({ ua: UA.ipadBureau, pointsTactiles: 0 })), true, 'Mac');
+  egal(mentionWebVisible(detecterPlateforme({ ua: UA.androidChrome, pointsTactiles: 5 })), false, 'Android');
+  egal(mentionWebVisible(detecterPlateforme({ ua: UA.iphoneSafari, pointsTactiles: 5 })), false, 'iPhone');
+  egal(mentionWebVisible(detecterPlateforme({ ua: UA.ipadBureau, pointsTactiles: 5 })), false, 'iPad');
+  egal(mentionWebVisible(detecterPlateforme({ ua: UA.windowsChrome, ecranAccueil: true })), false, 'app installée sur ordinateur');
+});
+test('« Inviter des amis » : le lien de la page d’installation et les 3 versions', () => {
+  egal(ADRESSE_INSTALLER, 'https://thot-boomerang.github.io/isoloir/installer');
+  const d = donneesInvitation();
+  egal(d.url, ADRESSE_INSTALLER);
+  for (const mot of ['Android', 'iPhone', 'Web', 'présidentielle 2027', ADRESSE_INSTALLER]) {
+    if (!d.text.includes(mot)) throw new Error(`texte sans « ${mot} »`);
+  }
+  egal(d.text.split('\n').length, 6, 'lignes :');
+  egal(d.text.trim().endsWith(ADRESSE_INSTALLER), true, 'le lien à la fin');
+});
+
+/** Ouvre la page d'installation dans un cadre (le dernier APK est pris dans sessionStorage : aucun appel à GitHub). */
+async function pageInstallation(pour, largeur) {
+  sessionStorage.setItem('actu.apk', JSON.stringify({ url: 'https://github.com/Thot-boomerang/actu-editions/releases/download/v1.13/isoloir-1.13.apk', version: '1.13', taille: '9,1 Mo' }));
+  const cadre = document.createElement('iframe');
+  cadre.style.cssText = `width:${largeur}px;height:900px;border:0;position:absolute;left:-5000px;top:0`;
+  cadre.src = `../installer/?pour=${pour}`;
+  document.body.appendChild(cadre);
+  await new Promise((ok) => { cadre.onload = ok; });
+  const doc = cadre.contentDocument;
+  for (let i = 0; i < 50 && !doc.querySelector('#qr-code svg'); i++) await new Promise((ok) => setTimeout(ok, 40));
+  return { cadre, doc };
+}
+for (const [pour, largeur, attendu, disposition] of [
+  ['android', 390, ['android', 'iphone', 'web'], 'android'],
+  ['iphone', 390, ['iphone', 'android', 'web'], 'iphone'],
+  ['web', 1100, ['web', 'android', 'iphone'], 'tout'],
+]) {
+  test(`page d’installation (${pour}, ${largeur} px) : ordre, « Pour cet appareil », les 3 visibles avec leur bouton`, async () => {
+    const { cadre, doc } = await pageInstallation(pour, largeur);
+    try {
+      const cartes = [...doc.querySelectorAll('.inst-version')];
+      egal(cartes.map((c) => c.dataset.version), attendu, 'ordre :');
+      egal(cartes.map((c) => !c.querySelector('.inst-pour-ici').hidden), [true, false, false], 'marque :');
+      egal(cartes.map((c) => c.getBoundingClientRect().height > 100), [true, true, true], 'visibles :');
+      const boutons = Object.fromEntries(cartes.map((c) => [c.dataset.version, c.querySelector('.inst-version-btn')]));
+      egal(Object.fromEntries(Object.entries(boutons).map(([k, b]) => [k, b.querySelector('strong').textContent])),
+        Object.fromEntries(attendu.map((k) => [k, { android: 'Télécharger l’app', iphone: 'Ajouter à l’écran d’accueil', web: 'Ouvrir Isoloir dans le navigateur' }[k]])), 'boutons :');
+      egal(boutons.android.href, 'https://github.com/Thot-boomerang/actu-editions/releases/download/v1.13/isoloir-1.13.apk', 'dernier APK :');
+      egal(new URL(boutons.web.href).pathname.replace(/\/$/, '').endsWith('/web'), true, 'Web → le site :');
+      egal(doc.body.dataset.pour, disposition, 'étapes montrées :');
+      egal(doc.querySelectorAll('.inst-etapes > li').length, 6, 'étapes illustrées gardées :');
+      egal(Boolean(doc.querySelector('.inst-privee')), true, 'mention vie privée :');
+      const qr = doc.querySelector('.inst-qr');
+      const titreQr = [...qr.querySelectorAll('.inst-qr-titre > span')].find((x) => x.getBoundingClientRect().width > 0).textContent;
+      if (pour === 'web') {
+        egal(titreQr, 'Sur ton téléphone, scanne ce code');
+        egal(qr.getBoundingClientRect().top < 600, true, 'QR code visible en haut sur ordinateur :');
+      } else {
+        egal(qr.previousElementSibling.classList.contains('inst-grille'), true, 'QR code en bas sur téléphone :');
+        // « Ajouter à l'écran d'accueil » montre les étapes Safari.
+        boutons.iphone.click();
+        egal(doc.body.dataset.pour, 'iphone', 'après « Ajouter à l’écran d’accueil » :');
+        egal(doc.getElementById('iphone').getBoundingClientRect().height > 0, true, 'étapes iPhone visibles :');
+      }
+      egal(doc.documentElement.scrollWidth <= largeur, true, `pas de débordement horizontal (${doc.documentElement.scrollWidth})`);
+    } finally { cadre.remove(); }
+  });
+}
+
+test('aperçu du lien : Open Graph et Twitter sur l’accueil et la page d’installation, image 1200 × 630', async () => {
+  for (const page of ['../index.html', '../installer/index.html']) {
+    const doc = new DOMParser().parseFromString(await (await fetch(page, { cache: 'no-store' })).text(), 'text/html');
+    const meta = (k) => (doc.querySelector(`meta[property="${k}"], meta[name="${k}"]`) || {}).content;
+    egal(meta('og:title'), 'Isoloir · la présidentielle 2027 et le monde, expliqués simplement', `${page} og:title`);
+    egal(meta('og:description'), 'Gratuit, sur Android, iPhone et le web. Sans pub, sans compte.', `${page} og:description`);
+    egal(meta('description'), 'Isoloir · la présidentielle 2027 et le monde, expliqués simplement. Gratuit, sur Android, iPhone et le web.', `${page} description`);
+    egal(meta('og:image'), 'https://thot-boomerang.github.io/isoloir/icones/apercu.png', `${page} og:image`);
+    egal([meta('og:image:width'), meta('og:image:height'), meta('twitter:card')], ['1200', '630', 'summary_large_image'], page);
+    egal(meta('twitter:image'), meta('og:image'), `${page} twitter:image`);
+    egal(/^https:\/\/thot-boomerang\.github\.io\/isoloir\//.test(meta('og:url')), true, `${page} og:url`);
+  }
+  const img = new Image();
+  img.src = '../icones/apercu.png';
+  await img.decode();
+  egal([img.naturalWidth, img.naturalHeight], [1200, 630], 'apercu.png :');
 });
 
 // ---------- Lancement ----------

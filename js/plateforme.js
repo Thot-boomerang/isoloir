@@ -56,3 +56,22 @@ export function choisirApk(release) {
   const mo = apk.size ? `${(apk.size / 1048576).toFixed(1).replace('.', ',')} Mo` : '';
   return { url: apk.browser_download_url, version, taille: mo };
 }
+
+/** Les 3 versions d'Isoloir (page d'installation) : l'app Android, le site sur l'écran d'accueil de l'iPhone, le site web. */
+export const VERSIONS = Object.freeze(['android', 'iphone', 'web']);
+
+/** Version qui va à l'appareil : `os` de detecterPlateforme, ou `pour` demandé dans l'adresse (?pour=android|iphone|web). */
+export function versionPourAppareil(os, pour = null) {
+  if (VERSIONS.includes(pour)) return pour;
+  return os === 'android' ? 'android' : os === 'ios' ? 'iphone' : 'web';
+}
+
+/**
+ * Ordre des 3 versions sur la page d'installation : celle de l'appareil d'abord (marquée « Pour cet appareil »),
+ * puis les deux autres dans l'ordre Android, iPhone, Web. Les 3 sont toujours là.
+ * Renvoie [{ id, pourCetAppareil }].
+ */
+export function ordreVersions(os, pour = null) {
+  const premiere = versionPourAppareil(os, pour);
+  return [premiere, ...VERSIONS.filter((v) => v !== premiere)].map((id) => ({ id, pourCetAppareil: id === premiere }));
+}
