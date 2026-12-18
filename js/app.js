@@ -17,6 +17,7 @@ import { vueAgenda } from './agenda.js';
 import { vueLexique } from './glossaire.js';
 import { vueVerifications, vueVerification } from './verifications.js';
 import { vueMesCandidats } from './suivi.js';
+import { compterEcran, envoyerPlusTard, noterAncienVisiteur } from './stats.js';
 import * as donnees from './donnees.js';
 
 // Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
@@ -25,36 +26,39 @@ try {
   ctx.visitePrecedente = Number(localStorage.getItem('actu.derniereVisite')) || 0;
   localStorage.setItem('actu.derniereVisite', String(Date.now()));
 } catch { /* stockage indisponible */ }
+// Statistiques anonymes : un navigateur déjà venu avant leur arrivée ne compte pas comme une première visite.
+noterAncienVisiteur(ctx.visitePrecedente);
 
 // `sous` : écran d'un sous-onglet (même place dans l'historique que les onglets).
 // `groupe` : écrans voisins entre lesquels la barre des sous-onglets reste en haut (par défaut : l'onglet du bas).
+// `stat` : onglet compté dans les statistiques anonymes (liste fermée du contrat, js/stats.js), ou fonction des paramètres.
 const ROUTES = [
-  { re: /^\/?$|^\/presidentielle$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'essentiel'), titre: 'Présidentielle' },
-  { re: /^\/candidats$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'candidats'), titre: 'Candidats' },
-  { re: /^\/actu$/, onglet: 'presidentielle', sous: true, vue: () => vuePresidentielle(ctx, 'actu'), titre: 'L’actu en détail' },
-  { re: /^\/geopolitique(?:\/([^/]+))?$/, onglet: 'geopolitique', sous: true, vue: (id) => vueGeopolitique(id), titre: 'Géopolitique' },
-  { re: /^\/sondages$/, onglet: 'presidentielle', vue: () => vueSondages(), titre: 'Sondages' },
-  { re: /^\/guide-sondages$/, onglet: 'presidentielle', vue: () => vueGuideSondages(), titre: 'Comment lire les sondages' },
-  { re: /^\/comparateur$/, onglet: 'presidentielle', vue: () => vueComparateur(), titre: 'Comparer les candidats' },
-  { re: /^\/comparateur\/duel(?:\/([^/]+))?(?:\/([^/]+))?$/, onglet: 'presidentielle', vue: (a, b) => vueDuel(a, b), titre: 'Duel' },
+  { re: /^\/?$|^\/presidentielle$/, onglet: 'presidentielle', sous: true, stat: 'accueil', vue: () => vuePresidentielle(ctx, 'essentiel'), titre: 'Présidentielle' },
+  { re: /^\/candidats$/, onglet: 'presidentielle', sous: true, stat: 'candidats', vue: () => vuePresidentielle(ctx, 'candidats'), titre: 'Candidats' },
+  { re: /^\/actu$/, onglet: 'presidentielle', sous: true, stat: 'actu', vue: () => vuePresidentielle(ctx, 'actu'), titre: 'L’actu en détail' },
+  { re: /^\/geopolitique(?:\/([^/]+))?$/, onglet: 'geopolitique', sous: true, stat: (id) => (id === 'positif' ? 'positif' : 'monde'), vue: (id) => vueGeopolitique(id), titre: 'Géopolitique' },
+  { re: /^\/sondages$/, onglet: 'presidentielle', stat: 'sondages', vue: () => vueSondages(), titre: 'Sondages' },
+  { re: /^\/guide-sondages$/, onglet: 'presidentielle', stat: 'sondages', vue: () => vueGuideSondages(), titre: 'Comment lire les sondages' },
+  { re: /^\/comparateur$/, onglet: 'presidentielle', stat: 'comparateur', vue: () => vueComparateur(), titre: 'Comparer les candidats' },
+  { re: /^\/comparateur\/duel(?:\/([^/]+))?(?:\/([^/]+))?$/, onglet: 'presidentielle', stat: 'comparateur', vue: (a, b) => vueDuel(a, b), titre: 'Duel' },
   // Thèmes du comparateur : retour depuis une fiche à la même hauteur de page.
-  { re: /^\/comparateur\/([^/]+)$/, onglet: 'presidentielle', sous: true, groupe: () => 'comparateur', vue: (slug) => vueComparateur({ slug }), titre: 'Comparer' },
-  { re: /^\/boussole$/, onglet: 'presidentielle', vue: () => vueBoussole(), titre: 'Boussole des programmes' },
-  { re: /^\/echiquier$/, onglet: 'presidentielle', vue: () => vueEchiquier(), titre: 'Échiquier politique' },
-  { re: /^\/casseroles$/, onglet: 'presidentielle', vue: () => vueCasseroles(), titre: 'Casseroles' },
-  { re: /^\/quiz$/, onglet: 'presidentielle', vue: () => vueQuiz(), titre: 'Quiz' },
-  { re: /^\/quiz\/semaine\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vuePartie({ semaine: id }), titre: 'Le quiz de la semaine' },
-  { re: /^\/quiz\/libre(?:\/([^/]+))?$/, onglet: 'presidentielle', vue: (slug) => vuePartie({ slug }), titre: 'Quiz libre' },
-  { re: /^\/candidat\/([^/]+)(?:\/(promesses|casseroles|parcours)(?:\/([^/]+))?)?$/, onglet: 'presidentielle', sous: true, groupe: (id) => `candidat:${id}`,
+  { re: /^\/comparateur\/([^/]+)$/, onglet: 'presidentielle', sous: true, stat: 'comparateur', groupe: () => 'comparateur', vue: (slug) => vueComparateur({ slug }), titre: 'Comparer' },
+  { re: /^\/boussole$/, onglet: 'presidentielle', stat: 'boussole', vue: () => vueBoussole(), titre: 'Boussole des programmes' },
+  { re: /^\/echiquier$/, onglet: 'presidentielle', stat: 'echiquier', vue: () => vueEchiquier(), titre: 'Échiquier politique' },
+  { re: /^\/casseroles$/, onglet: 'presidentielle', stat: 'candidats', vue: () => vueCasseroles(), titre: 'Casseroles' },
+  { re: /^\/quiz$/, onglet: 'presidentielle', stat: 'quiz', vue: () => vueQuiz(), titre: 'Quiz' },
+  { re: /^\/quiz\/semaine\/([^/]+)$/, onglet: 'presidentielle', stat: 'quiz', vue: (id) => vuePartie({ semaine: id }), titre: 'Le quiz de la semaine' },
+  { re: /^\/quiz\/libre(?:\/([^/]+))?$/, onglet: 'presidentielle', stat: 'quiz', vue: (slug) => vuePartie({ slug }), titre: 'Quiz libre' },
+  { re: /^\/candidat\/([^/]+)(?:\/(promesses|casseroles|parcours)(?:\/([^/]+))?)?$/, onglet: 'presidentielle', sous: true, stat: 'fiche', groupe: (id) => `candidat:${id}`,
     vue: (id, onglet, axe) => vueCandidat({ id, onglet, axe }), titre: 'Candidat' },
-  { re: /^\/agenda$/, onglet: 'presidentielle', vue: () => vueAgenda(), titre: 'Calendrier de la campagne' },
-  { re: /^\/lexique$/, onglet: 'presidentielle', vue: () => vueLexique(), titre: 'Lexique' },
-  { re: /^\/verifications$/, onglet: 'presidentielle', vue: () => vueVerifications(), titre: 'Vrai ou faux ?' },
-  { re: /^\/verification\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueVerification({ id }), titre: 'Vrai ou faux ?' },
-  { re: /^\/mes-candidats$/, onglet: 'presidentielle', vue: () => vueMesCandidats(), titre: 'Mes candidats' },
-  { re: /^\/notifications$/, onglet: 'presidentielle', vue: () => vueNotifications(), titre: 'Notifications' },
-  { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
-  { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueArticle({ id }), titre: 'Article' },
+  { re: /^\/agenda$/, onglet: 'presidentielle', stat: 'calendrier', vue: () => vueAgenda(), titre: 'Calendrier de la campagne' },
+  { re: /^\/lexique$/, onglet: 'presidentielle', stat: 'lexique', vue: () => vueLexique(), titre: 'Lexique' },
+  { re: /^\/verifications$/, onglet: 'presidentielle', stat: 'verifications', vue: () => vueVerifications(), titre: 'Vrai ou faux ?' },
+  { re: /^\/verification\/([^/]+)$/, onglet: 'presidentielle', stat: 'verifications', vue: (id) => vueVerification({ id }), titre: 'Vrai ou faux ?' },
+  { re: /^\/mes-candidats$/, onglet: 'presidentielle', stat: 'mes_candidats', vue: () => vueMesCandidats(), titre: 'Mes candidats' },
+  { re: /^\/notifications$/, onglet: 'presidentielle', stat: 'reglages', vue: () => vueNotifications(), titre: 'Notifications et réglages' },
+  { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', stat: 'dossier', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
+  { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', stat: 'article', vue: (id) => vueArticle({ id }), titre: 'Article' },
 ];
 const ONGLETS = [
   { id: 'presidentielle', libelle: 'Présidentielle', href: '#/', icone: 'urne' },
@@ -113,6 +117,7 @@ async function afficher() {
     return;
   }
   marquerOnglet(route.onglet);
+  compterEcran(typeof route.stat === 'function' ? route.stat(...params) : route.stat);
   const groupeQuitte = routeAvant;
   const groupe = route.sous ? (route.groupe ? route.groupe(...params) : route.onglet) : null;
   routeAvant = groupe;
@@ -155,6 +160,7 @@ afficher().then(() => {
   // pour la lecture hors ligne (fichiers absents : rien ne se passe).
   const auCalme = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
   auCalme(() => { donnees.agendaLu(); donnees.glossaireLu(); donnees.verificationsLues(); });
+  envoyerPlusTard(); // bilans des jours précédents restés en attente (hors ligne)
 });
 
 // Bandeau hors ligne / données d'exemple.
@@ -168,7 +174,7 @@ function majBandeau() {
 }
 etat.ecouteurs.add(majBandeau);
 // Retour du réseau : on oublie les copies lues hors ligne, la prochaine page relira les données à jour.
-window.addEventListener('online', () => { etat.horsLigne = false; viderMemoire(); majBandeau(); });
+window.addEventListener('online', () => { etat.horsLigne = false; viderMemoire(); majBandeau(); envoyerPlusTard(); });
 window.addEventListener('offline', majBandeau);
 majBandeau();
 

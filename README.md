@@ -106,8 +106,25 @@ la page renvoie au site.
 - `sw.js` : `push` (titre, texte, icône, petite icône `icones/badge-96.png`, `tag`), `notificationclick` (ouvre ou montre le site
   sur `url`, seulement une page du site), `pushsubscriptionchange` (réabonnement avec les réglages gardés dans le cache
   `actu-reglages`).
+- Réglages : l'écran s'appelle « Notifications et réglages » (interrupteur des statistiques anonymes en bas).
 - Tests : `tests/installation.html` (détection du téléphone, QR code relu par le décodeur du navigateur, dernier APK,
   préférences envoyées à un faux Worker).
+
+## Statistiques anonymes (lot 40)
+
+Contrat : `docs/contrat-editions.md`, « Statistiques anonymes ». Module `js/stats.js`, sans cookie ni identifiant.
+- Chaque écran ouvert est compté dans `localStorage` (`actu.stats`) sous un onglet de la liste fermée du contrat
+  (`stat` de chaque route dans `js/app.js` ; `#/` = `accueil`, `#/casseroles` = `candidats`, `#/guide-sondages` = `sondages`,
+  `#/notifications` = `reglages`, page d'installation = `installer`).
+- Jours à l'heure de Paris. Au premier écran d'un nouveau jour (ou à l'ouverture), le bilan de la veille part vers
+  `POST ADRESSE_NOTIFICATIONS/stat` (`source: "site"`, `version` = `VERSION_SITE` de `js/config.js`, égale à `VERSION` de `sw.js`).
+  `jours_semaine` dans le bilan du premier jour d'usage d'une semaine, si la semaine précédente a servi ; `premiere_fois`
+  au tout premier bilan d'un navigateur (pas pour un navigateur déjà venu avant ce lot).
+- Échec réseau ou serveur indisponible : le bilan attend (7 jours au plus). Refus du serveur (400) : abandonné.
+- Interrupteur « Statistiques anonymes » dans `#/notifications` (« Notifications et réglages ») : coupé (`actu.stats.coupe`),
+  rien n'est compté ni envoyé, compteurs effacés. `ADRESSE_NOTIFICATIONS` vide : rien n'est compté.
+- Rien ne part d'un site servi en `http://` (test local) : seulement du site publié en https.
+- Tests : `tests/stats.html`.
 
 ## Publier sur GitHub Pages
 
@@ -117,5 +134,5 @@ dans le dépôt public de données ou dans un dépôt public dédié :
 `sw.js` doit rester à côté d'`index.html` (il ne gère que son dossier).
 Dans le dépôt : Settings → Pages → Source « Deploy from a branch », branche et dossier choisis, puis « Enforce HTTPS ».
 
-Après une mise à jour du site, changer `VERSION` dans `sw.js` si la liste `SITE` a changé
+Après une mise à jour du site, changer `VERSION` dans `sw.js` (et `VERSION_SITE` dans `js/config.js`, même valeur) si la liste `SITE` a changé
 (sinon le service worker prend de toute façon la version réseau quand il y a du réseau).

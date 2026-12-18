@@ -16,5 +16,9 @@ export const ADRESSE_NOTIFICATIONS = 'https://isoloir-push.isoloir-push.workers.
 // Sans réponse (limite de 60 appels par heure et par adresse IP), le bouton mène à la page de la dernière release.
 export const API_DERNIERE_APK = 'https://api.github.com/repos/Thot-boomerang/actu-editions/releases/latest';
 
+// Version du site, envoyée dans les statistiques anonymes (contrat, « Statistiques anonymes »).
+// Toujours la même valeur que VERSION dans sw.js (vérifié par tests/stats.html) : changer les deux ensemble.
+export const VERSION_SITE = 'v18';
+
 // Adresse publique du site : les liens partagés pointent ici (contrat, « Partager »), lisibles sur tous les téléphones.
 export const ADRESSE_SITE = 'https://thot-boomerang.github.io/isoloir/';

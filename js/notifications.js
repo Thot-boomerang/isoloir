@@ -9,6 +9,7 @@ import { barreRetour } from './composants.js';
 import { ADRESSE_NOTIFICATIONS } from './config.js';
 import { plateformeActuelle, possibiliteNotifications, apiPush } from './plateforme.js';
 import { lireSuivis } from './suivi.js';
+import { statsSite } from './stats.js';
 
 // « Mes candidats suivis » (contrat, « Suivre ses candidats ») : préférence gardée sur l'appareil seulement.
 // Le serveur ne connaît pas les candidats suivis (ils ne sont jamais envoyés) : il ne peut pas encore s'en servir.
@@ -198,7 +199,7 @@ function lireLocal() {
 /** Cloche de l'en-tête (toutes les pages à en-tête), vers les réglages. */
 export function lienReglages() {
   if (!notificationsOuvertes()) return null;
-  return h('a', { class: 'btn-cloche', href: '#/notifications', 'aria-label': 'Réglages des notifications' }, icone('cloche', 22));
+  return h('a', { class: 'btn-cloche', href: '#/notifications', 'aria-label': 'Notifications et réglages' }, icone('cloche', 22));
 }
 
 /** Carte discrète de l'accueil, tant que les notifications ne sont pas activées (masquable). */
@@ -220,12 +221,12 @@ export function carteNotificationsAccueil() {
   return el;
 }
 
-/** Écran #/notifications. */
+/** Écran #/notifications (« Notifications et réglages ») : notifications, puis l'interrupteur des statistiques anonymes. */
 export function vueNotifications() {
-  const page = h('div', { class: 'page page-notifs' }, barreRetour('Notifications', 'presidentielle'));
+  const page = h('div', { class: 'page page-notifs' }, barreRetour('Notifications et réglages', 'presidentielle'));
   const contenu = h('div', { class: 'contenu' });
   page.appendChild(contenu);
-  contenu.appendChild(h('h1', { class: 'titre-page' }, 'Notifications'));
+  contenu.appendChild(h('h1', { class: 'titre-page' }, 'Notifications et réglages'));
   if (!notificationsOuvertes()) {
     contenu.appendChild(h('p', { class: 'vide' }, 'Les notifications du site arrivent bientôt.'));
     return page;
@@ -234,7 +235,7 @@ export function vueNotifications() {
     'Isoloir vous envoie l’essentiel trois fois par jour : ', h('strong', null, '0 à 2 infos'),
     ' à 6 h 55, 11 h 55 et 19 h 55. Vous choisissez les heures, et vous pouvez tout couper quand vous voulez.'));
   const zone = h('div', { class: 'notif-zone' });
-  contenu.append(zone, notePrivee());
+  contenu.append(zone, blocStatistiques(), notePrivee());
 
   const p = plateformeActuelle();
   const poss = possibiliteNotifications(p, apiPush());
@@ -285,9 +286,26 @@ function blocEcranAccueil() {
     h('a', { class: 'lien-suite', href: 'installer/' }, 'Voir les étapes en images', icone('suite', 18)));
 }
 
+// Texte du contrat (« Statistiques anonymes »).
+export const TEXTE_STATS = 'Isoloir compte, sans savoir qui vous êtes, combien de personnes l’utilisent et quels onglets servent le plus. '
+  + 'Aucun identifiant, aucun cookie, aucune donnée personnelle.';
+export const MENTION_PRIVEE = 'Aucune donnée personnelle : pas de compte, pas de nom, pas de pisteur. Seulement des compteurs anonymes, que vous pouvez couper.';
+
+/** Interrupteur « Statistiques anonymes » (activé par défaut) : coupé, plus rien n'est compté ni envoyé, compteurs effacés. */
+function blocStatistiques() {
+  const s = statsSite();
+  const b = h('button', { type: 'button', class: 'reglage', role: 'switch' },
+    h('span', { class: 'reglage-texte' }, h('strong', null, 'Statistiques anonymes'), h('span', null, TEXTE_STATS)),
+    h('span', { class: 'interrupteur', 'aria-hidden': 'true' }));
+  const dessiner = () => b.setAttribute('aria-checked', String(s.accepte()));
+  b.addEventListener('click', () => { s.regler(!s.accepte()); dessiner(); });
+  dessiner();
+  return h('section', { class: 'notif-groupe notif-stats' }, h('h2', { class: 'notif-groupe-titre' }, 'Vie privée'), b);
+}
+
 function notePrivee() {
   return h('p', { class: 'notif-privee' }, icone('bouclier', 18),
-    h('span', null, 'Rien n’est collecté : pas de compte, pas de nom, pas d’e-mail. Pour envoyer les notifications, ',
+    h('span', null, `${MENTION_PRIVEE} Pour envoyer les notifications, `,
       'le serveur d’Isoloir garde seulement l’adresse technique anonyme donnée par le navigateur, avec les heures choisies. ',
       '« Tout couper » l’efface.'));
 }

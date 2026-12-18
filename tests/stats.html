@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests du site · statistiques anonymes</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 16px; color: #111; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    #bilan { font-weight: 700; padding: 8px 12px; border-radius: 10px; display: inline-block; }
+    .ok { color: #0B6B4E; } .ko { color: #A3360B; }
+    #bilan.ok { background: #E3F8EF; } #bilan.ko { background: #FFE9DE; }
+    li { margin: 2px 0; }
+    code { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Statistiques anonymes</h1>
+  <p>Comptage par onglet, bascule de jour et de semaine à l’heure de Paris, bilan conforme au contrat (sans identifiant),
+    refus, renvoi après un échec hors ligne, adresse vide. Stockage, horloge et serveur sont faux : rien ne part sur le réseau.
+    Sans dépendance : depuis la racine du dépôt, <code>python3 -m http.server</code>, puis <code>/web/tests/stats.html</code>.</p>
+  <p id="bilan">Tests en cours…</p>
+  <ol id="liste"></ol>
+  <script type="module" src="stats-tests.js"></script>
+</body>
+</html>

@@ -3,9 +3,12 @@
 import { detecterPlateforme, modeEcranAccueil, choisirApk } from './plateforme.js';
 import { qrSvg } from './qr.js';
 import { API_DERNIERE_APK } from './config.js';
+import { compterEcran } from './stats.js';
 
 // Ouverte depuis l'écran d'accueil (app web) : on va directement au site.
 if (modeEcranAccueil()) location.replace('../');
+// Statistiques anonymes (contrat) : onglet « installer », réservé au site. Refus : interrupteur de #/notifications.
+else compterEcran('installer');
 
 const p = detecterPlateforme({ ua: navigator.userAgent, pointsTactiles: navigator.maxTouchPoints || 0 });
 const corps = document.body;
