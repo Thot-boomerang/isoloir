@@ -27,6 +27,10 @@ export const CRENEAUX = [
 export const PREFS_DEFAUT = Object.freeze({ creneaux: ['0655', '1155', '1955'], principale_seulement: false, quiz: true });
 const CLE_STOCKAGE = 'actu.notifications';
 const CLE_CARTE = 'actu.notifications.carteMasquee';
+// Date (ms) du dernier envoi réussi de l'abonnement au Worker. Le Worker efface un abonnement 90 jours après sa
+// dernière confirmation : le site la renvoie, sans bruit, au plus tous les 15 jours.
+const CLE_ENVOI = 'actu.notifications.envoye';
+export const PROLONGER_APRES_MS = 15 * 86400000;
 // Copie des réglages pour le service worker (il n'a pas accès à localStorage) : sert à se réabonner
 // tout seul si le navigateur change l'abonnement (événement pushsubscriptionchange).
 export const CACHE_REGLAGES = 'actu-reglages';
@@ -63,8 +67,16 @@ export function corpsAbonnement(abonnement, prefs) {
 
 async function poster(f, url, corps) {
   const r = await f(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
-  if (!r.ok) throw new Error(`Le serveur des notifications a répondu ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(`Le serveur des notifications a répondu ${r.status}`), { statut: r.status });
   return r;
+}
+
+/** Message à montrer quand l'envoi au Worker échoue (400 : la notification de confirmation n'est pas passée ;
+ * 503 : trop d'inscriptions aujourd'hui ou serveur indisponible). */
+export function messageEchec(e) {
+  if (e && e.statut === 400) return 'La notification de confirmation n’a pas pu être envoyée. Réessayez dans un instant.';
+  if (e && e.statut === 503) return 'Le serveur des notifications est saturé pour aujourd’hui. Réessayez demain.';
+  return 'Ça n’a pas marché. Vérifiez la connexion, puis réessayez.';
 }
 
 export const envoyerAbonnement = (base, abonnement, prefs, f) => poster(f, urlWorker(base, '/abonnement'), corpsAbonnement(abonnement, prefs));
@@ -107,6 +119,9 @@ export function controleurNotifications({ base, f, pushManager, demanderPermissi
   const ecrire = (actif, prefs) => {
     try { stockage.setItem(CLE_STOCKAGE, JSON.stringify({ actif, prefs })); } catch { /* navigation privée */ }
   };
+  const noterEnvoi = (quand) => {
+    try { stockage.setItem(CLE_ENVOI, String(quand)); } catch { /* navigation privée */ }
+  };
   let clePromise = null;
   const cle = () => {
     if (!clePromise) clePromise = lireCle(base, f).catch((e) => { clePromise = null; throw e; });
@@ -133,6 +148,7 @@ export function controleurNotifications({ base, f, pushManager, demanderPermissi
       let sub = await pm.getSubscription();
       if (!sub) sub = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: cleEnOctets(await cle()) });
       await envoyerAbonnement(base, sub, c.prefs, f);
+      noterEnvoi(Date.now());
       c.actif = true;
       ecrire(true, c.prefs);
       await memoriser(base, c.prefs);
@@ -145,10 +161,25 @@ export function controleurNotifications({ base, f, pushManager, demanderPermissi
       const sub = await pm.getSubscription();
       if (!sub) { c.actif = false; ecrire(false, c.prefs); throw new Error('abonnement-perdu'); }
       await envoyerAbonnement(base, sub, prefs, f);
+      noterEnvoi(Date.now());
       c.prefs = prefs;
       ecrire(true, prefs);
       await memoriser(base, prefs);
       return prefs;
+    },
+    /** Renvoie l'abonnement au Worker s'il ne l'a pas reçu depuis 15 jours (il l'efface après 90 jours sans
+     * nouvelle). Rien si les notifications ne sont pas actives. Renvoie true si l'abonnement est parti. */
+    async prolonger(maintenant = Date.now()) {
+      if (lire().actif !== true) return false;
+      let dernier = 0;
+      try { dernier = Number(stockage.getItem(CLE_ENVOI)) || 0; } catch { /* rien */ }
+      if (maintenant - dernier < PROLONGER_APRES_MS) return false;
+      const pm = await pushManager();
+      const sub = await pm.getSubscription();
+      if (!sub) return false;
+      await envoyerAbonnement(base, sub, c.prefs, f);
+      noterEnvoi(maintenant);
+      return true;
     },
     /** « Tout couper » : le Worker oublie l'abonnement, puis le navigateur le supprime. */
     async toutCouper() {
@@ -191,6 +222,15 @@ function controleurSite() {
     });
   }
   return controleur;
+}
+
+/** Au démarrage du site (au calme) : prolonge l'abonnement aux notifications si besoin, sans rien afficher. */
+export function prolongerNotifications() {
+  try {
+    if (!notificationsOuvertes() || !('serviceWorker' in navigator) || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted' || lireLocal().actif !== true) return;
+    controleurSite().prolonger().catch((e) => console.warn(e));
+  } catch { /* rien */ }
 }
 
 function lireLocal() {
@@ -350,7 +390,7 @@ function brancherReglages(zone, p) {
       } catch (e) {
         console.warn(e);
         bouton.disabled = false;
-        dire('Ça n’a pas marché. Vérifiez la connexion, puis réessayez.', true);
+        dire(messageEchec(e), true);
       }
     });
     zone.replaceChildren(
@@ -382,7 +422,7 @@ function brancherReglages(zone, p) {
       } catch (e) {
         console.warn(e);
         if (e.message === 'abonnement-perdu') { rendreInactif('Le navigateur a coupé les notifications. Réactivez-les ici.'); return; }
-        dire('Pas enregistré : vérifiez la connexion, puis réessayez.', true);
+        dire(e && e.statut === 503 ? 'Pas enregistré : le serveur est saturé pour aujourd’hui. Réessayez demain.' : 'Pas enregistré : vérifiez la connexion, puis réessayez.', true);
       } finally {
         occupe = false;
         zone.classList.remove('occupe');

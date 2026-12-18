@@ -7,6 +7,7 @@ import { ADRESSE_INSTALLER } from '../js/config.js';
 import { qrMatrice } from '../js/qr.js';
 import {
   normaliserPreferences, basculerCreneau, corpsAbonnement, extraireCle, cleEnOctets, urlWorker, controleurNotifications, PREFS_DEFAUT,
+  messageEchec, PROLONGER_APRES_MS,
 } from '../js/notifications.js';
 
 const resultats = [];
@@ -205,6 +206,28 @@ test('activer : permission, abonnement avec la clé du Worker, puis /abonnement 
   });
   egal(JSON.parse(stockage.getItem('actu.notifications')).actif, true, 'mémorisé');
   egal(memoires.length, 1, 'copie pour le service worker');
+});
+test('prolonger : renvoie l’abonnement au plus tous les 15 jours, seulement s’il est actif', async () => {
+  const { c, w } = monter();
+  const t0 = Date.now();
+  egal(await c.prolonger(t0), false, 'pas encore actif');
+  await c.activer();
+  egal(posts(w, '/abonnement').length, 1);
+  egal(await c.prolonger(t0 + 14 * 86400000), false, 'envoyé il y a moins de 15 jours');
+  egal(await c.prolonger(t0 + PROLONGER_APRES_MS + 60000), true, 'au-delà de 15 jours');
+  egal(posts(w, '/abonnement').length, 2);
+  egal(posts(w, '/abonnement')[1].corps.creneaux, ['0655', '1155', '1955'], 'mêmes préférences');
+  egal(await c.prolonger(t0 + PROLONGER_APRES_MS + 120000), false, 'pas deux fois de suite');
+  // Serveur en panne : l'erreur remonte, la date n'avance pas (nouvel essai à la prochaine visite).
+  w.panne = true;
+  await rejette(c.prolonger(t0 + 2 * PROLONGER_APRES_MS + 180000), 'panne');
+  w.panne = false;
+  egal(await c.prolonger(t0 + 2 * PROLONGER_APRES_MS + 240000), true);
+});
+test('messages d’échec : confirmation impossible (400), serveur saturé (503), autre', () => {
+  egal(messageEchec({ statut: 400 }).includes('confirmation'), true);
+  egal(messageEchec({ statut: 503 }).includes('demain'), true);
+  egal(messageEchec(new Error('réseau')).includes('connexion'), true);
 });
 test('activer refusé : rien n’est envoyé', async () => {
   const { c, w, p } = monter({ permission: 'denied' });

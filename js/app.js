@@ -13,7 +13,7 @@ import { vueComparateur, vueDuel } from './comparateur.js';
 import { vueBoussole, vueDetailBoussole, vueAutreCandidat } from './boussole.js';
 import { vueCasseroles } from './casseroles.js';
 import { vueQuiz, vuePartie } from './quiz.js';
-import { vueNotifications } from './notifications.js';
+import { vueNotifications, prolongerNotifications } from './notifications.js';
 import { vueAgenda } from './agenda.js';
 import { vueLexique } from './glossaire.js';
 import { vueVerifications, vueVerification } from './verifications.js';
@@ -182,7 +182,7 @@ afficher().then(() => {
   // Calendrier, mots expliqués et « Vrai ou faux ? » lus une fois au calme : le service worker en garde une copie
   // pour la lecture hors ligne (fichiers absents : rien ne se passe).
   const auCalme = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
-  auCalme(() => { donnees.agendaLu(); donnees.glossaireLu(); majPastilleVraiFaux(); });
+  auCalme(() => { donnees.agendaLu(); donnees.glossaireLu(); majPastilleVraiFaux(); prolongerNotifications(); });
   envoyerPlusTard(); // bilans des jours précédents restés en attente (hors ligne)
 });
 
