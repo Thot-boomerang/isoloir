@@ -83,7 +83,7 @@ test('dernier APK : le fichier isoloir-<version>.apk de la release, sinon rien',
 // ---------- QR code ----------
 
 test('QR code de l’adresse de la page : 33 × 33 modules, repères aux trois coins', () => {
-  const m = qrMatrice('https://thot-boomerang.github.io/actu-site/installer/');
+  const m = qrMatrice('https://thot-boomerang.github.io/isoloir/installer/');
   egal(m.length, 33);
   const repere = (x0, y0) => [0, 1, 2, 3, 4, 5, 6].every((i) => m[y0][x0 + i] && m[y0 + 6][x0 + i] && m[y0 + i][x0] && m[y0 + i][x0 + 6]) && m[y0 + 3][x0 + 3];
   egal([repere(0, 0), repere(26, 0), repere(0, 26)], [true, true, true]);
@@ -92,7 +92,7 @@ test('QR code de l’adresse de la page : 33 × 33 modules, repères aux trois c
 test('QR code relu par le décodeur du navigateur (si le navigateur en a un)', async () => {
   if (!('BarcodeDetector' in window)) return 'ignoré : pas de BarcodeDetector';
   const det = new BarcodeDetector({ formats: ['qr_code'] });
-  for (const t of ['https://thot-boomerang.github.io/actu-site/installer/', 'http://localhost:8000/web/installer/', 'Isoloir é ✓', 'x'.repeat(200)]) {
+  for (const t of ['https://thot-boomerang.github.io/isoloir/installer/', 'http://localhost:8000/web/installer/', 'Isoloir é ✓', 'x'.repeat(200)]) {
     const m = qrMatrice(t); const k = 5; const n = m.length + 8;
     const cv = document.createElement('canvas'); cv.width = n * k; cv.height = n * k;
     const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n * k, n * k); g.fillStyle = '#111';

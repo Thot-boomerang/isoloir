@@ -7,7 +7,7 @@ import { ADRESSE_SITE } from './config.js';
 
 const CHEMINS = { article: 'article', candidat: 'candidat', dossier: 'dossier', verification: 'verification' };
 
-/** Lien public d'une page : `…/actu-site/#/article/<id>`. Null si le type ou l'identifiant ne vont pas. */
+/** Lien public d'une page : `…/isoloir/#/article/<id>`. Null si le type ou l'identifiant ne vont pas. */
 export function lienPartage(type, id, base = ADRESSE_SITE) {
   if (!CHEMINS[type] || !idValide(id)) return null;
   return `${String(base).replace(/\/*$/, '/')}#/${CHEMINS[type]}/${id}`;

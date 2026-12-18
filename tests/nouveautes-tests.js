@@ -305,15 +305,15 @@ await test('détection du nouveau : fiche modifiée sans changement compté, fic
 // ---------- Partager ----------
 
 await test('liens de partage : site public, chemins du contrat, texte titre + lien + « via Isoloir »', () => {
-  egal(P.lienPartage('article', 'p-budget'), 'https://thot-boomerang.github.io/actu-site/#/article/p-budget');
-  egal(P.lienPartage('candidat', 'cand-a'), 'https://thot-boomerang.github.io/actu-site/#/candidat/cand-a');
-  egal(P.lienPartage('dossier', 'guerre-ukraine'), 'https://thot-boomerang.github.io/actu-site/#/dossier/guerre-ukraine');
-  egal(P.lienPartage('verification', 'v-recente'), 'https://thot-boomerang.github.io/actu-site/#/verification/v-recente');
+  egal(P.lienPartage('article', 'p-budget'), 'https://thot-boomerang.github.io/isoloir/#/article/p-budget');
+  egal(P.lienPartage('candidat', 'cand-a'), 'https://thot-boomerang.github.io/isoloir/#/candidat/cand-a');
+  egal(P.lienPartage('dossier', 'guerre-ukraine'), 'https://thot-boomerang.github.io/isoloir/#/dossier/guerre-ukraine');
+  egal(P.lienPartage('verification', 'v-recente'), 'https://thot-boomerang.github.io/isoloir/#/verification/v-recente');
   egal(P.lienPartage('article', '../x'), null, 'identifiant refusé');
   egal(P.lienPartage('inconnu', 'x'), null);
   egal(P.donneesPartage('article', 'p-budget', '  Budget :\nle 49.3 '), {
-    title: 'Budget : le 49.3', text: 'Budget : le 49.3\nhttps://thot-boomerang.github.io/actu-site/#/article/p-budget\nvia Isoloir',
-    url: 'https://thot-boomerang.github.io/actu-site/#/article/p-budget' });
+    title: 'Budget : le 49.3', text: 'Budget : le 49.3\nhttps://thot-boomerang.github.io/isoloir/#/article/p-budget\nvia Isoloir',
+    url: 'https://thot-boomerang.github.io/isoloir/#/article/p-budget' });
 });
 await test('partager : feuille du téléphone, annulation, sinon copie du lien', async () => {
   const d = P.donneesPartage('article', 'p-budget', 'Budget');

@@ -83,7 +83,7 @@ Les trois fichiers sont lus au repos après le premier affichage, puis gardés p
 
 ## Page « Installer Isoloir » (lot 30)
 
-`installer/index.html`, adresse courte : `…/actu-site/installer` (GitHub Pages ajoute le « / » final).
+`installer/index.html`, adresse courte : `…/isoloir/installer` (GitHub Pages ajoute le « / » final).
 Pensée pour être projetée en classe : sur ordinateur, un grand QR code vers la page elle-même (dessiné par `js/qr.js`,
 sans dépendance) et les deux marches à suivre côte à côte. Sur téléphone, elle reconnaît Android ou iPhone (`js/plateforme.js`)
 et ne montre que la bonne marche à suivre (l'autre est à un toucher, ou `?pour=android` / `?pour=iphone`).

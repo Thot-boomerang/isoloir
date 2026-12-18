@@ -9,7 +9,7 @@
 // - Notifications (Web Push, lot 30) : affichage (`push`), ouverture du site au toucher (`notificationclick`),
 //   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';

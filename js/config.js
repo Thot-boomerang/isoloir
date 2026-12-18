@@ -17,4 +17,4 @@ export const ADRESSE_NOTIFICATIONS = 'https://isoloir-push.isoloir-push.workers.
 export const API_DERNIERE_APK = 'https://api.github.com/repos/Thot-boomerang/actu-editions/releases/latest';
 
 // Adresse publique du site : les liens partagés pointent ici (contrat, « Partager »), lisibles sur tous les téléphones.
-export const ADRESSE_SITE = 'https://thot-boomerang.github.io/actu-site/';
+export const ADRESSE_SITE = 'https://thot-boomerang.github.io/isoloir/';
