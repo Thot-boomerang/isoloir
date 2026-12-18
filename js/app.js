@@ -13,6 +13,11 @@ import { vueBoussole } from './boussole.js';
 import { vueCasseroles } from './casseroles.js';
 import { vueQuiz, vuePartie } from './quiz.js';
 import { vueNotifications } from './notifications.js';
+import { vueAgenda } from './agenda.js';
+import { vueLexique } from './glossaire.js';
+import { vueVerifications, vueVerification } from './verifications.js';
+import { vueMesCandidats } from './suivi.js';
+import * as donnees from './donnees.js';
 
 // Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
 const ctx = { visitePrecedente: 0 };
@@ -42,6 +47,11 @@ const ROUTES = [
   { re: /^\/quiz\/libre(?:\/([^/]+))?$/, onglet: 'presidentielle', vue: (slug) => vuePartie({ slug }), titre: 'Quiz libre' },
   { re: /^\/candidat\/([^/]+)(?:\/(promesses|casseroles|parcours)(?:\/([^/]+))?)?$/, onglet: 'presidentielle', sous: true, groupe: (id) => `candidat:${id}`,
     vue: (id, onglet, axe) => vueCandidat({ id, onglet, axe }), titre: 'Candidat' },
+  { re: /^\/agenda$/, onglet: 'presidentielle', vue: () => vueAgenda(), titre: 'Calendrier de la campagne' },
+  { re: /^\/lexique$/, onglet: 'presidentielle', vue: () => vueLexique(), titre: 'Lexique' },
+  { re: /^\/verifications$/, onglet: 'presidentielle', vue: () => vueVerifications(), titre: 'Vrai ou faux ?' },
+  { re: /^\/verification\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueVerification({ id }), titre: 'Vrai ou faux ?' },
+  { re: /^\/mes-candidats$/, onglet: 'presidentielle', vue: () => vueMesCandidats(), titre: 'Mes candidats' },
   { re: /^\/notifications$/, onglet: 'presidentielle', vue: () => vueNotifications(), titre: 'Notifications' },
   { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
   { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', vue: (id) => vueArticle({ id }), titre: 'Article' },
@@ -140,7 +150,12 @@ async function afficher() {
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('hashchange', afficher);
-afficher();
+afficher().then(() => {
+  // Calendrier, mots expliqués et « Vrai ou faux ? » lus une fois au calme : le service worker en garde une copie
+  // pour la lecture hors ligne (fichiers absents : rien ne se passe).
+  const auCalme = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  auCalme(() => { donnees.agendaLu(); donnees.glossaireLu(); donnees.verificationsLues(); });
+});
 
 // Bandeau hors ligne / données d'exemple.
 const bandeau = document.getElementById('bandeau');

@@ -1,4 +1,6 @@
 // Onglet Géopolitique et fiches pays / conflits (avec carte Leaflet).
+import { boutonPartager } from './partager.js';
+import { soulignerPage } from './glossaire.js';
 import { h, md, liste, listeSources, section, dateCourte } from './outils.js';
 import * as D from './donnees.js';
 import { enTete, carteArticle, barreRetour, vide, majLe, puceAncre, sousOnglets } from './composants.js';
@@ -141,11 +143,13 @@ export async function vueDossier({ id }) {
   const ancres = [['d-carte', 'Carte'], ['d-contexte', 'Contexte'], ['d-acteurs', 'Acteurs'], ['d-chrono', 'Chronologie'], ['d-enjeux', 'Enjeux'], ['d-sources', 'Sources']]
     .filter(([i]) => sections.some((s) => s.id === i));
 
+  await soulignerPage(sections);
   return h('div', { class: 'page fiche-dossier' },
     barreRetour('Géopolitique', 'geopolitique', true),
     h('header', { class: 'entete-dossier' },
       h('p', { class: 'etiquette' }, [d.region, TYPES[d.type]].filter(Boolean).join(' · '), d.chaud ? h('span', { class: 'badge-chaud' }, 'En ce moment') : null),
-      h('h1', { class: 'titre-page' }, d.titre || d.id)),
+      h('h1', { class: 'titre-page' }, d.titre || d.id),
+      boutonPartager('dossier', d.id, `${d.titre || d.id} : la fiche`, { sombre: true })),
     h('div', { class: 'contenu' },
       ancres.length > 1 ? h('nav', { class: 'puces-ancres', 'aria-label': 'Sections de la fiche' }, ancres.map(([i, l]) => puceAncre(l, i))) : null,
       sections.length ? sections : vide('Cette fiche est encore vide.'),

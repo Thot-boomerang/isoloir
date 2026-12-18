@@ -1,14 +1,15 @@
 // Service worker : lecture hors ligne simple.
 // - Le site (fichiers ci-dessous) : réseau d'abord (toujours à jour), copie en cache pour le hors-ligne.
 // - Les données (raw.githubusercontent.com) : réseau d'abord ; hors ligne, la dernière copie lue.
-//   On ne garde que les 2 dernières éditions lues.
+//   On ne garde que les 2 dernières éditions lues. agenda.json, glossaire.json et verifications.json (18/12/2026) sont
+//   lus au calme dès l'ouverture du site (js/app.js) : leur copie sert hors ligne (calendrier, mots expliqués, Vrai ou faux).
 // - Leaflet (version fixée) : cache d'abord.
 // - Images du dépôt des éditions (photos des candidats `photos/`, images des articles monde `images/`) :
 //   la copie gardée d'abord, rafraîchie en arrière-plan ; les 150 dernières seulement.
 // - Notifications (Web Push, lot 30) : affichage (`push`), ouverture du site au toucher (`notificationclick`),
 //   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v15b';
+const VERSION = 'v16';
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
@@ -20,6 +21,7 @@ const SITE = [
   'js/app.js', 'js/config.js', 'js/outils.js', 'js/donnees.js', 'js/composants.js', 'js/installation.js',
   'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js', 'js/quiz.js',
   'js/carte.js', 'js/image-article.js',
+  'js/agenda.js', 'js/glossaire.js', 'js/verifications.js', 'js/suivi.js', 'js/ecouter.js', 'js/partager.js',
   'js/boussole.js', 'js/boussole-calcul.js',
   'js/plateforme.js', 'js/notifications.js', 'js/qr.js', 'js/installer.js', 'installer/',
   'polices/inter_400.woff2', 'polices/inter_500.woff2', 'polices/inter_600.woff2', 'polices/inter_700.woff2',

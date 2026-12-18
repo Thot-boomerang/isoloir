@@ -161,3 +161,83 @@ export function dossier(id) {
 export async function siPossible(p, defaut = null) {
   try { return await p; } catch { return defaut; }
 }
+
+// ---------- Calendrier, mots expliqués, « Vrai ou faux ? » (contrat, 18/12/2026) ----------
+// Trois fichiers facultatifs : absents ou illisibles, les écrans et cartes qui en dépendent sont cachés.
+
+export const agenda = () => json('agenda.json');
+export const glossaire = () => json('glossaire.json');
+export const verifications = () => json('verifications.json');
+
+const dateSeule = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const texteNonVide = (s) => typeof s === 'string' && s.trim() !== '';
+const sourcesDe = (l) => liste(l).filter((s) => s && typeof s === 'object');
+
+function tourLu(t) {
+  if (!t || typeof t !== 'object' || !dateSeule(t.date)) return null;
+  return { date: t.date, statut: t.statut === 'officiel' ? 'officiel' : 'prevu', sources: sourcesDe(t.sources) };
+}
+
+const TYPES_EVENEMENT = ['officiel', 'debat', 'campagne', 'parti'];
+
+/** agenda.json vérifié : `{ premierTour, secondTour, evenements, mis_a_jour }`, ou null. Événements sans date ni titre ignorés, triés par date. */
+export function lireAgenda(a) {
+  if (!a || typeof a !== 'object' || a.schema_version !== 1) return null;
+  const evenements = liste(a.evenements)
+    .filter((e) => e && typeof e === 'object' && idValide(e.id) && dateSeule(e.date) && texteNonVide(e.titre))
+    .map((e) => ({
+      id: e.id, date: e.date, titre: e.titre,
+      heure: typeof e.heure === 'string' && /^\d{2}:\d{2}$/.test(e.heure) ? e.heure : null,
+      precision: ['jour', 'mois', 'a_confirmer'].includes(e.precision) ? e.precision : 'jour',
+      type: TYPES_EVENEMENT.includes(e.type) ? e.type : 'campagne',
+      texte: texteNonVide(e.texte) ? e.texte : null,
+      candidats: liste(e.candidats).filter(idValide),
+      sources: sourcesDe(e.sources),
+    }))
+    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : (x.heure || '') < (y.heure || '') ? -1 : 1));
+  return { premierTour: tourLu(a.premier_tour), secondTour: tourLu(a.second_tour), evenements, mis_a_jour: a.mis_a_jour };
+}
+
+export const THEMES_GLOSSAIRE = ['institutions', 'election', 'economie', 'international', 'justice', 'medias'];
+
+/** glossaire.json vérifié : liste de termes `{ id, terme, variantes, definition, exemple, theme, sources }`, ou null. */
+export function lireGlossaire(g) {
+  if (!g || typeof g !== 'object' || g.schema_version !== 1 || !Array.isArray(g.termes)) return null;
+  const vus = new Set();
+  return g.termes
+    .filter((t) => t && typeof t === 'object' && texteNonVide(t.id) && texteNonVide(t.terme) && texteNonVide(t.definition) && !vus.has(t.id) && vus.add(t.id))
+    .map((t) => ({
+      id: t.id, terme: t.terme.trim(), definition: t.definition,
+      variantes: liste(t.variantes).filter(texteNonVide),
+      exemple: texteNonVide(t.exemple) ? t.exemple : null,
+      theme: THEMES_GLOSSAIRE.includes(t.theme) ? t.theme : 'institutions',
+      sources: sourcesDe(t.sources),
+    }));
+}
+
+export const VERDICTS = ['vrai', 'plutot_vrai', 'trompeur', 'plutot_faux', 'faux', 'inverifiable'];
+
+/** verifications.json vérifié : liste plus récente d'abord, ou null. Une vérification sans citation ou verdict connu est ignorée. */
+export function lireVerifications(v) {
+  if (!v || typeof v !== 'object' || v.schema_version !== 1 || !Array.isArray(v.verifications)) return null;
+  const vus = new Set();
+  return v.verifications
+    .filter((x) => x && typeof x === 'object' && idValide(x.id) && texteNonVide(x.citation) && VERDICTS.includes(x.verdict) && !vus.has(x.id) && vus.add(x.id))
+    .map((x) => ({
+      id: x.id, citation: x.citation, verdict: x.verdict,
+      date: dateSeule(x.date) ? x.date : null,
+      candidat: idValide(x.candidat) ? x.candidat : null,
+      dite_le: dateSeule(x.dite_le) ? x.dite_le : null,
+      contexte: texteNonVide(x.contexte) ? x.contexte : null,
+      source_citation: x.source_citation && typeof x.source_citation === 'object' ? x.source_citation : null,
+      en_bref: texteNonVide(x.en_bref) ? x.en_bref : null,
+      explication: texteNonVide(x.explication) ? x.explication : null,
+      sources: sourcesDe(x.sources),
+    }))
+    .sort((a, b) => ((b.date || '') > (a.date || '') ? 1 : (b.date || '') < (a.date || '') ? -1 : 0));
+}
+
+/** Les trois fichiers lus et vérifiés, ou null s'ils manquent (jamais d'erreur). */
+export const agendaLu = async () => lireAgenda(await siPossible(agenda()));
+export const glossaireLu = async () => lireGlossaire(await siPossible(glossaire()));
+export const verificationsLues = async () => lireVerifications(await siPossible(verifications()));

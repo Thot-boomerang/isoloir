@@ -10,6 +10,10 @@ import * as D from './donnees.js';
 import { barreRetour, bulle, carteArticle, majLe, vide, deduireNomCourt } from './composants.js';
 import { blocPositionnement, miniJauge, libellePlacement, echelleValide } from './echiquier.js';
 import { blocCasseroles } from './casseroles.js';
+import { boutonSuivre } from './suivi.js';
+import { boutonPartager } from './partager.js';
+import { blocVerificationsCandidat } from './verifications.js';
+import { soulignerPage } from './glossaire.js';
 
 // Grands thèmes du programme (champ `axe`), dans l'ordre du contrat. `axe` absent ou inconnu = autres.
 // `slug` : forme pour l'adresse ; `court` : libellé des puces.
@@ -55,10 +59,11 @@ const SENS = {
 const OFFICIELS = /(^|\.)(assemblee-nationale\.fr|senat\.fr|europarl\.europa\.eu)$/;
 
 export async function vueCandidat({ id, onglet, axe }) {
-  const [c, ed, dossiers] = await Promise.all([
+  const [c, ed, dossiers, verifs] = await Promise.all([
     D.candidat(id),
     onglet ? null : D.siPossible(D.derniereEdition()),
     onglet ? null : D.siPossible(D.indexDossiers(), { dossiers: [] }),
+    onglet ? null : blocVerificationsCandidat({ id }),
   ]);
   const actif = ONGLETS.some((o) => o.id === onglet) ? onglet : 'resume';
   const nomCourt = c.nom_court || deduireNomCourt(c.nom);
@@ -71,14 +76,16 @@ export async function vueCandidat({ id, onglet, axe }) {
   if (actif === 'promesses') corps = ongletPromesses(c, programme, axe, base);
   else if (actif === 'casseroles') corps = blocCasseroles(c);
   else if (actif === 'parcours') corps = ongletParcours(c, presentation);
-  else corps = ongletResume(c, programme, base, ed, dossiers, presentation);
+  else corps = ongletResume(c, programme, base, ed, dossiers, presentation, verifs);
 
+  const zone = h('div', { class: 'contenu fiche-corps' }, corps, majLe(c.mis_a_jour));
+  await soulignerPage(zone);
   return h('div', { class: 'page fiche-candidat' },
     barreRetour(nomCourt, 'presidentielle'),
     enTeteFiche(c, nomCourt),
     h('nav', { class: 'segments', 'aria-label': 'Parties de la fiche' }, h('div', { class: 'segments-rail' },
       ONGLETS.map((o) => h('a', { class: `segment segment-${o.id}`, href: base + o.chemin, 'aria-current': o.id === actif ? 'page' : null }, o.libelle)))),
-    h('div', { class: 'contenu fiche-corps' }, corps, majLe(c.mis_a_jour)));
+    zone);
 }
 
 // ---------- En-tête ----------
@@ -117,6 +124,7 @@ function enTeteFiche(c, nomCourt) {
           h('p', { class: 'placement-etiquette' }, etiquette || (p ? 'Non classé' : 'Pas encore renseigné')),
           p && !place ? h('p', { class: 'placement-sans' }, 'Pas assez d’éléments pour le placer') : null,
           lien)),
+      h('div', { class: 'actions-fiche-haut' }, boutonSuivre(c, 'fiche'), boutonPartager('candidat', c.id, `${c.nom || nomCourt} : sa fiche`, { classe: 'sur-fonce' })),
       h('a', { class: 'btn-comparer btn-comparer-haut', href: `#/comparateur/duel/${c.id}` }, icone('comparer', 20), 'Comparer avec un autre candidat')),
     panneau,
   ];
@@ -184,7 +192,7 @@ function phraseCalculee(rep, votes, repr) {
 
 // ---------- Onglet Résumé ----------
 
-function ongletResume(c, programme, base, ed, dossiers, presentation) {
+function ongletResume(c, programme, base, ed, dossiers, presentation, verifs) {
   const resumes = new Map(liste(c.axes).filter((a) => a && typeof a.resume === 'string' && a.resume.trim()).map((a) => [a.axe, a.resume]));
   const total = [...programme.values()].reduce((n, l) => n + l.length, 0);
   const dossiersParId = new Map(liste(dossiers && dossiers.dossiers).map((d) => [d.id, d]));
@@ -204,6 +212,7 @@ function ongletResume(c, programme, base, ed, dossiers, presentation) {
         h('p', { class: 'aide' }, 'Touchez un thème : chaque promesse expliquée simplement, et si elle a déjà été votée au Parlement.'),
         h('div', { class: 'themes' }, AXES.map((a) => carteTheme(a, programme.get(a.id), resumes.get(a.id), c, base))),
       ] : vide('Programme pas encore renseigné : aucune proposition relevée pour l’instant.')),
+    verifs,
     articles.length ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Dans l’actu'),
       h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId })))) : null,
     h('section', { class: 'bloc-fiche actions-fiche' },

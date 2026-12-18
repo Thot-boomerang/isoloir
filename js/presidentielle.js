@@ -8,6 +8,11 @@ import { carteMoyenne, carteAvertissement } from './sondages.js';
 import { carteQuizAccueil, lienQuizCandidats } from './quiz.js';
 import { carteBoussole } from './boussole.js';
 import { AXES } from './candidat.js';
+import { carteCompteARebours } from './agenda.js';
+import { carteVraiFaux } from './verifications.js';
+import { lienMesCandidats, celluleBulle } from './suivi.js';
+import { soulignerPage } from './glossaire.js';
+import { boutonEcouter, texteLisible } from './ecouter.js';
 
 // Filtres gardés pendant la visite.
 const filtre = { statut: 'tous', texte: '' };
@@ -21,7 +26,7 @@ const SOUS_ONGLETS = [
 const NB_TITRES = 4;
 
 export async function vuePresidentielle(ctx, sous = 'essentiel') {
-  const [ed, fl, l, index, sond, dossiers, quiz] = await Promise.all([
+  const [ed, fl, l, index, sond, dossiers, quiz, ag, vraiFaux] = await Promise.all([
     D.derniereEdition(),
     sous === 'essentiel' || sous === 'actu' ? D.filLu() : null,
     D.siPossible(D.latest()),
@@ -29,6 +34,8 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
     D.siPossible(D.sondages()),
     D.siPossible(D.indexDossiers(), { dossiers: [] }),
     sous === 'candidats' ? lienQuizCandidats() : sous === 'essentiel' ? carteQuizAccueil() : null,
+    sous === 'essentiel' ? D.agendaLu() : null,
+    sous === 'essentiel' ? carteVraiFaux() : null,
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
   const parId = new Map(candidats.map((c) => [c.id, c]));
@@ -54,6 +61,7 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('echiquier', 22)),
         h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Échiquier politique'), h('span', null, 'Tous les candidats de gauche à droite')),
         icone('suite', 20)) : null,
+      lienMesCandidats(),
       quiz,
       candidats.length ? h('a', { class: 'lien-echiquier lien-casseroles', href: '#/casseroles' },
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('casserole', 22)),
@@ -64,12 +72,17 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
     const parRubrique = Object.fromEntries(Object.keys(RUBRIQUES).map((r) => [r, onglet(`presidentielle/${r}`, (a) => a.rubrique === r).articles]));
     corps = sectionActu(toutes, parRubrique, dossiersParId);
   } else {
+    const essentiel = blocEssentiel(ed);
+    if (essentiel) await soulignerPage([...essentiel.querySelectorAll('.essentiel-texte')]);
     corps = [
       aideInstallation(),
-      blocEssentiel(ed),
+      carteCompteARebours(ag),
+      essentiel,
       carteComparer(),
       carteBoussole(),
       quiz,
+      vraiFaux,
+      lienMesCandidats({ accueil: true }),
       carteNotificationsAccueil(),
       h('section', { class: 'bloc', id: 'titres' },
         h('h2', { class: 'bloc-titre' }, 'Les titres du moment'),
@@ -170,10 +183,18 @@ function blocEssentiel(ed) {
         h('span', { class: 'essentiel-corps' }, h('strong', null, i.titre || ''),
           quand ? h('time', { class: 'essentiel-date', datetime: quand }, dateRelative(quand)) : null,
           i.texte ? h('span', { class: 'essentiel-texte' }, i.texte) : null)];
-      return h('li', null, i.article_id && /^[a-z0-9-]+$/.test(i.article_id)
-        ? h('a', { href: `#/article/${i.article_id}`, class: 'essentiel-lien' }, contenu, h('span', { class: 'essentiel-lire' }, 'Lire ', icone('suite', 16)))
-        : h('div', { class: 'essentiel-lien' }, contenu));
-    })));
+      // Avec un article : le titre est le lien et couvre toute la ligne (::after) ; les mots expliqués du texte passent au-dessus.
+      if (i.article_id && /^[a-z0-9-]+$/.test(i.article_id)) {
+        const titre = contenu[1].firstChild;
+        const lien = h('a', { href: `#/article/${i.article_id}`, class: 'essentiel-titre-lien' });
+        titre.replaceWith(lien);
+        lien.appendChild(titre);
+        return h('li', null, h('div', { class: 'essentiel-lien avec-lien' }, contenu, h('span', { class: 'essentiel-lire', 'aria-hidden': 'true' }, 'Lire ', icone('suite', 16))));
+      }
+      return h('li', null, h('div', { class: 'essentiel-lien' }, contenu));
+    })),
+    h('div', { class: 'essentiel-ecouter' }, boutonEcouter(() => ['L’essentiel.',
+      ...infos.map((i) => `${i.titre || ''}${i.titre && !/[.!?…]$/.test(i.titre) ? '.' : ''} ${texteLisible(i.texte || '')}`)].join(' '))));
   det.open = localStorage.getItem(cle) !== '1';
   det.addEventListener('toggle', () => localStorage.setItem(cle, det.open ? '0' : '1'));
   return det;
@@ -191,7 +212,7 @@ function listeCandidats(candidats, recents) {
     const q = sansAccents(filtre.texte.trim());
     const res = candidats.filter((c) => (filtre.statut === 'tous' || c.statut === filtre.statut)
       && (!q || sansAccents(`${c.nom} ${c.nom_court || ''} ${c.parti || ''}`).includes(q)));
-    grille.replaceChildren(...res.map((c) => bulle(c, { recent: recents.has(c.id) })));
+    grille.replaceChildren(...res.map((c) => celluleBulle(c, { recent: recents.has(c.id) })));
     if (!res.length) grille.appendChild(vide('Aucun candidat ne correspond à cette recherche.'));
     compte.textContent = `${res.length} candidat${res.length > 1 ? 's' : ''}`;
     for (const s of statuts) puces[s].setAttribute('aria-pressed', String(filtre.statut === s));
@@ -212,5 +233,6 @@ function listeCandidats(candidats, recents) {
   return h('div', { class: 'candidats' },
     h('label', { class: 'recherche' }, icone('loupe', 20), champ),
     barre, compte, grille,
-    h('p', { class: 'legende' }, h('span', { class: 'pastille-jaune', 'aria-hidden': 'true' }), 'Contour jaune : cité dans un article depuis votre dernière visite.'));
+    h('p', { class: 'legende' }, h('span', { class: 'pastille-jaune', 'aria-hidden': 'true' }), 'Contour jaune : cité dans un article depuis votre dernière visite.'),
+    h('p', { class: 'legende' }, h('span', { class: 'legende-etoile', 'aria-hidden': 'true' }, icone('etoile', 14)), 'Étoile : candidats que vous suivez (gardé sur cet appareil).'));
 }

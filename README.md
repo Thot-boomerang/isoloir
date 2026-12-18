@@ -22,7 +22,8 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 `#/` (Présidentielle · L'essentiel), `#/candidats`, `#/actu`, `#/geopolitique` (Tout), `#/geopolitique/<continent>`
 (`europe`, `moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (entrée : six tuiles de grands thèmes, et le duel), `#/echiquier`, `#/casseroles` (tri par ordre alphabétique ou par nombre d'affaires),
 `#/candidat/<id>` (Résumé), `#/candidat/<id>/promesses[/<thème>]` (thème : `international`, `economie-emploi`, `services-publics`,
-`securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`.
+`securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`,
+`#/agenda`, `#/mes-candidats`, `#/lexique`, `#/verifications`, `#/verification/<id>` (lot 37, plus bas).
 Quiz « Qui propose quoi ? » : `#/quiz` (quiz de la semaine, quiz libre avec filtre par grand thème, quiz précédents),
 `#/quiz/semaine/<AAAA-MM-JJ>`, `#/quiz/libre[/<thème>]`. Sans `quiz/index.json`, les entrées disent « Le quiz arrive bientôt ».
 Scores, réponses et série en cours restent dans le navigateur (`localStorage`, clés `actu.quiz.*`).
@@ -49,6 +50,36 @@ seulement ; légende, puis « crédit · licence », en lien vers la page Common
 Les cartes Leaflet sont partagées avec les fiches dans `js/carte.js` et ne se dessinent qu'à l'approche de l'écran.
 Le service worker garde les photos des candidats et les images d'articles (cache `actu-images`, 150 au plus).
 Tests : `tests/boussole.html` (section « Image des articles monde »).
+
+## Calendrier, Mes candidats, mots expliqués, Vrai ou faux, Écouter, Partager (lot 37)
+
+Données (contrat : `agenda.json`, `glossaire.json`, `verifications.json`) lues par `js/donnees.js` (`agendaLu`,
+`glossaireLu`, `verificationsLues` : jamais d'erreur, `null` si le fichier manque). **Fichier absent : la partie est cachée**
+(pas de compte à rebours ni de carte Vrai ou faux sur l'accueil, rien de souligné) et sa page dit « arrive bientôt ».
+Les trois fichiers sont lus au repos après le premier affichage, puis gardés par le service worker comme les autres données.
+
+- Calendrier : `#/agenda` (`js/agenda.js`). Carte « J-xx avant le premier tour » en tête de L'essentiel (heure de Paris ;
+  « date prévue, pas encore officielle » si `statut: "prevu"` ; puis le second tour ; rien après). À venir par mois,
+  Passé replié ; une date au mois s'affiche « février 2027 » et compte comme à venir pendant ce mois.
+- Mes candidats : étoile sur la fiche et sur chaque bulle de la liste (`js/suivi.js`). `#/mes-candidats` montre, pour chaque
+  candidat suivi, ce qui est nouveau depuis la dernière visite de cette page (articles, sondages, vérifications, rendez-vous
+  à venir, fiche mise à jour). La première visite sert de point de départ ; un fichier non lu ne crée pas de fausse alerte.
+  Stockage local seulement (`actu.suivis`, `actu.suivis.vu`), jamais envoyé. Dans `#/notifications`, l'interrupteur
+  « Mes candidats suivis » (`actu.notifications.suivis`) reste local : le Worker ne reçoit pas la liste.
+- Mots expliqués : `js/glossaire.js` souligne en pointillé la première occurrence de chaque terme sur la page (L'essentiel,
+  article, fiche, dossier, vérification), jamais dans un titre, un lien, un bouton, une source ni entre guillemets.
+  Accents, casse et espaces insécables ignorés ; mots entiers ; variante la plus longue d'abord. Toucher ou Entrée : petite
+  fenêtre (définition, exemple, lien vers le lexique), fermée par un toucher ailleurs, Échap ou en changeant de page.
+  Lexique par thème : `#/lexique`.
+- Vrai ou faux ? : `#/verifications`, `#/verification/<id>` (`js/verifications.js`) ; carte sur L'essentiel (la plus récente),
+  trois dernières sur la fiche du candidat. Six verdicts, chacun avec une icône et une couleur lisible.
+- Écouter (`js/ecouter.js`) : sur L'essentiel et chaque article, `speechSynthesis` en français (bouton caché sans voix
+  française). Pause / Reprendre, Arrêter, réglage de la voix et de la vitesse (`actu.ecoute`). Le texte est découpé en
+  phrases toutes mises en file dans le toucher (exigence de Safari iOS) ; la lecture s'arrête en quittant la page.
+- Partager (`js/partager.js`) : article, fiche, dossier, vérification. `navigator.share` (titre, lien
+  `ADRESSE_SITE#/<type>/<id>` de `js/config.js`, « via Isoloir »), sinon copie du lien et « Lien copié ».
+- Tests : `tests/nouveautes.html` (lecture et absence des fichiers, compte à rebours, détection du nouveau, repérage du
+  glossaire, fenêtre de définition, liens de partage, texte lu).
 
 ## Page « Installer Isoloir » (lot 30)
 

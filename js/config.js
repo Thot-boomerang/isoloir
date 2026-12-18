@@ -15,3 +15,6 @@ export const ADRESSE_NOTIFICATIONS = 'https://isoloir-push.isoloir-push.workers.
 // Dernière version de l'app Android (page « Installer Isoloir ») : release GitHub, fichier isoloir-<version>.apk.
 // Sans réponse (limite de 60 appels par heure et par adresse IP), le bouton mène à la page de la dernière release.
 export const API_DERNIERE_APK = 'https://api.github.com/repos/Thot-boomerang/actu-editions/releases/latest';
+
+// Adresse publique du site : les liens partagés pointent ici (contrat, « Partager »), lisibles sur tous les téléphones.
+export const ADRESSE_SITE = 'https://thot-boomerang.github.io/actu-site/';

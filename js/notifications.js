@@ -8,6 +8,14 @@ import { h, icone } from './outils.js';
 import { barreRetour } from './composants.js';
 import { ADRESSE_NOTIFICATIONS } from './config.js';
 import { plateformeActuelle, possibiliteNotifications, apiPush } from './plateforme.js';
+import { lireSuivis } from './suivi.js';
+
+// « Mes candidats suivis » (contrat, « Suivre ses candidats ») : préférence gardée sur l'appareil seulement.
+// Le serveur ne connaît pas les candidats suivis (ils ne sont jamais envoyés) : il ne peut pas encore s'en servir.
+const CLE_SUIVIS = 'actu.notifications.suivis';
+export function prefSuivis(stockage = localStorage) {
+  try { return stockage.getItem(CLE_SUIVIS) === '1' && lireSuivis(stockage).length > 0; } catch { return false; }
+}
 
 export const CRENEAUX = [
   { id: '0655', libelle: 'Le matin', heure: '6 h 55' },
@@ -239,6 +247,23 @@ export function vueNotifications() {
   return page;
 }
 
+/** Interrupteur « Mes candidats suivis » : coupé et grisé tant qu'aucun candidat n'est suivi ; gardé sur l'appareil. */
+function ligneSuivis() {
+  const suivis = lireSuivis();
+  const b = h('button', { type: 'button', class: 'reglage', role: 'switch', disabled: !suivis.length },
+    h('span', { class: 'reglage-texte' }, h('strong', null, 'Mes candidats suivis'),
+      h('span', null, suivis.length ? 'Du nouveau sur un candidat suivi : une notification au plus par candidat et par créneau'
+        : 'Suivez d’abord un candidat : l’étoile sur sa fiche')),
+    h('span', { class: 'interrupteur', 'aria-hidden': 'true' }));
+  const dessiner = () => b.setAttribute('aria-checked', String(prefSuivis()));
+  b.addEventListener('click', () => {
+    try { localStorage.setItem(CLE_SUIVIS, prefSuivis() ? '0' : '1'); } catch { /* rien */ }
+    dessiner();
+  });
+  dessiner();
+  return b;
+}
+
 function blocInfo(nomIcone, titre, texte, ...suite) {
   return h('div', { class: 'carte notif-info' },
     h('p', { class: 'notif-info-titre' }, icone(nomIcone, 22), h('strong', null, titre)),
@@ -361,7 +386,8 @@ function brancherReglages(zone, p) {
           choix(false, '2 infos par créneau'), choix(true, 'Seulement la plus importante'))),
       h('section', { class: 'notif-groupe' },
         h('h2', { class: 'notif-groupe-titre' }, 'En plus'),
-        ligne('Quiz du dimanche', 'Le dimanche midi, quand le nouveau quiz est prêt', () => c.prefs.quiz, (on) => ({ ...c.prefs, quiz: on }))),
+        ligne('Quiz du dimanche', 'Le dimanche midi, quand le nouveau quiz est prêt', () => c.prefs.quiz, (on) => ({ ...c.prefs, quiz: on })),
+        ligneSuivis()),
       statut,
       h('button', { type: 'button', class: 'btn btn-plein btn-couper', onclick: async (e) => {
         const b = e.currentTarget;
