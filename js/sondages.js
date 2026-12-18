@@ -85,7 +85,7 @@ export async function vueSondages() {
   }));
   maj();
   return h('div', { class: 'page' },
-    barreRetour('Sondages', 'presidentielle'),
+    barreRetour('Sondages', 'candidats'),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page' }, 'Sondages'),
       alerte,
@@ -137,7 +137,7 @@ export async function vueGuideSondages() {
   const cas = liste(g.cas_concrets).filter((x) => x && (x.titre || x.texte));
   const titre = g.titre || 'Comment lire les sondages';
   return h('div', { class: 'page' },
-    barreRetour(titre, 'presidentielle'),
+    barreRetour(titre, 'candidats'),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page' }, titre),
       typeof g.intro === 'string' && g.intro.trim() ? h('div', { class: 'guide-intro' }, icone('attention', 26), md(g.intro)) : null,

@@ -1,7 +1,8 @@
-// Onglet Présidentielle, en trois sous-onglets : L'essentiel (#/), Candidats (#/candidats), L'actu en détail (#/actu).
+// Trois onglets du bas (comme l'app 1.12) : Accueil (#/), Candidats (#/candidats) et L'essentiel (#/essentiel, avec
+// L'actu en détail sous le brief ; #/actu y mène directement). Monde : js/geopolitique.js ; Vrai/Faux : js/verifications.js.
 import { h, icone, liste, dateRelative, normaliserRecherche, filtrerCandidats, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
-import { enTete, bulle, carteArticle, vide, sousOnglets } from './composants.js';
+import { enTete, bulle, carteArticle, vide } from './composants.js';
 import { aideInstallation } from './installation.js';
 import { carteNotificationsAccueil } from './notifications.js';
 import { carteMoyenne, carteAvertissement } from './sondages.js';
@@ -18,24 +19,30 @@ import { boutonEcouter, texteLisible } from './ecouter.js';
 const filtre = { statut: 'tous', texte: '' };
 const filtreActu = { rubrique: 'tous' };
 
-const SOUS_ONGLETS = [
-  { id: 'essentiel', libelle: 'L’essentiel', href: '#/' },
-  { id: 'candidats', libelle: 'Candidats', href: '#/candidats' },
-  { id: 'actu', libelle: 'L’actu en détail', href: '#/actu' },
-];
 const NB_TITRES = 4;
 
-export async function vuePresidentielle(ctx, sous = 'essentiel') {
+/** Onglet Accueil (#/) : L'essentiel, les cartes d'entrée (comparer, boussole, quiz…), les titres du moment. */
+export const vueAccueil = (ctx) => vuePresidentielle(ctx, 'accueil');
+/** Onglet Candidats (#/candidats) : recherche, comparer et boussole, sondages, échiquier, casseroles, la liste. */
+export const vueCandidats = (ctx) => vuePresidentielle(ctx, 'candidats');
+/** Onglet L'essentiel (#/essentiel) : le brief de la dernière édition, puis L'actu en détail. */
+export const vueEssentiel = (ctx) => vuePresidentielle(ctx, 'essentiel');
+
+/**
+ * `sous` : 'accueil', 'candidats' ou 'essentiel' ('actu' : même page que 'essentiel', l'adresse #/actu y mène).
+ */
+export async function vuePresidentielle(ctx, sous = 'accueil') {
+  if (sous === 'actu') sous = 'essentiel';
   const [ed, fl, l, index, sond, dossiers, quiz, ag, vraiFaux] = await Promise.all([
     D.derniereEdition(),
-    sous === 'essentiel' || sous === 'actu' ? D.filLu() : null,
+    sous === 'accueil' || sous === 'essentiel' ? D.filLu() : null,
     D.siPossible(D.latest()),
     D.siPossible(D.indexCandidats(), { candidats: [] }),
-    D.siPossible(D.sondages()),
+    sous === 'candidats' ? D.siPossible(D.sondages()) : null,
     D.siPossible(D.indexDossiers(), { dossiers: [] }),
-    sous === 'candidats' ? lienQuizCandidats() : sous === 'essentiel' ? carteQuizAccueil() : null,
-    sous === 'essentiel' ? D.agendaLu() : null,
-    sous === 'essentiel' ? carteVraiFaux() : null,
+    sous === 'candidats' ? lienQuizCandidats() : sous === 'accueil' ? carteQuizAccueil() : null,
+    sous === 'accueil' ? D.agendaLu() : null,
+    sous === 'accueil' ? carteVraiFaux() : null,
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
   const parId = new Map(candidats.map((c) => [c.id, c]));
@@ -65,15 +72,26 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
         icone('suite', 20)) : null,
       lienMesCandidats(),
       quiz,
+      // Sondages : dans l'onglet Candidats, comme dans l'app (moyenne du 1er tour, vers #/sondages et le guide).
+      h('section', { class: 'bloc', id: 'sondages' },
+        h('h2', { class: 'bloc-titre' }, 'Sondages'),
+        await carteAvertissement(),
+        sond ? carteMoyenne(sond, parId, true) : vide('Les sondages ne sont pas disponibles pour le moment.')),
       candidats.length ? h('a', { class: 'lien-echiquier lien-casseroles', href: '#/casseroles' },
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('casserole', 22)),
         h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Casseroles'), h('span', null, 'Les affaires de chaque candidat, triables par nombre')),
         icone('suite', 20)) : null,
       listeCandidats(candidats, recents));
     corps = h('section', { class: 'bloc', id: 'candidats' }, candidats.length ? blocRecherche(candidats, recents, reste) : null, reste);
-  } else if (sous === 'actu') {
+  } else if (sous === 'essentiel') {
+    // Le brief toujours ouvert, puis L'actu en détail (articles de la présidentielle, filtrables par rubrique).
+    const brief = blocEssentiel(ed, { toujoursOuvert: true });
+    if (brief) await soulignerPage([...brief.querySelectorAll('.essentiel-texte')]);
     const parRubrique = Object.fromEntries(Object.keys(RUBRIQUES).map((r) => [r, onglet(`presidentielle/${r}`, (a) => a.rubrique === r).articles]));
-    corps = sectionActu(toutes, parRubrique, dossiersParId);
+    corps = [
+      brief || h('section', { class: 'bloc' }, vide('Pas d’essentiel dans cette édition.')),
+      sectionActu(toutes, parRubrique, dossiersParId),
+    ];
   } else {
     const essentiel = blocEssentiel(ed);
     if (essentiel) await soulignerPage([...essentiel.querySelectorAll('.essentiel-texte')]);
@@ -94,16 +112,12 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
           h('a', { class: 'lien-suite', href: '#/actu' }, toutes.depuisFil ? 'Toute l’actu en détail (les derniers articles)'
             : `Toute l’actu en détail (${articles.length} article${articles.length > 1 ? 's' : ''})`, icone('suite', 18)),
         ] : vide('Pas d’article présidentielle dans cette édition.')),
-      h('section', { class: 'bloc', id: 'sondages' },
-        h('h2', { class: 'bloc-titre' }, 'Sondages'),
-        await carteAvertissement(),
-        sond ? carteMoyenne(sond, parId, true) : vide('Les sondages ne sont pas disponibles pour le moment.')),
     ];
   }
 
-  return h('div', { class: 'page' },
-    enTete({ surtitre: 'Présidentielle 2027', titre: 'Présidentielle', edition: ed }),
-    sousOnglets(SOUS_ONGLETS, sous, { label: 'Rubriques de la présidentielle' }),
+  const titres = { accueil: 'Présidentielle', candidats: 'Candidats', essentiel: 'L’essentiel' };
+  return h('div', { class: 'page page-' + sous },
+    enTete({ surtitre: sous === 'essentiel' ? 'La dernière édition' : 'Présidentielle 2027', titre: titres[sous], edition: ed }),
     corps);
 }
 
@@ -153,8 +167,9 @@ function sectionActu({ articles, depuisFil }, parRubrique, dossiersParId) {
     })) : null;
   if (articles.length) maj();
   return h('section', { class: 'bloc', id: 'articles' },
-    h('h2', { class: 'bloc-titre' }, depuisFil ? 'Les derniers articles' : 'Les articles de l’édition'),
-    depuisFil && articles.length ? h('p', { class: 'aide' }, 'Les 10 plus récents de chaque rubrique, sur 30 jours.') : null,
+    h('h2', { class: 'bloc-titre' }, 'L’actu en détail'),
+    articles.length ? h('p', { class: 'aide' }, depuisFil ? 'Les derniers articles de la présidentielle : les 10 plus récents de chaque rubrique, sur 30 jours.'
+      : 'Les articles de la présidentielle dans cette édition.') : null,
     articles.length ? [barre, compte, zone]
       : vide(depuisFil ? 'Pas d’article présidentielle ces 30 derniers jours.' : 'Pas d’article présidentielle dans cette édition.'));
 }
@@ -169,7 +184,8 @@ function candidatsRecents(ed, depuis) {
   return s;
 }
 
-function blocEssentiel(ed) {
+/** `toujoursOuvert` : onglet L'essentiel, le brief est déplié (sur l'accueil, il garde l'état choisi). */
+function blocEssentiel(ed, { toujoursOuvert = false } = {}) {
   const infos = liste(ed.essentiel).filter((i) => i && (i.titre || i.texte));
   if (!infos.length) return null;
   // Date de chaque info : `date` (contrat du 15/12/2026), sinon le `publie_le` de l'article lié, sinon rien.
@@ -198,8 +214,11 @@ function blocEssentiel(ed) {
     })),
     h('div', { class: 'essentiel-ecouter' }, boutonEcouter(() => ['L’essentiel.',
       ...infos.map((i) => `${i.titre || ''}${i.titre && !/[.!?…]$/.test(i.titre) ? '.' : ''} ${texteLisible(i.texte || '')}`)].join(' '))));
-  det.open = localStorage.getItem(cle) !== '1';
-  det.addEventListener('toggle', () => localStorage.setItem(cle, det.open ? '0' : '1'));
+  if (toujoursOuvert) { det.open = true; return det; }
+  let ferme = false;
+  try { ferme = localStorage.getItem(cle) === '1'; } catch { /* stockage indisponible */ }
+  det.open = !ferme;
+  det.addEventListener('toggle', () => { try { localStorage.setItem(cle, det.open ? '0' : '1'); } catch { /* idem */ } });
   return det;
 }
 

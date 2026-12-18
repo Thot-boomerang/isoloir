@@ -19,8 +19,27 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 
 ## Navigation
 
-`#/` (Présidentielle · L'essentiel), `#/candidats`, `#/actu`, `#/geopolitique` (Tout), `#/geopolitique/<continent>`
-(`europe`, `moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (entrée : six tuiles de grands thèmes, et le duel), `#/echiquier`, `#/casseroles` (tri par ordre alphabétique ou par nombre d'affaires),
+Barre du bas à 5 onglets, comme l'app 1.12 (lot 44) : **Accueil** `#/`, **Candidats** `#/candidats`, **Monde** `#/monde`,
+**L'essentiel** `#/essentiel`, **Vrai/Faux** `#/verifications`. Onglets, routes et anciennes adresses : `js/navigation.js`
+(sans dépendance ; `js/app.js` n'y ajoute que la vue de chaque route). Icônes au trait de l'app (`accueil`, `candidats`,
+`monde`, `essentiel`, `verif` dans `js/outils.js`, trait 1,8). Les 5 libellés tiennent jusqu'à 320 px de large.
+- Accueil : en-tête Présidentielle, L'essentiel (repliable), compte à rebours, Comparer, Boussole, quiz, Vrai ou faux,
+  Mes candidats, notifications, les titres du moment et « Toute l'actu en détail » (`#/actu`).
+- Candidats : recherche, Comparer et Boussole, échiquier, Mes candidats, quiz, **sondages** (moyenne, vers `#/sondages`,
+  comme dans l'app ; avant le lot 44, sur l'accueil), casseroles, la liste.
+- Monde : `#/monde` (Tout), `#/monde/<continent>` (`europe`, `moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`), `#/monde/positif`.
+- L'essentiel : le brief de la dernière édition déplié, puis **L'actu en détail** (articles de la présidentielle, filtres par
+  rubrique). `#/actu` ouvre cette page à la section L'actu en détail (statistique `actu`). L'archive des éditions de l'app n'existe pas sur le site.
+- Écrans de détail : la barre reste visible, avec l'onglet d'où l'on vient dans l'app (sondages, comparateur, boussole,
+  échiquier, casseroles, quiz, fiche candidat, Mes candidats → Candidats ; calendrier, lexique, réglages, article → Accueil ;
+  article monde, fiche pays → Monde ; vérification → Vrai/Faux).
+- **Anciennes adresses** (site à 3 onglets, jusqu'à la v19) : `#/presidentielle` → `#/`, `#/geopolitique` → `#/monde`,
+  `#/geopolitique/<x>` → `#/monde/<x>`, par `location.replace` (pas d'entrée de plus dans l'historique : le retour les saute).
+  `#/`, `#/candidats`, `#/actu`, `#/verifications`, les liens partagés et ceux des notifications n'ont pas changé.
+- Tests : `tests/navigation.html` (onglets, routes, redirections, statistiques, contenu de chaque onglet, puis le site dans
+  un cadre de 375 et 320 px : redirections, libellés non coupés, pastille « Nouveau »).
+
+Autres adresses : `#/sondages`, `#/guide-sondages`, `#/comparateur` (entrée : six tuiles de grands thèmes, et le duel), `#/echiquier`, `#/casseroles` (tri par ordre alphabétique ou par nombre d'affaires),
 `#/candidat/<id>` (Résumé), `#/candidat/<id>/promesses[/<thème>]` (thème : `international`, `economie-emploi`, `services-publics`,
 `securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`,
 `#/agenda`, `#/mes-candidats`, `#/lexique`, `#/verifications` (onglet Vrai/Faux), `#/verification/<id>` (lots 37 et 43, plus bas).
@@ -41,7 +60,7 @@ Recherche des candidats (lot 43) : champ tout en haut de `#/candidats` ; dès la
 (accents, majuscules, tirets ignorés ; prénom, nom, nom court, parti ; noms d'abord), croix et « Effacer la recherche » pour vider
 (`filtrerCandidats` dans `js/outils.js`, même règle que l'app 1.12).
 
-Articles gardés (contrat, « `fil.json` ») : L'actu en détail (et ses filtres de rubrique), Géopolitique (Tout et
+Articles gardés (contrat, « `fil.json` ») : L'actu en détail (et ses filtres de rubrique), Monde (Tout et
 chaque continent, compteurs compris) et Positif montrent les 10 articles les plus récents de chaque onglet sur 30 jours,
 lus dans `fil.json` (`js/donnees.js`, `articlesOnglet`) ; sans ce fichier, ceux de la dernière édition. L'essentiel,
 les titres du moment et les notifications restent ceux de la dernière édition. `#/article/<id>` cherche dans la dernière
@@ -52,7 +71,7 @@ Tests : `tests/fil.html`.
 Photos : seules les adresses `raw.githubusercontent.com/…/photos/…` (dépôt des éditions) et Wikimedia sont affichées.
 
 Image des articles monde (contrat, « Image d'un article ») : `js/image-article.js`, sous le titre des cartes d'articles
-de Géopolitique (onglets par continent et Positif) et en haut de l'article. Photo (copie `raw.githubusercontent.com/…/images/…jpg`
+de Monde (onglets par continent et Positif) et en haut de l'article. Photo (copie `raw.githubusercontent.com/…/images/…jpg`
 seulement ; légende, puis « crédit · licence », en lien vers la page Commons sur l'article), carte fixe avec un point
 (`type: "carte"`), sinon carte du premier dossier lié ; une photo qui ne charge pas est remplacée par cette carte.
 Les cartes Leaflet sont partagées avec les fiches dans `js/carte.js` et ne se dessinent qu'à l'approche de l'écran.
@@ -81,7 +100,7 @@ Les trois fichiers sont lus au repos après le premier affichage, puis gardés p
   Lexique par thème : `#/lexique`.
 - Vrai ou faux ? : `#/verifications`, `#/verification/<id>` (`js/verifications.js`) ; carte sur L'essentiel (la plus récente),
   trois dernières sur la fiche du candidat. Six verdicts, chacun avec une icône et une couleur lisible.
-  **Lot 43 (comme l'app 1.12)** : 3e onglet « Vrai/Faux » de la barre du bas (le site n'a que Présidentielle et Géopolitique en plus).
+  **Lot 43 (comme l'app 1.12)** : onglet « Vrai/Faux » de la barre du bas (5e onglet depuis le lot 44).
   Déclarations et rumeurs (`genre` absent = déclaration, `rubrique` absente = présidentielle, genre inconnu ou texte manquant : ignorée).
   Filtres Tout / Rumeurs / Déclarations / Présidentielle / Monde avec leur nombre ; carte : genre (et « Monde »), date, verdict en tampon,
   affirmation (ou citation et auteur), `en_bref`. Détail d'une rumeur : ce qui circule, où (`circule_sur`), repérée le (`vue_le`),
@@ -128,7 +147,7 @@ la page renvoie au site.
 
 Contrat : `docs/contrat-editions.md`, « Statistiques anonymes ». Module `js/stats.js`, sans cookie ni identifiant.
 - Chaque écran ouvert est compté dans `localStorage` (`actu.stats`) sous un onglet de la liste fermée du contrat
-  (`stat` de chaque route dans `js/app.js` ; `#/` = `accueil`, `#/casseroles` = `candidats`, `#/guide-sondages` = `sondages`,
+  (`stat` de chaque route dans `js/navigation.js` ; `#/` = `accueil`, `#/essentiel` = `essentiel`, `#/monde…` = `monde` (`positif` pour Positif), `#/casseroles` = `candidats`, `#/guide-sondages` = `sondages`,
   `#/notifications` = `reglages`, page d'installation = `installer`).
 - Jours à l'heure de Paris. Au premier écran d'un nouveau jour (ou à l'ouverture), le bilan de la veille part vers
   `POST ADRESSE_NOTIFICATIONS/stat` (`source: "site"`, `version` = `VERSION_SITE` de `js/config.js`, égale à `VERSION` de `sw.js`).

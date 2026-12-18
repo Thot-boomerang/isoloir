@@ -3,7 +3,8 @@ import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCo
 import { imageArticle } from './image-article.js';
 import { lienReglages } from './notifications.js';
 
-const REPLI_RETOUR = { geopolitique: '#/geopolitique', vraifaux: '#/verifications' };
+// Onglet du bas (js/navigation.js) → son adresse ; inconnu : l'accueil.
+const REPLI_RETOUR = { accueil: '#/', candidats: '#/candidats', monde: '#/monde', essentiel: '#/essentiel', vraifaux: '#/verifications' };
 
 /**
  * Barre du haut des écrans de détail : bouton retour et titre court.

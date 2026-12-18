@@ -240,7 +240,7 @@ function placer(fenetre, cible) {
 
 export async function vueLexique() {
   const termes = await D.glossaireLu();
-  const page = h('div', { class: 'page page-lexique' }, barreRetour('Lexique', 'presidentielle'));
+  const page = h('div', { class: 'page page-lexique' }, barreRetour('Lexique', 'accueil'));
   const contenu = h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, 'Lexique'));
   page.appendChild(contenu);
   if (!termes || !termes.length) {

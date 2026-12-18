@@ -174,7 +174,7 @@ export async function vueCasseroles() {
   Promise.all(Array.from({ length: LOTS }, lire)).then(() => { if (retrier && filtre.tri === 'nombre' && zone.isConnected) maj(); });
 
   return h('div', { class: 'page' },
-    barreRetour('Casseroles', 'presidentielle'),
+    barreRetour('Casseroles', 'candidats'),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page' }, 'Les casseroles des candidats'),
       h('p', { class: 'aide' }, 'Affaires judiciaires, propos, argent, polémiques : seulement des faits rapportés par des médias de référence ou par la justice. Toute personne est présumée innocente tant qu’aucune condamnation n’est définitive.'),

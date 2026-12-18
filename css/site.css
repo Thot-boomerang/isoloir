@@ -1356,8 +1356,8 @@ body:not([data-pour="tout"]) .inst-qr { order: 3; }
 .onglet-icone { width: 58px; height: 30px; border-radius: 999px; display: grid; place-items: center; transition: background .15s; }
 .onglet[aria-current="page"] { color: var(--primaire); }
 .onglet[aria-current="page"] .onglet-icone { background: var(--or); color: var(--primaire); }
-body[data-onglet="geopolitique"] .onglet[aria-current="page"] { color: #111; }
-body[data-onglet="geopolitique"] .onglet[aria-current="page"] .onglet-icone { background: var(--monde-accent); }
+body[data-onglet="monde"] .onglet[aria-current="page"] { color: #111; }
+body[data-onglet="monde"] .onglet[aria-current="page"] .onglet-icone { background: var(--monde-accent); }
 
 /* ---------- Nouveautés du 18/12/2026 : calendrier, suivi, mots expliqués, Vrai ou faux, Écouter, Partager ---------- */
 .page > .carte-compte, .page > .lien-mes-candidats, .page > .carte-vraifaux { margin-left: calc(16px + var(--sal)); margin-right: calc(16px + var(--sar)); }
@@ -1588,7 +1588,7 @@ body[data-onglet="geopolitique"] .onglet[aria-current="page"] .onglet-icone { ba
 }
 
 /* ---------- Lot 43 (site, comme l'app 1.12) : onglet Vrai/Faux, détail de la boussole, recherche des candidats ---------- */
-/* Barre du bas : 3 onglets ; pastille « Nouveau » or et bleu nuit, centrée au-dessus de l'icône. */
+/* Pastille « Nouveau » de Vrai/Faux : or et bleu nuit, centrée au-dessus de l'icône. */
 .onglet-icone { position: relative; }
 .onglet-nouveau {
   position: absolute; top: -7px; left: 50%; transform: translateX(-50%); z-index: 1;
@@ -1596,9 +1596,22 @@ body[data-onglet="geopolitique"] .onglet[aria-current="page"] .onglet-icone { ba
   padding: 1px 5px; font: 800 9px/1.2 var(--corps); letter-spacing: .4px; text-transform: uppercase; white-space: nowrap;
 }
 .onglet-vraifaux[aria-current="page"] .onglet-nouveau { background: var(--primaire); color: #fff; }
+
+/* ---------- Lot 44 : barre du bas à 5 onglets, comme l'app (Accueil, Candidats, Monde, L'essentiel, Vrai/Faux) ---------- */
+/* Les 5 libellés tiennent sans être coupés jusqu'à 320 px (iPhone SE : 375 px) ; icônes au trait 22 px, trait de l'app. */
+.onglets { gap: 4px; }
+.onglet { min-width: 0; max-width: 140px; }
+.onglet-libelle { white-space: nowrap; letter-spacing: -.1px; }
+.onglet .icone { stroke-width: 1.8; }
+.onglet-icone { width: 56px; }
 @media (max-width: 400px) {
-  .onglets { gap: 4px; padding-left: calc(6px + var(--sal)); padding-right: calc(6px + var(--sar)); }
+  .onglets { gap: 0; padding-left: calc(4px + var(--sal)); padding-right: calc(4px + var(--sar)); }
   .onglet { font-size: 11.5px; }
+  .onglet-icone { width: 52px; }
+}
+@media (max-width: 350px) {
+  .onglet { font-size: 10.5px; }
+  .onglet-icone { width: 46px; }
 }
 
 /* Onglet Vrai/Faux */
@@ -1695,3 +1708,5 @@ body[data-onglet="geopolitique"] .onglet[aria-current="page"] .onglet-icone { ba
 .recherche-vider { flex: none; width: 40px; height: 40px; margin-right: -8px; border: 0; border-radius: 50%; background: #EDEDF2; color: #333; display: grid; place-items: center; cursor: pointer; }
 .recherche-resultats > .compte { margin: 0 0 10px; }
 .recherche-effacer { margin-top: 14px; }
+/* Accueil : « Toute l'actu en détail » ferme la page (les sondages sont passés dans Candidats) : un peu d'air au-dessus de la barre. */
+.page-accueil { padding-bottom: 16px; }

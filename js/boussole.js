@@ -47,7 +47,7 @@ export async function vueBoussole() {
   const [comp, index] = await Promise.all([D.siPossible(D.comparateur()), D.siPossible(D.indexCandidats(), { candidats: [] })]);
   const candidats = liste(index.candidats).filter((c) => c && idValide(c.id));
   const questions = B.questionsBoussole(comp, candidats);
-  const page = h('div', { class: 'page page-boussole' }, barreRetour('Boussole des programmes', 'presidentielle'));
+  const page = h('div', { class: 'page page-boussole' }, barreRetour('Boussole des programmes', 'candidats'));
   if (questions.length < B.MIN_REPONSES) {
     page.appendChild(h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, 'Boussole des programmes'),
       vide('La boussole arrive bientôt : il faut encore relever les positions des candidats sur assez de sujets.')));

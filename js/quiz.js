@@ -156,7 +156,7 @@ export async function lienQuizCandidats() {
 
 export async function vueQuiz() {
   const quiz = await chargerIndex();
-  const page = h('div', { class: 'page page-quiz' }, barreRetour('Quiz', 'presidentielle'));
+  const page = h('div', { class: 'page page-quiz' }, barreRetour('Quiz', 'candidats'));
   const corps = h('div', { class: 'contenu' },
     h('h1', { class: 'titre-page' }, 'Qui propose quoi ?'),
     h('p', { class: 'quiz-intro' }, 'Lisez une proposition, devinez quel candidat la porte. Après chaque réponse, une explication en clair.'));
@@ -251,7 +251,7 @@ const lienLibre = (axe) => {
 
 export async function vuePartie({ semaine, slug }) {
   const libre = !semaine;
-  const page = h('div', { class: 'page page-quiz' }, barreRetour(libre ? 'Quiz libre' : 'Le quiz de la semaine', 'presidentielle'));
+  const page = h('div', { class: 'page page-quiz' }, barreRetour(libre ? 'Quiz libre' : 'Le quiz de la semaine', 'candidats'));
   const [quiz, parId] = await Promise.all([chargerIndex(), candidatsParId()]);
   if (!quiz) {
     page.appendChild(h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, 'Qui propose quoi ?'), vide('Le quiz arrive bientôt.')));

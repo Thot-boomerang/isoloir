@@ -1,8 +1,9 @@
-// Point d'entrée : navigation par l'adresse (#/…), barre d'onglets, bandeau hors ligne, service worker.
+// Point d'entrée : navigation par l'adresse (#/…), barre des 5 onglets (comme l'app), bandeau hors ligne, service worker.
 import { h, icone, idValide } from './outils.js';
 import { etat, viderMemoire } from './donnees.js';
 import { chargement, messageErreur } from './composants.js';
-import { vuePresidentielle } from './presidentielle.js';
+import { vueAccueil, vueCandidats, vueEssentiel } from './presidentielle.js';
+import { ONGLETS, redirection, trouverRoute, statDe, cheminDe, memeOnglet } from './navigation.js';
 import { vueSondages, vueGuideSondages } from './sondages.js';
 import { vueCandidat } from './candidat.js';
 import { vueArticle } from './article.js';
@@ -29,46 +30,37 @@ try {
 // Statistiques anonymes : un navigateur déjà venu avant leur arrivée ne compte pas comme une première visite.
 noterAncienVisiteur(ctx.visitePrecedente);
 
-// `sous` : écran d'un sous-onglet (même place dans l'historique que les onglets).
-// `groupe` : écrans voisins entre lesquels la barre des sous-onglets reste en haut (par défaut : l'onglet du bas).
-// `stat` : onglet compté dans les statistiques anonymes (liste fermée du contrat, js/stats.js), ou fonction des paramètres.
-const ROUTES = [
-  { re: /^\/?$|^\/presidentielle$/, onglet: 'presidentielle', sous: true, stat: 'accueil', vue: () => vuePresidentielle(ctx, 'essentiel'), titre: 'Présidentielle' },
-  { re: /^\/candidats$/, onglet: 'presidentielle', sous: true, stat: 'candidats', vue: () => vuePresidentielle(ctx, 'candidats'), titre: 'Candidats' },
-  { re: /^\/actu$/, onglet: 'presidentielle', sous: true, stat: 'actu', vue: () => vuePresidentielle(ctx, 'actu'), titre: 'L’actu en détail' },
-  { re: /^\/geopolitique(?:\/([^/]+))?$/, onglet: 'geopolitique', sous: true, stat: (id) => (id === 'positif' ? 'positif' : 'monde'), vue: (id) => vueGeopolitique(id), titre: 'Géopolitique' },
-  { re: /^\/sondages$/, onglet: 'presidentielle', stat: 'sondages', vue: () => vueSondages(), titre: 'Sondages' },
-  { re: /^\/guide-sondages$/, onglet: 'presidentielle', stat: 'sondages', vue: () => vueGuideSondages(), titre: 'Comment lire les sondages' },
-  { re: /^\/comparateur$/, onglet: 'presidentielle', stat: 'comparateur', vue: () => vueComparateur(), titre: 'Comparer les candidats' },
-  { re: /^\/comparateur\/duel(?:\/([^/]+))?(?:\/([^/]+))?$/, onglet: 'presidentielle', stat: 'comparateur', vue: (a, b) => vueDuel(a, b), titre: 'Duel' },
-  // Thèmes du comparateur : retour depuis une fiche à la même hauteur de page.
-  { re: /^\/comparateur\/([^/]+)$/, onglet: 'presidentielle', sous: true, stat: 'comparateur', groupe: () => 'comparateur', vue: (slug) => vueComparateur({ slug }), titre: 'Comparer' },
-  // Boussole : le retour depuis le détail d'un candidat retrouve le résultat à la même hauteur (`garderPosition`).
-  { re: /^\/boussole$/, onglet: 'presidentielle', stat: 'boussole', garderPosition: true, vue: () => vueBoussole(), titre: 'Boussole des programmes' },
-  { re: /^\/boussole\/autre$/, onglet: 'presidentielle', stat: 'boussole', garderPosition: true, vue: () => vueAutreCandidat(), titre: 'Comparer avec un autre candidat' },
-  { re: /^\/boussole\/detail\/([^/]+)$/, onglet: 'presidentielle', stat: 'boussole', vue: (id) => vueDetailBoussole(id), titre: 'Détail de vos réponses' },
-  { re: /^\/echiquier$/, onglet: 'presidentielle', stat: 'echiquier', vue: () => vueEchiquier(), titre: 'Échiquier politique' },
-  { re: /^\/casseroles$/, onglet: 'presidentielle', stat: 'candidats', vue: () => vueCasseroles(), titre: 'Casseroles' },
-  { re: /^\/quiz$/, onglet: 'presidentielle', stat: 'quiz', vue: () => vueQuiz(), titre: 'Quiz' },
-  { re: /^\/quiz\/semaine\/([^/]+)$/, onglet: 'presidentielle', stat: 'quiz', vue: (id) => vuePartie({ semaine: id }), titre: 'Le quiz de la semaine' },
-  { re: /^\/quiz\/libre(?:\/([^/]+))?$/, onglet: 'presidentielle', stat: 'quiz', vue: (slug) => vuePartie({ slug }), titre: 'Quiz libre' },
-  { re: /^\/candidat\/([^/]+)(?:\/(promesses|casseroles|parcours)(?:\/([^/]+))?)?$/, onglet: 'presidentielle', sous: true, stat: 'fiche', groupe: (id) => `candidat:${id}`,
-    vue: (id, onglet, axe) => vueCandidat({ id, onglet, axe }), titre: 'Candidat' },
-  { re: /^\/agenda$/, onglet: 'presidentielle', stat: 'calendrier', vue: () => vueAgenda(), titre: 'Calendrier de la campagne' },
-  { re: /^\/lexique$/, onglet: 'presidentielle', stat: 'lexique', vue: () => vueLexique(), titre: 'Lexique' },
-  // Onglet Vrai/Faux (contrat, 18/12/2026) : la liste ; le détail garde son adresse (liens partagés).
-  { re: /^\/verifications$/, onglet: 'vraifaux', sous: true, stat: 'verifications', vue: () => vueVerifications(), titre: 'Vrai/Faux' },
-  { re: /^\/verification\/([^/]+)$/, onglet: 'vraifaux', stat: 'verifications', vue: (id) => vueVerification({ id }), titre: 'Vrai ou faux ?' },
-  { re: /^\/mes-candidats$/, onglet: 'presidentielle', stat: 'mes_candidats', vue: () => vueMesCandidats(), titre: 'Mes candidats' },
-  { re: /^\/notifications$/, onglet: 'presidentielle', stat: 'reglages', vue: () => vueNotifications(), titre: 'Notifications et réglages' },
-  { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', stat: 'dossier', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
-  { re: /^\/article\/([^/]+)$/, onglet: 'presidentielle', stat: 'article', vue: (id) => vueArticle({ id }), titre: 'Article' },
-];
-const ONGLETS = [
-  { id: 'presidentielle', libelle: 'Présidentielle', href: '#/', icone: 'urne' },
-  { id: 'geopolitique', libelle: 'Géopolitique', href: '#/geopolitique', icone: 'globe' },
-  { id: 'vraifaux', libelle: 'Vrai/Faux', href: '#/verifications', icone: 'verif' },
-];
+// Les vues de chaque route (js/navigation.js : routes, onglets, anciennes adresses).
+const VUES = {
+  accueil: () => vueAccueil(ctx),
+  candidats: () => vueCandidats(ctx),
+  monde: (id) => vueGeopolitique(id),
+  essentiel: () => vueEssentiel(ctx),
+  verifications: () => vueVerifications(),
+  verification: (id) => vueVerification({ id }),
+  sondages: () => vueSondages(),
+  'guide-sondages': () => vueGuideSondages(),
+  comparateur: () => vueComparateur(),
+  duel: (a, b) => vueDuel(a, b),
+  'comparateur-theme': (slug) => vueComparateur({ slug }),
+  boussole: () => vueBoussole(),
+  'boussole-autre': () => vueAutreCandidat(),
+  'boussole-detail': (id) => vueDetailBoussole(id),
+  echiquier: () => vueEchiquier(),
+  casseroles: () => vueCasseroles(),
+  quiz: () => vueQuiz(),
+  'quiz-semaine': (id) => vuePartie({ semaine: id }),
+  'quiz-libre': (slug) => vuePartie({ slug }),
+  candidat: (id, onglet, axe) => vueCandidat({ id, onglet, axe }),
+  'mes-candidats': () => vueMesCandidats(),
+  agenda: () => vueAgenda(),
+  lexique: () => vueLexique(),
+  notifications: () => vueNotifications(),
+  article: (id) => vueArticle({ id }),
+  dossier: (id) => vueDossier({ id }),
+};
+// Titres d'onglet : la page garde le nom du site devant (« Isoloir · Monde »).
+const TITRES_ONGLETS = new Set(['Présidentielle', 'Candidats', 'Monde', 'L’essentiel', 'Vrai/Faux']);
 
 const vue = document.getElementById('vue');
 const positions = new Map();
@@ -86,7 +78,7 @@ document.getElementById('onglets').replaceChildren(...ONGLETS.map((o) => {
     h('span', { class: 'onglet-libelle' }, o.libelle));
   liensOnglets[o.id].addEventListener('click', (e) => {
     // Toucher l'onglet déjà ouvert remonte en haut de la page.
-    if (location.hash === o.href || (o.id === 'presidentielle' && (location.hash === '' || location.hash === '#/'))) {
+    if (memeOnglet(location.hash, o.href)) {
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -112,7 +104,13 @@ function marquerOnglet(id) {
 }
 
 async function afficher() {
-  const chemin = decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
+  const chemin = cheminDe(location.hash);
+  // Ancienne adresse (site à 3 onglets) : remplacée par la nouvelle, sans entrée de plus dans l'historique.
+  const nouvelle = redirection(chemin);
+  if (nouvelle !== null) {
+    location.replace('#' + nouvelle);
+    return;
+  }
   const yAvant = window.scrollY;
   const cheminQuitte = routeCourante;
   if (routeCourante !== null) positions.set(routeCourante, yAvant);
@@ -122,32 +120,30 @@ async function afficher() {
   if (history.state && typeof history.state.p === 'number') profondeur = history.state.p;
   else { profondeur += 1; history.replaceState({ p: profondeur }, ''); }
 
-  let route = null; let params = [];
-  for (const r of ROUTES) {
-    const m = r.re.exec(chemin);
-    if (m) { route = r; params = m.slice(1); break; }
-  }
+  const trouvee = trouverRoute(chemin);
+  const route = trouvee && trouvee.route;
+  const params = trouvee ? trouvee.params : [];
   const n = ++jeton;
   if (!route || params.some((x) => x !== undefined && x !== null && !idValide(x))) {
-    marquerOnglet('presidentielle');
+    marquerOnglet('accueil');
     vue.replaceChildren(messageErreur(new Error('absent')));
     return;
   }
   marquerOnglet(route.onglet);
-  compterEcran(typeof route.stat === 'function' ? route.stat(...params) : route.stat);
+  compterEcran(statDe(route, params));
   const groupeQuitte = routeAvant;
   const groupe = route.sous ? (route.groupe ? route.groupe(...params) : route.onglet) : null;
   routeAvant = groupe;
   vue.replaceChildren(chargement());
   vue.setAttribute('aria-busy', 'true');
   try {
-    const res = await route.vue(...params);
+    const res = await VUES[route.nom](...params);
     if (n !== jeton) return;
     const noeud = res instanceof Node ? res : res.noeud;
     if (res.onglet) marquerOnglet(res.onglet);
     vue.replaceChildren(noeud);
     const titre = noeud.querySelector('h1');
-    document.title = titre && !['Présidentielle', 'Géopolitique'].includes(titre.textContent) ? `${titre.textContent} · Isoloir` : `Isoloir · ${route.titre}`;
+    document.title = titre && !TITRES_ONGLETS.has(titre.textContent) ? `${titre.textContent} · Isoloir` : `Isoloir · ${route.titre}`;
     // Onglets et sous-onglets : on retrouve la position quittée (retour depuis un article).
     // Passage d'un sous-onglet à son voisin : la barre des sous-onglets reste en haut si on l'avait dépassée.
     let y = 0;
@@ -159,6 +155,11 @@ async function afficher() {
         y = Math.min(yAvant, entete.getBoundingClientRect().bottom + window.scrollY - (barre ? barre.offsetHeight : 0));
       } else y = positions.get(chemin) || 0;
     } else if (route.garderPosition && cheminQuitte !== chemin) y = positions.get(chemin) || 0;
+    else if (route.ancre) {
+      // L'actu en détail : on arrive sur la section, juste sous l'en-tête (la position gardée gagne au retour d'un article).
+      const cible = noeud.querySelector('#' + route.ancre);
+      y = positions.get(chemin) || (cible ? Math.max(0, cible.getBoundingClientRect().top + window.scrollY - 8) : 0);
+    }
     window.scrollTo(0, y);
   } catch (err) {
     if (n !== jeton) return;

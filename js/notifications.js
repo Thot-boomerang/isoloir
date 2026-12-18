@@ -223,7 +223,7 @@ export function carteNotificationsAccueil() {
 
 /** Écran #/notifications (« Notifications et réglages ») : notifications, puis l'interrupteur des statistiques anonymes. */
 export function vueNotifications() {
-  const page = h('div', { class: 'page page-notifs' }, barreRetour('Notifications et réglages', 'presidentielle'));
+  const page = h('div', { class: 'page page-notifs' }, barreRetour('Notifications et réglages', 'accueil'));
   const contenu = h('div', { class: 'contenu' });
   page.appendChild(contenu);
   contenu.appendChild(h('h1', { class: 'titre-page' }, 'Notifications et réglages'));

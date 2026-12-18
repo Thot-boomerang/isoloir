@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests du site · barre du bas à 5 onglets et anciennes adresses</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 16px; color: #111; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    #bilan-nav { font-weight: 700; padding: 8px 12px; border-radius: 10px; display: inline-block; }
+    .ok { color: #0B6B4E; } .ko { color: #A3360B; }
+    #bilan-nav.ok { background: #E3F8EF; } #bilan-nav.ko { background: #FFE9DE; }
+    li { margin: 2px 0; }
+    code { font-size: 13px; }
+    #cadres { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-top: 16px; }
+    #cadres iframe { border: 1px solid #ccc; height: 640px; }
+  </style>
+</head>
+<body>
+  <h1>Barre du bas à 5 onglets (lot 44)</h1>
+  <p>Onglets et icônes, routes, redirection des anciennes adresses (<code>#/presidentielle</code>, <code>#/geopolitique…</code>),
+    statistiques anonymes, contenu de chaque onglet (faux <code>fetch</code>), puis le vrai site dans un cadre de 375 et 320 px
+    (données d’exemple du dépôt) : redirections, retour arrière, libellés non coupés.
+    Depuis la racine du dépôt, <code>python3 -m http.server</code>, puis <code>/web/tests/navigation.html</code>.</p>
+  <p id="bilan-nav">Tests en cours…</p>
+  <ol id="liste-nav"></ol>
+  <div id="cadres"></div>
+  <script type="module" src="navigation-tests.js"></script>
+</body>
+</html>

@@ -187,7 +187,7 @@ await test('Ouverture d’un article ancien (seulement dans le fil)', async () =
   egal(t.article.id, 'm-europe-ancien');
   egal(t.edition, null);
   const vue = await vueArticle({ id: 'm-europe-ancien' });
-  egal(vue.onglet, 'geopolitique', 'rangé dans Géopolitique');
+  egal(vue.onglet, 'monde', 'rangé dans Monde');
   egal(vue.noeud.querySelector('h1').textContent, 'Titre m-europe-ancien');
   const date = espaces(vue.noeud.querySelector('.entete-article .carte-date').textContent);
   if (!/^[A-Z][a-z]{2}\. 8 déc\. · 19 h 40$/.test(date)) throw new Error('date en haut de l’article : ' + date);

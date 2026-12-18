@@ -81,7 +81,7 @@ export async function vueCandidat({ id, onglet, axe }) {
   const zone = h('div', { class: 'contenu fiche-corps' }, corps, majLe(c.mis_a_jour));
   await soulignerPage(zone);
   return h('div', { class: 'page fiche-candidat' },
-    barreRetour(nomCourt, 'presidentielle'),
+    barreRetour(nomCourt, 'candidats'),
     enTeteFiche(c, nomCourt),
     h('nav', { class: 'segments', 'aria-label': 'Parties de la fiche' }, h('div', { class: 'segments-rail' },
       ONGLETS.map((o) => h('a', { class: `segment segment-${o.id}`, href: base + o.chemin, 'aria-current': o.id === actif ? 'page' : null }, o.libelle)))),

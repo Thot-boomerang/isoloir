@@ -39,9 +39,9 @@ export async function vueArticle({ id }) {
   await soulignerPage([chapo, texte, comprendre].filter(Boolean));
 
   return {
-    onglet: monde ? 'geopolitique' : 'presidentielle',
+    onglet: monde ? 'monde' : 'accueil',
     noeud: h('div', { class: 'page' },
-      barreRetour(monde ? 'Géopolitique' : 'Présidentielle', monde ? 'geopolitique' : 'presidentielle', monde),
+      barreRetour(monde ? 'Monde' : 'Présidentielle', monde ? 'monde' : 'accueil', monde),
       h('header', { class: `entete-article rub-${rub}` },
         h('p', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu'),
         h('h1', { class: 'titre-article' }, a.titre || 'Sans titre'),

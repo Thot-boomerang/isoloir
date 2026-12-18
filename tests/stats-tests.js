@@ -306,13 +306,14 @@ test('VERSION_SITE (js/config.js) = VERSION de sw.js', async () => {
 });
 
 test('Chaque écran du site est compté dans un onglet de la liste du contrat', async () => {
-  const app = await (await fetch('../js/app.js', { cache: 'no-store' })).text();
+  // Les routes vivent dans js/navigation.js depuis le lot 44 (barre du bas à 5 onglets).
+  const app = await (await fetch('../js/navigation.js', { cache: 'no-store' })).text();
   const routes = app.split('\n').filter((l) => /^\s*\{ re: /.test(l));
   vrai(routes.length >= 20, `routes lues : ${routes.length}`);
   const sans = routes.filter((l) => !/ stat: /.test(l));
   egal(sans, [], 'routes sans stat :');
   const cles = [...app.matchAll(/stat: '([a-z_]+)'/g), ...app.matchAll(/\? '([a-z_]+)' : '([a-z_]+)'/g)].flatMap((m) => m.slice(1));
-  vrai(cles.includes('positif') && cles.includes('monde'), 'Géopolitique : monde et positif');
+  vrai(cles.includes('positif') && cles.includes('monde'), 'Monde : monde et positif');
   for (const k of cles) vrai(ONGLETS_STATS.includes(k), `onglet hors contrat : ${k}`);
   const inst = await (await fetch('../js/installer.js', { cache: 'no-store' })).text();
   vrai(inst.includes("compterEcran('installer')"), 'page d’installation comptée');

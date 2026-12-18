@@ -106,7 +106,7 @@ await test('absence des trois fichiers : accueil sans compte à rebours ni Vrai 
   egal(await D.agendaLu(), null);
   egal(await D.glossaireLu(), null);
   egal(await D.verificationsLues(), null);
-  const page = await vuePresidentielle({ visitePrecedente: 0 }, 'essentiel');
+  const page = await vuePresidentielle({ visitePrecedente: 0 }, 'accueil');
   egal(page.querySelector('.carte-compte'), null, 'compte à rebours caché');
   egal(page.querySelector('.carte-vraifaux'), null, 'Vrai ou faux caché');
   egal(page.querySelector('.mot-glossaire'), null, 'pas de mot souligné');
@@ -123,7 +123,7 @@ await test('absence des trois fichiers : accueil sans compte à rebours ni Vrai 
 });
 await test('présence : accueil avec compte à rebours, carte Vrai ou faux (la plus récente) et mots soulignés dans L’essentiel', async () => {
   servir(true); D.viderMemoire();
-  const page = await vuePresidentielle({ visitePrecedente: 0 }, 'essentiel');
+  const page = await vuePresidentielle({ visitePrecedente: 0 }, 'accueil');
   if (!page.querySelector('.carte-compte')) throw new Error('compte à rebours absent');
   egal(page.querySelector('.carte-compte').getAttribute('href'), '#/agenda');
   if (!/La dette a doublé/.test(page.querySelector('.carte-vraifaux').textContent)) throw new Error('pas la plus récente');

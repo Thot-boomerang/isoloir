@@ -55,7 +55,7 @@ function choixVue(actif) {
 }
 
 function pasEncore(titre) {
-  return h('div', { class: 'page' }, barreRetour('Comparer', 'presidentielle'),
+  return h('div', { class: 'page' }, barreRetour('Comparer', 'candidats'),
     h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, titre), vide('Le comparateur n’est pas encore disponible.')));
 }
 
@@ -77,7 +77,7 @@ export async function vueComparateur({ slug } = {}) {
       : h('div', { class: `tuile axe-${a.id} tuile-vide` }, contenu);
   });
   return h('div', { class: 'page comparateur' },
-    barreRetour('Comparer', 'presidentielle'),
+    barreRetour('Comparer', 'candidats'),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page' }, 'Comparer les candidats'),
       choixVue('theme'),
@@ -123,7 +123,7 @@ function vueTheme(d, slug) {
   });
 
   return h('div', { class: 'page page-large comparateur comp-theme' + (tout ? '' : ` axe-${axe.id}`) },
-    barreRetour(tout ? 'Toutes les questions' : axe.libelle, 'presidentielle'),
+    barreRetour(tout ? 'Toutes les questions' : axe.libelle, 'candidats'),
     barreCandidats(d.candidats, d.parId, dessiner),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page comp-theme-titre' },
@@ -397,7 +397,7 @@ export async function vueDuel(a, b) {
   ouvert = !etat.duel[0] ? 0 : !etat.duel[1] ? 1 : -1;
   dessinerSlots(); dessinerChoix(); dessinerDuel();
   return h('div', { class: 'page page-large comparateur page-duel' },
-    barreRetour('Duel', 'presidentielle'),
+    barreRetour('Duel', 'candidats'),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page' }, 'Comparer deux candidats'),
       choixVue('duel'),

@@ -214,7 +214,7 @@ export async function vueMesCandidats() {
   const etats = etatsDe(ids, src);
   const maintenant = Date.now();
 
-  const page = h('div', { class: 'page page-mes-candidats' }, barreRetour('Mes candidats', 'presidentielle'));
+  const page = h('div', { class: 'page page-mes-candidats' }, barreRetour('Mes candidats', 'candidats'));
   const contenu = h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, 'Mes candidats'));
   page.appendChild(contenu);
   contenu.appendChild(h('p', { class: 'aide' }, 'Ce qui est nouveau pour chacun depuis votre dernière visite ici. Vos choix restent sur cet appareil : rien n’est envoyé.'));

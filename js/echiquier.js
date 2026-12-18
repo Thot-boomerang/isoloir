@@ -349,7 +349,7 @@ export async function vueEchiquier() {
 
   maj();
   return h('div', { class: 'page' },
-    barreRetour('Échiquier politique', 'presidentielle'),
+    barreRetour('Échiquier politique', 'candidats'),
     h('div', { class: 'contenu' },
       h('h1', { class: 'titre-page' }, 'Échiquier politique'),
       h('p', { class: 'aide' }, METHODE, ' Détail et sources dans chaque fiche.'),

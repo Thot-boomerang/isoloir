@@ -98,7 +98,7 @@ export async function vueAgenda() {
   const [ag, index] = await Promise.all([D.agendaLu(), D.siPossible(D.indexCandidats(), { candidats: [] })]);
   const maintenant = new Date();
   const parId = new Map(liste(index.candidats).filter((c) => c && c.id).map((c) => [c.id, c]));
-  const page = h('div', { class: 'page page-agenda' }, barreRetour('Calendrier', 'presidentielle'));
+  const page = h('div', { class: 'page page-agenda' }, barreRetour('Calendrier', 'accueil'));
   const contenu = h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, 'Calendrier de la campagne'));
   page.appendChild(contenu);
   if (!ag) {

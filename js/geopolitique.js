@@ -1,4 +1,4 @@
-// Onglet Géopolitique et fiches pays / conflits (avec carte Leaflet).
+// Onglet Monde (#/monde, #/monde/<continent>, #/monde/positif ; avant : #/geopolitique…) et fiches pays / conflits (avec carte Leaflet).
 import { boutonPartager } from './partager.js';
 import { soulignerPage } from './glossaire.js';
 import { h, md, liste, listeSources, section, dateCourte } from './outils.js';
@@ -40,9 +40,9 @@ export async function vueGeopolitique(sous) {
   const periode = tout.depuisFil ? 'ces 30 derniers jours' : 'dans cette édition';
 
   const onglets = [
-    { id: 'tout', libelle: 'Tout', href: '#/geopolitique', nb: tout.articles.length },
-    ...REGIONS.map((r) => ({ id: r.id, libelle: r.libelle, href: `#/geopolitique/${r.id}`, nb: parRegion[r.id].articles.length })),
-    { id: 'positif', libelle: 'Positif', href: '#/geopolitique/positif' },
+    { id: 'tout', libelle: 'Tout', href: '#/monde', nb: tout.articles.length },
+    ...REGIONS.map((r) => ({ id: r.id, libelle: r.libelle, href: `#/monde/${r.id}`, nb: parRegion[r.id].articles.length })),
+    { id: 'positif', libelle: 'Positif', href: '#/monde/positif' },
   ];
 
   let corps;
@@ -73,7 +73,7 @@ export async function vueGeopolitique(sous) {
   }
 
   return h('div', { class: 'page' },
-    enTete({ surtitre: 'Monde', titre: 'Géopolitique', edition: ed, sombre: true }),
+    enTete({ surtitre: 'Diplomatie et géopolitique', titre: 'Monde', edition: ed, sombre: true }),
     sousOnglets(onglets, choix, { sombre: true, label: 'Continents' }),
     choix === 'tout' ? aideInstallation() : null,
     corps);
@@ -145,7 +145,7 @@ export async function vueDossier({ id }) {
 
   await soulignerPage(sections);
   return h('div', { class: 'page fiche-dossier' },
-    barreRetour('Géopolitique', 'geopolitique', true),
+    barreRetour('Monde', 'monde', true),
     h('header', { class: 'entete-dossier' },
       h('p', { class: 'etiquette' }, [d.region, TYPES[d.type]].filter(Boolean).join(' · '), d.chaud ? h('span', { class: 'badge-chaud' }, 'En ce moment') : null),
       h('h1', { class: 'titre-page' }, d.titre || d.id),
