@@ -10,7 +10,7 @@ export const REPLI_EXEMPLES = '../docs/exemples/';
 // (dossier push/ du dépôt de code), sans « / » final, par exemple 'https://isoloir-push.<compte>.workers.dev'.
 // Vide : tout ce qui touche aux notifications reste caché sur le site (cloche, carte de l'accueil, réglages).
 // Si le Worker n'est pas sur *.workers.dev, ajouter son adresse à « connect-src » dans index.html.
-export const ADRESSE_NOTIFICATIONS = '';
+export const ADRESSE_NOTIFICATIONS = 'https://isoloir-push.isoloir-push.workers.dev';
 
 // Dernière version de l'app Android (page « Installer Isoloir ») : release GitHub, fichier isoloir-<version>.apk.
 // Sans réponse (limite de 60 appels par heure et par adresse IP), le bouton mène à la page de la dernière release.
