@@ -3,11 +3,16 @@ import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCo
 import { imageArticle } from './image-article.js';
 import { lienReglages } from './notifications.js';
 
-/** Barre du haut des écrans de détail : bouton retour et titre court. */
+const REPLI_RETOUR = { geopolitique: '#/geopolitique', vraifaux: '#/verifications' };
+
+/**
+ * Barre du haut des écrans de détail : bouton retour et titre court.
+ * `ongletParDefaut` : où aller sans page du site derrière (lien partagé ouvert directement) : un onglet, ou une adresse `#/…`.
+ */
 export function barreRetour(titre, ongletParDefaut, sombre = false) {
   const retour = () => {
     if (history.state && history.state.p > 0) history.back();
-    else location.hash = ongletParDefaut === 'geopolitique' ? '#/geopolitique' : '#/';
+    else location.hash = String(ongletParDefaut || '').startsWith('#/') ? ongletParDefaut : REPLI_RETOUR[ongletParDefaut] || '#/';
   };
   return h('header', { class: 'barre-retour' + (sombre ? ' sombre' : '') },
     h('button', { class: 'btn-retour', type: 'button', 'aria-label': 'Retour', onclick: retour }, icone('retour', 24)),

@@ -185,3 +185,79 @@ export function duel(q, idA, idB) {
   if (a === 'autre' || b === 'autre') return 'non_comparable';
   return accord(q, a, b) >= 0.5 - EPS ? 'proches' : 'opposes';
 }
+
+// ---------- Détail des convergences et divergences (contrat, 18/12/2026 ; même calcul que l'app 1.12) ----------
+
+/** Ordre des grands thèmes (contrat, « Grands thèmes ») ; `axe` absent ou inconnu = `autres`. */
+export const ORDRE_THEMES = ['international', 'economie_emploi', 'services_publics', 'securite', 'ecologie', 'autres'];
+const rangTheme = (q) => {
+  const i = ORDRE_THEMES.indexOf(q && typeof q.axe === 'string' ? q.axe.trim() : '');
+  return i < 0 ? ORDRE_THEMES.length - 1 : i;
+};
+
+/** Étiquette d'un accord : 1 → `daccord`, ≥ 0,5 → `proche`, > 0 → `eloigne`, 0 → `oppose`. */
+export function etiquetteAccord(a) {
+  if (a >= 1 - EPS) return 'daccord';
+  if (a >= 0.5 - EPS) return 'proche';
+  if (a > EPS) return 'eloigne';
+  return 'oppose';
+}
+export const LIBELLES_ACCORD = { daccord: 'D’accord', proche: 'Proche', eloigne: 'Plutôt éloigné', oppose: 'Opposé' };
+export const estConvergence = (etiquette) => etiquette === 'daccord' || etiquette === 'proche';
+
+/**
+ * Ce que dit le candidat sur une question : `position` (option connue), `sans_position`, `ambigu`,
+ * ou `non_verifie` (aucune réponse, statut inconnu, ou option qui n'est pas une option de la question).
+ */
+export function etatCandidat(q, id) {
+  const r = reponseDe(q, id);
+  if (!r) return 'non_verifie';
+  if (r.statut === 'sans_position') return 'sans_position';
+  if (r.statut === 'ambigu') return 'ambigu';
+  if (r.statut === 'position' && positionDe(q, id) != null) return 'position';
+  return 'non_verifie';
+}
+
+/**
+ * Toutes les questions répondues par le lecteur (hors « Sans avis »), pour un candidat, en trois groupes :
+ * `convergences` (accord ≥ 0,5), `divergences` (accord < 0,5), `sansPosition` (pas de `position` connue).
+ * Chaque ligne : { q, optionLecteur, important, reponse, etat, optionCandidat, accord, etiquette, raison, rang }
+ * (`raison` : `precision` d'un `sans_position` ou d'un `ambigu`). Dans chaque groupe : les questions « importantes »
+ * d'abord, puis l'ordre des grands thèmes, puis l'ordre des questions. L'accord est celui de la proximité.
+ */
+export function detail(questions, reponses, candidat) {
+  const r = reponses || {};
+  const id = candidat && candidat.id;
+  const lignes = [];
+  liste(questions).forEach((q, rang) => {
+    const x = r[q.id];
+    if (!x || typeof x.option !== 'string' || !optionsDe(q).some((o) => o.id === x.option)) return;
+    const etat = etatCandidat(q, id);
+    const reponse = reponseDe(q, id);
+    const optionCandidat = etat === 'position' ? positionDe(q, id) : null;
+    const a = optionCandidat != null ? accord(q, x.option, optionCandidat) : null;
+    const precision = reponse && (etat === 'sans_position' || etat === 'ambigu') && typeof reponse.precision === 'string' ? reponse.precision.trim() : '';
+    lignes.push({
+      q, optionLecteur: x.option, important: x.important === true, reponse, etat, optionCandidat,
+      accord: a, etiquette: a == null ? null : etiquetteAccord(a), raison: precision || null, rang,
+    });
+  });
+  const ordre = (a, b) => (b.important - a.important) || (rangTheme(a.q) - rangTheme(b.q)) || (a.rang - b.rang);
+  const avec = lignes.filter((l) => l.accord != null);
+  return {
+    convergences: avec.filter((l) => estConvergence(l.etiquette)).sort(ordre),
+    divergences: avec.filter((l) => !estConvergence(l.etiquette)).sort(ordre),
+    sansPosition: lignes.filter((l) => l.accord == null).sort(ordre),
+    total: lignes.length,
+  };
+}
+
+/** « Comparer mes réponses avec un autre candidat » : les candidats comparés, par ordre alphabétique (sans pourcentage). */
+export function choixAutreCandidat(compares) {
+  return [...liste(compares)].sort((a, b) => {
+    const x = nomTri(a.candidat); const y = nomTri(b.candidat);
+    if (x !== y) return x < y ? -1 : 1;
+    const i = String(a.candidat.id); const j = String(b.candidat.id);
+    return i < j ? -1 : i > j ? 1 : 0;
+  });
+}

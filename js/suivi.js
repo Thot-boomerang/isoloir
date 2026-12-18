@@ -64,7 +64,8 @@ export function etatCandidat(id, { articles = [], sondages = [], fiche = null, v
     sondages: liste(sondages).filter((x) => x && typeof x.id === 'string' && x.resultats && typeof x.resultats === 'object' && id in x.resultats)
       .map((x) => ({ id: x.id, institut: x.institut, date: x.terrain_fin || null })),
     fiche: fiche && typeof fiche === 'object' && fiche.mis_a_jour ? { mis_a_jour: fiche.mis_a_jour, compte: compter(fiche) } : null,
-    verifications: liste(verifications).filter((v) => v && v.candidat === id).map((v) => ({ id: v.id, citation: v.citation })),
+    verifications: liste(verifications).filter((v) => v && v.candidat === id)
+      .map((v) => ({ id: v.id, genre: v.genre === 'rumeur' ? 'rumeur' : 'declaration', citation: v.citation, affirmation: v.affirmation })),
     evenements: liste(evenements).filter((e) => e && liste(e.candidats).includes(id)).map((e) => ({ id: e.id, titre: e.titre, date: e.date, precision: e.precision })),
   };
 }
@@ -104,7 +105,12 @@ export function nouveautes(ancien, actuel) {
     out.push({ type: 'fiche', texte: quoi.length ? `Sa fiche : ${quoi.join(', ')}` : 'Sa fiche a été mise à jour', lien: null, date: actuel.fiche.mis_a_jour });
   }
   const v = connus('v');
-  for (const x of actuel.verifications) if (!v.has(x.id)) out.push({ type: 'verification', texte: `« ${x.citation} »`, lien: `#/verification/${x.id}`, date: null });
+  for (const x of actuel.verifications) {
+    if (v.has(x.id)) continue;
+    // Une rumeur qui le vise n'est pas une de ses déclarations (comme l'app 1.12).
+    const texte = x.genre === 'rumeur' ? `Une rumeur à son sujet vérifiée : ${x.affirmation}` : `« ${x.citation} »`;
+    out.push({ type: 'verification', texte, lien: `#/verification/${x.id}`, date: null });
+  }
   const e = connus('e');
   for (const x of actuel.evenements) if (!e.has(x.id)) out.push({ type: 'agenda', texte: x.titre, lien: '#/agenda', date: x.date, precision: x.precision });
   return out;

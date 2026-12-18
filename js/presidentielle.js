@@ -1,5 +1,5 @@
 // Onglet Présidentielle, en trois sous-onglets : L'essentiel (#/), Candidats (#/candidats), L'actu en détail (#/actu).
-import { h, icone, liste, sansAccents, dateRelative, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
+import { h, icone, liste, dateRelative, normaliserRecherche, filtrerCandidats, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
 import { enTete, bulle, carteArticle, vide, sousOnglets } from './composants.js';
 import { aideInstallation } from './installation.js';
@@ -47,7 +47,9 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
 
   let corps;
   if (sous === 'candidats') {
-    corps = h('section', { class: 'bloc', id: 'candidats' },
+    const recents = candidatsRecents(ed, ctx.visitePrecedente);
+    // Pendant une recherche, seuls les résultats s'affichent (comme l'app 1.12) : le reste de l'onglet est masqué.
+    const reste = h('div', { class: 'candidats-reste' },
       // Comparer et Boussole : visibles sans défiler (docs/design.md, « Comparer doit se voir »).
       h('div', { class: 'gros-boutons' },
         h('a', { class: 'gros-bouton gros-comparer', href: '#/comparateur' },
@@ -67,7 +69,8 @@ export async function vuePresidentielle(ctx, sous = 'essentiel') {
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('casserole', 22)),
         h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Casseroles'), h('span', null, 'Les affaires de chaque candidat, triables par nombre')),
         icone('suite', 20)) : null,
-      listeCandidats(candidats, candidatsRecents(ed, ctx.visitePrecedente)));
+      listeCandidats(candidats, recents));
+    corps = h('section', { class: 'bloc', id: 'candidats' }, candidats.length ? blocRecherche(candidats, recents, reste) : null, reste);
   } else if (sous === 'actu') {
     const parRubrique = Object.fromEntries(Object.keys(RUBRIQUES).map((r) => [r, onglet(`presidentielle/${r}`, (a) => a.rubrique === r).articles]));
     corps = sectionActu(toutes, parRubrique, dossiersParId);
@@ -200,6 +203,44 @@ function blocEssentiel(ed) {
   return det;
 }
 
+/**
+ * Recherche tout en haut de l'onglet Candidats (app 1.12) : dès la première lettre, sans tenir compte des accents ni
+ * des majuscules (prénom, nom, nom court, parti) ; résultats seuls, un bouton pour vider. Texte gardé pendant la visite.
+ */
+function blocRecherche(candidats, recents, reste) {
+  const resultats = h('div', { class: 'recherche-resultats' });
+  const champ = h('input', { type: 'search', class: 'recherche-champ', placeholder: 'Rechercher un candidat', 'aria-label': 'Rechercher un candidat, par son nom ou son parti',
+    autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+  const effacer = () => { champ.value = ''; filtre.texte = ''; maj(); champ.focus(); };
+  const vider = h('button', { class: 'recherche-vider', type: 'button', 'aria-label': 'Effacer la recherche', onclick: effacer }, icone('fermer', 18));
+  const maj = () => {
+    const actif = normaliserRecherche(filtre.texte) !== '';
+    vider.hidden = !filtre.texte;
+    reste.hidden = actif;
+    resultats.hidden = !actif;
+    if (!actif) { resultats.replaceChildren(); return; }
+    const res = filtrerCandidats(candidats, filtre.texte);
+    resultats.replaceChildren(
+      h('p', { class: 'compte' }, res.length ? `${res.length} candidat${res.length > 1 ? 's' : ''} trouvé${res.length > 1 ? 's' : ''}` : 'Aucun candidat trouvé'),
+      res.length ? h('ul', { class: 'lignes-cand' }, res.map((c) => h('li', null, ligneCandidat(c, recents.has(c.id)))))
+        : vide('Aucun candidat ne correspond à cette recherche. Essayez un prénom, un nom ou un parti.'),
+      h('button', { class: 'btn-quiz secondaire recherche-effacer', type: 'button', onclick: effacer }, 'Effacer la recherche'));
+  };
+  champ.value = filtre.texte;
+  champ.addEventListener('input', () => { filtre.texte = champ.value; maj(); });
+  champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
+  maj();
+  return [h('div', { class: 'recherche recherche-haut', role: 'search' }, icone('loupe', 20), champ, vider), h('div', { 'aria-live': 'polite' }, resultats)];
+}
+
+/** Une ligne de résultat : bulle, nom, parti, vers la fiche. */
+function ligneCandidat(c, recent) {
+  return h('a', { class: 'ligne-cand', href: `#/candidat/${c.id}` },
+    bulle(c, { taille: 'tete', lien: false, recent }),
+    h('span', { class: 'ligne-cand-qui' }, h('strong', null, c.nom || c.nom_court || c.id), c.parti ? h('span', null, c.parti) : null),
+    icone('suite', 20));
+}
+
 function listeCandidats(candidats, recents) {
   if (!candidats.length) return vide('La liste des candidats n’est pas disponible pour le moment.');
   const grille = h('div', { class: 'grille-bulles' });
@@ -209,20 +250,12 @@ function listeCandidats(candidats, recents) {
   const nb = (s) => (s === 'tous' ? candidats.length : candidats.filter((c) => c.statut === s).length);
 
   const maj = () => {
-    const q = sansAccents(filtre.texte.trim());
-    const res = candidats.filter((c) => (filtre.statut === 'tous' || c.statut === filtre.statut)
-      && (!q || sansAccents(`${c.nom} ${c.nom_court || ''} ${c.parti || ''}`).includes(q)));
+    const res = candidats.filter((c) => filtre.statut === 'tous' || c.statut === filtre.statut);
     grille.replaceChildren(...res.map((c) => celluleBulle(c, { recent: recents.has(c.id) })));
-    if (!res.length) grille.appendChild(vide('Aucun candidat ne correspond à cette recherche.'));
+    if (!res.length) grille.appendChild(vide('Aucun candidat dans cette catégorie.'));
     compte.textContent = `${res.length} candidat${res.length > 1 ? 's' : ''}`;
     for (const s of statuts) puces[s].setAttribute('aria-pressed', String(filtre.statut === s));
   };
-
-  const champ = h('input', { type: 'search', class: 'recherche-champ', placeholder: 'Nom ou parti', 'aria-label': 'Chercher un candidat',
-    autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search' });
-  champ.value = filtre.texte;
-  champ.addEventListener('input', () => { filtre.texte = champ.value; maj(); });
-  champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') champ.blur(); });
 
   const barre = h('div', { class: 'filtres', role: 'group', 'aria-label': 'Filtrer par statut' }, statuts.map((s) => {
     puces[s] = h('button', { class: 'puce filtre', type: 'button', onclick: () => { filtre.statut = s; maj(); } },
@@ -231,7 +264,6 @@ function listeCandidats(candidats, recents) {
   }));
   maj();
   return h('div', { class: 'candidats' },
-    h('label', { class: 'recherche' }, icone('loupe', 20), champ),
     barre, compte, grille,
     h('p', { class: 'legende' }, h('span', { class: 'pastille-jaune', 'aria-hidden': 'true' }), 'Contour jaune : cité dans un article depuis votre dernière visite.'),
     h('p', { class: 'legende' }, h('span', { class: 'legende-etoile', 'aria-hidden': 'true' }, icone('etoile', 14)), 'Étoile : candidats que vous suivez (gardé sur cet appareil).'));

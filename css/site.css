@@ -1586,3 +1586,112 @@ body[data-onglet="geopolitique"] .onglet[aria-current="page"] .onglet-icone { ba
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation-duration: .01ms !important; }
 }
+
+/* ---------- Lot 43 (site, comme l'app 1.12) : onglet Vrai/Faux, détail de la boussole, recherche des candidats ---------- */
+/* Barre du bas : 3 onglets ; pastille « Nouveau » or et bleu nuit, centrée au-dessus de l'icône. */
+.onglet-icone { position: relative; }
+.onglet-nouveau {
+  position: absolute; top: -7px; left: 50%; transform: translateX(-50%); z-index: 1;
+  background: var(--or); color: var(--primaire); border: 1.5px solid #fff; border-radius: 999px;
+  padding: 1px 5px; font: 800 9px/1.2 var(--corps); letter-spacing: .4px; text-transform: uppercase; white-space: nowrap;
+}
+.onglet-vraifaux[aria-current="page"] .onglet-nouveau { background: var(--primaire); color: #fff; }
+@media (max-width: 400px) {
+  .onglets { gap: 4px; padding-left: calc(6px + var(--sal)); padding-right: calc(6px + var(--sar)); }
+  .onglet { font-size: 11.5px; }
+}
+
+/* Onglet Vrai/Faux */
+.contenu-vraifaux > .verifs-intro { margin: 0 0 4px; }
+.filtres-verifs { margin-top: 8px; margin-bottom: 12px; }
+.liste-verifs { display: grid; gap: 12px; }
+.verifs-pied { display: grid; gap: 10px; margin: 24px 4px 4px; font-size: 12.5px; line-height: 1.45; color: var(--gris); text-align: center; }
+.verif-pied { display: block; margin-top: 18px; }
+.verif-etiquettes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pastille-genre {
+  display: inline-block; border-radius: 999px; padding: 4px 10px; font: 700 11px/1.3 var(--corps); letter-spacing: .8px; text-transform: uppercase;
+  background: #E8ECF4; color: var(--primaire);
+}
+.pastille-genre.rumeur { background: var(--primaire); color: #fff; }
+.pastille-genre.monde { background: var(--monde); color: var(--monde-accent); }
+.verif-etiquettes > .carte-verif-date { margin-left: auto; }
+/* Verdict en grand tampon : cadre épais, légèrement penché, en capitales */
+.tampon-verdict {
+  display: inline-flex; align-items: center; gap: 9px; justify-self: start; transform: rotate(-3deg); transform-origin: left center;
+  margin: 4px 0 2px 2px; padding: 7px 18px 7px 14px; border-radius: 12px;
+  background: var(--vf); color: var(--vt); border: 2.5px solid var(--vb, currentColor);
+  font: 800 22px/1.15 var(--titre); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap;
+}
+.tampon-verdict .icone { flex: none; stroke-width: 2.8; }
+.verdict-inverifiable.tampon-verdict { border-style: dashed; border-color: #8A8A8A; }
+.carte-verif { gap: 10px; background: #fff; box-shadow: 0 1px 2px rgba(20, 10, 80, .04); }
+.carte-verif-tampon { display: block; }
+.carte-verif-citation { font: italic 500 16.5px/1.4 var(--corps); letter-spacing: 0; }
+.carte-verif-affirmation { font: 600 16.5px/1.4 var(--corps); }
+.carte-verif-qui { font-weight: 500; font-size: 13px; color: #444; }
+.carte-verif-bref { border-top: 1px solid var(--sep); padding-top: 10px; font-weight: 500; color: #333; }
+/* Détail */
+.entete-verif.rumeur { background: #F2F3F6; }
+.verif-circule-etiquette { color: var(--gris); margin-top: 2px; }
+.verif-affirmation { font: 700 20px/1.35 var(--titre); letter-spacing: -.2px; color: #111; border-left: 4px solid #B8BFCC; padding-left: 12px; }
+.verif-circule { display: grid; gap: 3px; background: #fff; border-radius: 14px; padding: 12px 14px; font-size: 14px; color: #111; }
+.verif-circule-titre { font: 700 12.5px/1.3 var(--corps); color: #333; }
+.verif-circule-date { font-size: 12.5px; color: var(--gris); margin-top: 3px; }
+.verif-concerne { display: grid; gap: 2px; }
+.verif-verdict .tampon-verdict { margin-top: 6px; }
+.verif-verdict .verif-bref { margin-top: 6px; }
+
+/* Boussole : tout le détail des convergences et divergences */
+.bouss-resultat-actions { display: grid; gap: 2px; padding-bottom: 6px; }
+.bouss-voir-detail { min-height: 46px; font-size: 15px; border-radius: 14px; }
+.bouss-resultat-actions .bouss-fiche { margin-top: 0; justify-self: start; }
+.bouss-lien-autre { margin-top: 14px; }
+.bouss-detail-sur { color: #4A2BB8; margin: 18px 0 10px; }
+.bouss-detail-tete { display: flex; align-items: center; gap: 12px; color: #111; text-decoration: none; margin-bottom: 10px; min-height: 56px; }
+.bouss-detail-tete .bulle.tete .bulle-rond { width: 56px; height: 56px; }
+.bouss-detail-tete .bulle.tete .bulle-init { font-size: 19px; }
+.bouss-detail-tete .bouss-resultat-qui { flex: 1; }
+.bouss-detail-tete .bouss-resultat-nom { font-size: 23px; }
+.bouss-detail-tete > .icone { flex: none; color: var(--primaire); }
+.page-bouss-detail .bouss-proximite { margin-top: 8px; }
+.page-bouss-detail .bouss-peu { margin-top: 4px; }
+.bouss-detail-resume { margin-top: 10px; font-size: 14.5px; color: #222; }
+.bouss-detail-ordre { margin: 12px 0 4px; }
+.bouss-groupe { margin-top: 22px; }
+.bouss-groupe-titre { display: flex; align-items: center; gap: 8px; font: 800 20px/1.2 var(--titre); letter-spacing: -.2px; margin-bottom: 10px; }
+.bouss-groupe-titre::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--gt); }
+.bouss-groupe.convergence { --gt: #0B6B4E; --gf: #E3F8EF; }
+.bouss-groupe.divergence { --gt: #A3360B; --gf: #FFE9DE; }
+.bouss-groupe.sans { --gt: #6B6B6B; --gf: #EFEFEF; }
+.bouss-groupe-vide { font-size: 14px; color: var(--gris); background: var(--sur-gris); border-radius: 14px; padding: 12px 14px; }
+.bouss-lignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bouss-ligne { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: #fff; border: 1px solid #E6E5EE; border-left: 5px solid var(--gt); }
+.bouss-ligne-tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pastille-accord { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px 3px 8px; font: 700 12.5px/1.3 var(--corps); background: var(--gf); color: var(--gt); }
+.pastille-accord .icone { stroke-width: 2.8; }
+.bouss-ligne-important { display: inline-flex; align-items: center; gap: 4px; font: 700 12px/1.3 var(--corps); color: #6B4E00; background: #FFF4CC; border-radius: 999px; padding: 3px 9px 3px 7px; }
+.bouss-ligne-important .icone { fill: currentColor; }
+.bouss-ligne-sujet { font: 700 11px/1.3 var(--corps); letter-spacing: .8px; text-transform: uppercase; color: var(--at, #555); }
+.bouss-ligne-question { font: 700 15.5px/1.35 var(--corps); color: #111; }
+.bouss-ligne-reponses { margin: 0; display: grid; grid-template-columns: minmax(48px, max-content) 1fr; gap: 6px 10px; font-size: 14px; }
+.bouss-ligne-reponses dt { color: var(--gris); font-weight: 600; max-width: 110px; overflow-wrap: anywhere; }
+.bouss-ligne-reponses dd { margin: 0; display: grid; gap: 2px; }
+.bouss-ligne-dessous { font-size: 13px; color: #444; }
+
+/* Listes de candidats en lignes (recherche, choix d'un autre candidat) */
+.lignes-cand { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ligne-cand { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px 8px 10px; border-radius: 16px; background: #fff; border: 1px solid #E6E5EE; color: #111; text-decoration: none; }
+.ligne-cand:active { background: #FAFAFB; }
+.ligne-cand .bulle.tete .bulle-rond { width: 44px; height: 44px; }
+.ligne-cand .bulle.tete .bulle-init { font-size: 15px; }
+.ligne-cand-qui { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ligne-cand-qui strong { font: 700 16px/1.25 var(--corps); }
+.ligne-cand-qui span { font-size: 13px; color: var(--gris); }
+.ligne-cand > .icone { flex: none; color: var(--primaire); }
+
+/* Recherche tout en haut de l'onglet Candidats */
+.recherche-haut { margin: 2px 0 14px; background: #fff; }
+.recherche-haut .recherche-champ::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.recherche-vider { flex: none; width: 40px; height: 40px; margin-right: -8px; border: 0; border-radius: 50%; background: #EDEDF2; color: #333; display: grid; place-items: center; cursor: pointer; }
+.recherche-resultats > .compte { margin: 0 0 10px; }
+.recherche-effacer { margin-top: 14px; }

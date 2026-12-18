@@ -292,6 +292,83 @@ test('mélange : mêmes éléments, ordre changé selon le hasard', () => {
   egal(t, [1, 2, 3, 4, 5], 'la liste d’origine ne change pas');
 });
 
+// ---------- Détail des convergences et divergences (18/12/2026) ----------
+
+test('étiquettes : 1 D’accord, ≥ 0,5 Proche, > 0 Plutôt éloigné, 0 Opposé', () => {
+  egal([1, 0.75, 0.5, 0.4999, 0.25, 1e-12, 0].map(B.etiquetteAccord), ['daccord', 'proche', 'proche', 'eloigne', 'eloigne', 'oppose', 'oppose']);
+  egal(['daccord', 'proche', 'eloigne', 'oppose'].map((e) => B.LIBELLES_ACCORD[e]), ['D’accord', 'Proche', 'Plutôt éloigné', 'Opposé']);
+});
+
+// Cas chiffré : un candidat x, 12 questions, le lecteur répond à 11 (une « Sans avis »).
+function casDetail() {
+  const q = (id, axe, options, ordonnee, rep) => ({ ...question(id, options, ordonnee, {}), axe, reponses: rep ? [{ candidat: 'x', ...rep, source: { nom: 'Source ' + id, url: 'https://exemple.org/' + id, date: '2026-12-01' } }] : [] });
+  const pos = (option) => ({ statut: 'position', option, formulation: 'Formulation ' + option });
+  const questions = [
+    q('q1', 'ecologie', ABC, true, pos('a')), // lecteur a : accord 1
+    q('q2', 'international', ABC, true, pos('b')), // lecteur a : 0,5
+    q('q3', 'autres', ['a', 'b', 'c', 'd', 'e'], true, pos('d')), // lecteur a : 1 − 3/4 = 0,25
+    q('q4', 'securite', ABC, true, pos('c')), // lecteur a : 0
+    q('q5', 'economie_emploi', ABC, false, pos('a')), // lecteur b, important : 0
+    q('q6', 'services_publics', ABC, true, { statut: 'sans_position', precision: 'Pas encore de programme' }),
+    q('q7', 'autres', ABC, true, { statut: 'ambigu', precision: 'Avis partagé' }), // important
+    q('q8', 'autres', ABC, true, null), // aucune réponse
+    q('q9', 'ecologie', ABC, true, pos('a')), // lecteur « Sans avis » : absente du détail
+    q('q10', 'autres', ABC, true, pos('zzz')), // option inconnue : pas encore vérifié
+    q('q11', 'ecologie', ABC, true, pos('b')), // lecteur a, important : 0,5
+    q('q12', 'international', ABC, true, pos('a')), // lecteur a : 1
+  ];
+  const reponses = {
+    q1: { option: 'a' }, q2: { option: 'a' }, q3: { option: 'a' }, q4: { option: 'a' }, q5: { option: 'b', important: true },
+    q6: { option: 'a' }, q7: { option: 'b', important: true }, q8: { option: 'c' }, q9: { option: null }, q10: { option: 'a' },
+    q11: { option: 'a', important: true }, q12: { option: 'a' },
+  };
+  return { questions, reponses };
+}
+
+test('détail : trois groupes, étiquettes et accords sur un cas chiffré', () => {
+  const { questions, reponses } = casDetail();
+  const d = B.detail(questions, reponses, cand('x'));
+  egal(d.total, 11, 'toutes les réponses sauf « Sans avis »');
+  egal(d.convergences.map((l) => [l.q.id, l.etiquette]), [['q11', 'proche'], ['q2', 'proche'], ['q12', 'daccord'], ['q1', 'daccord']]);
+  egal(d.divergences.map((l) => [l.q.id, l.etiquette]), [['q5', 'oppose'], ['q4', 'oppose'], ['q3', 'eloigne']]);
+  egal(d.sansPosition.map((l) => [l.q.id, l.etat, l.raison]), [['q7', 'ambigu', 'Avis partagé'], ['q6', 'sans_position', 'Pas encore de programme'], ['q8', 'non_verifie', null], ['q10', 'non_verifie', null]]);
+  proche(d.divergences[2].accord, 0.25, 'q3');
+  egal(d.convergences[0].important, true, '« important pour moi » gardé');
+  egal([d.convergences[0].optionLecteur, d.convergences[0].optionCandidat], ['a', 'b'], 'réponse du lecteur et du candidat');
+  egal(d.convergences[0].reponse.source.url, 'https://exemple.org/q11', 'source de la position');
+});
+
+test('détail : tri = « importantes », puis ordre des grands thèmes, puis ordre des questions', () => {
+  const { questions, reponses } = casDetail();
+  const d = B.detail(questions, reponses, cand('x'));
+  // q11 (écologie, importante) passe devant q2 et q12 (international) ; q2 avant q12 (ordre du fichier).
+  egal(d.convergences.map((l) => l.q.axe), ['ecologie', 'international', 'international', 'ecologie']);
+  egal(B.ORDRE_THEMES, ['international', 'economie_emploi', 'services_publics', 'securite', 'ecologie', 'autres']);
+  const sansAxe = { ...questions[0], id: 'qs', axe: 'inconnu' };
+  const d2 = B.detail([sansAxe, questions[11]], { qs: { option: 'a' }, q12: { option: 'a' } }, cand('x'));
+  egal(d2.convergences.map((l) => l.q.id), ['q12', 'qs'], 'axe inconnu = autres sujets, en dernier');
+});
+
+test('détail : même accord que la proximité (convergences + divergences = questions communes)', () => {
+  const { questions, reponses } = casDetail();
+  const r = B.calculer(questions, reponses, [cand('x')]);
+  const x = r.compares.find((c) => c.candidat.id === 'x');
+  if (!x) throw new Error('x devrait être comparé (7 questions communes sur 11)');
+  const d = B.detail(questions, reponses, cand('x'));
+  egal(d.convergences.length + d.divergences.length, x.communes);
+  // (1 + 0,5 + 0,25 + 0 + 0×2 + 0,5×2 + 1) / 9 = 0,41666…
+  proche(x.proximite, 3.75 / 9);
+  egal(x.pourcent, 42);
+  const parQ = new Map([...d.convergences, ...d.divergences].map((l) => [l.q.id, l.accord]));
+  for (const dd of x.details) proche(parQ.get(dd.q.id), dd.accord, dd.q.id);
+});
+
+test('autre candidat : les comparés par ordre alphabétique (accents et majuscules ignorés)', () => {
+  const c = (id, nom) => ({ candidat: { id, nom }, pourcent: 50 });
+  egal(B.choixAutreCandidat([c('z', 'Zoé Z'), c('e', 'Émile E'), c('b', 'bob B'), c('a', 'Ada A')]).map((x) => x.candidat.id), ['a', 'b', 'e', 'z']);
+  egal(B.choixAutreCandidat([]), []);
+});
+
 // ---------- Affichage ----------
 
 const ko = resultats.filter((r) => !r.ok);

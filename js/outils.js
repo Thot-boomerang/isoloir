@@ -301,6 +301,30 @@ export function sansAccents(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
+/** Recherche : minuscules sans accents ; tirets, apostrophes et ponctuation deviennent des espaces (comme l'app 1.12). */
+export function normaliserRecherche(s) {
+  return sansAccents(s).replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/**
+ * Recherche de l'onglet Candidats (même règle que l'app 1.12) : chaque mot tapé doit se trouver dans le nom complet,
+ * le nom court ou le parti. Les noms d'abord (un mot du nom qui commence par la recherche, puis un nom qui contient
+ * tous les mots), puis les partis ; à rang égal, l'ordre de la liste. Recherche vide : liste vide.
+ */
+export function filtrerCandidats(candidats, recherche) {
+  const requete = normaliserRecherche(recherche);
+  if (!requete) return [];
+  const mots = requete.split(' ');
+  return (Array.isArray(candidats) ? candidats : []).map((c, i) => {
+    if (!c) return null;
+    const noms = normaliserRecherche([c.nom || c.id, c.nom_court].filter(Boolean).join(' '));
+    const tout = `${noms} ${normaliserRecherche(c.parti || '')}`;
+    if (!mots.every((m) => tout.includes(m))) return null;
+    const rang = ` ${noms}`.includes(` ${requete}`) ? 0 : mots.every((m) => noms.includes(m)) ? 1 : 2;
+    return { c, rang, i };
+  }).filter(Boolean).sort((a, b) => a.rang - b.rang || a.i - b.i).map((x) => x.c);
+}
+
 export function initiales(nom) {
   return String(nom || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join('');
 }

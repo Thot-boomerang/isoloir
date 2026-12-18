@@ -9,7 +9,7 @@ import { vueArticle } from './article.js';
 import { vueGeopolitique, vueDossier } from './geopolitique.js';
 import { vueEchiquier } from './echiquier.js';
 import { vueComparateur, vueDuel } from './comparateur.js';
-import { vueBoussole } from './boussole.js';
+import { vueBoussole, vueDetailBoussole, vueAutreCandidat } from './boussole.js';
 import { vueCasseroles } from './casseroles.js';
 import { vueQuiz, vuePartie } from './quiz.js';
 import { vueNotifications } from './notifications.js';
@@ -43,7 +43,10 @@ const ROUTES = [
   { re: /^\/comparateur\/duel(?:\/([^/]+))?(?:\/([^/]+))?$/, onglet: 'presidentielle', stat: 'comparateur', vue: (a, b) => vueDuel(a, b), titre: 'Duel' },
   // Thèmes du comparateur : retour depuis une fiche à la même hauteur de page.
   { re: /^\/comparateur\/([^/]+)$/, onglet: 'presidentielle', sous: true, stat: 'comparateur', groupe: () => 'comparateur', vue: (slug) => vueComparateur({ slug }), titre: 'Comparer' },
-  { re: /^\/boussole$/, onglet: 'presidentielle', stat: 'boussole', vue: () => vueBoussole(), titre: 'Boussole des programmes' },
+  // Boussole : le retour depuis le détail d'un candidat retrouve le résultat à la même hauteur (`garderPosition`).
+  { re: /^\/boussole$/, onglet: 'presidentielle', stat: 'boussole', garderPosition: true, vue: () => vueBoussole(), titre: 'Boussole des programmes' },
+  { re: /^\/boussole\/autre$/, onglet: 'presidentielle', stat: 'boussole', garderPosition: true, vue: () => vueAutreCandidat(), titre: 'Comparer avec un autre candidat' },
+  { re: /^\/boussole\/detail\/([^/]+)$/, onglet: 'presidentielle', stat: 'boussole', vue: (id) => vueDetailBoussole(id), titre: 'Détail de vos réponses' },
   { re: /^\/echiquier$/, onglet: 'presidentielle', stat: 'echiquier', vue: () => vueEchiquier(), titre: 'Échiquier politique' },
   { re: /^\/casseroles$/, onglet: 'presidentielle', stat: 'candidats', vue: () => vueCasseroles(), titre: 'Casseroles' },
   { re: /^\/quiz$/, onglet: 'presidentielle', stat: 'quiz', vue: () => vueQuiz(), titre: 'Quiz' },
@@ -53,8 +56,9 @@ const ROUTES = [
     vue: (id, onglet, axe) => vueCandidat({ id, onglet, axe }), titre: 'Candidat' },
   { re: /^\/agenda$/, onglet: 'presidentielle', stat: 'calendrier', vue: () => vueAgenda(), titre: 'Calendrier de la campagne' },
   { re: /^\/lexique$/, onglet: 'presidentielle', stat: 'lexique', vue: () => vueLexique(), titre: 'Lexique' },
-  { re: /^\/verifications$/, onglet: 'presidentielle', stat: 'verifications', vue: () => vueVerifications(), titre: 'Vrai ou faux ?' },
-  { re: /^\/verification\/([^/]+)$/, onglet: 'presidentielle', stat: 'verifications', vue: (id) => vueVerification({ id }), titre: 'Vrai ou faux ?' },
+  // Onglet Vrai/Faux (contrat, 18/12/2026) : la liste ; le détail garde son adresse (liens partagés).
+  { re: /^\/verifications$/, onglet: 'vraifaux', sous: true, stat: 'verifications', vue: () => vueVerifications(), titre: 'Vrai/Faux' },
+  { re: /^\/verification\/([^/]+)$/, onglet: 'vraifaux', stat: 'verifications', vue: (id) => vueVerification({ id }), titre: 'Vrai ou faux ?' },
   { re: /^\/mes-candidats$/, onglet: 'presidentielle', stat: 'mes_candidats', vue: () => vueMesCandidats(), titre: 'Mes candidats' },
   { re: /^\/notifications$/, onglet: 'presidentielle', stat: 'reglages', vue: () => vueNotifications(), titre: 'Notifications et réglages' },
   { re: /^\/dossier\/([^/]+)$/, onglet: 'geopolitique', stat: 'dossier', vue: (id) => vueDossier({ id }), titre: 'Fiche' },
@@ -63,6 +67,7 @@ const ROUTES = [
 const ONGLETS = [
   { id: 'presidentielle', libelle: 'Présidentielle', href: '#/', icone: 'urne' },
   { id: 'geopolitique', libelle: 'Géopolitique', href: '#/geopolitique', icone: 'globe' },
+  { id: 'vraifaux', libelle: 'Vrai/Faux', href: '#/verifications', icone: 'verif' },
 ];
 
 const vue = document.getElementById('vue');
@@ -75,8 +80,10 @@ let profondeur = -1;
 // Barre d'onglets du bas.
 const liensOnglets = {};
 document.getElementById('onglets').replaceChildren(...ONGLETS.map((o) => {
-  liensOnglets[o.id] = h('a', { class: 'onglet', href: o.href },
-    h('span', { class: 'onglet-icone' }, icone(o.icone, 22)), h('span', { class: 'onglet-libelle' }, o.libelle));
+  liensOnglets[o.id] = h('a', { class: 'onglet onglet-' + o.id, href: o.href },
+    h('span', { class: 'onglet-icone' }, icone(o.icone, 22),
+      o.id === 'vraifaux' ? h('span', { class: 'onglet-nouveau', hidden: true }, 'Nouveau') : null),
+    h('span', { class: 'onglet-libelle' }, o.libelle));
   liensOnglets[o.id].addEventListener('click', (e) => {
     // Toucher l'onglet déjà ouvert remonte en haut de la page.
     if (location.hash === o.href || (o.id === 'presidentielle' && (location.hash === '' || location.hash === '#/'))) {
@@ -86,6 +93,16 @@ document.getElementById('onglets').replaceChildren(...ONGLETS.map((o) => {
   });
   return liensOnglets[o.id];
 }));
+
+// Pastille « Nouveau » de l'onglet Vrai/Faux : la dernière vérification n'a pas encore été vue (localStorage).
+async function majPastilleVraiFaux() {
+  const verifs = await donnees.verificationsLues();
+  const nouveau = donnees.aDuNouveauVraiFaux(verifs, donnees.derniereVerificationVue());
+  const a = liensOnglets.vraifaux;
+  a.querySelector('.onglet-nouveau').hidden = !nouveau;
+  a.setAttribute('aria-label', nouveau ? 'Vrai/Faux, nouvelle vérification' : 'Vrai/Faux');
+}
+window.addEventListener('actu:vraifaux', () => { majPastilleVraiFaux(); });
 
 function marquerOnglet(id) {
   for (const [cle, a] of Object.entries(liensOnglets)) {
@@ -141,7 +158,7 @@ async function afficher() {
         const barre = noeud.querySelector('.barre-retour');
         y = Math.min(yAvant, entete.getBoundingClientRect().bottom + window.scrollY - (barre ? barre.offsetHeight : 0));
       } else y = positions.get(chemin) || 0;
-    }
+    } else if (route.garderPosition && cheminQuitte !== chemin) y = positions.get(chemin) || 0;
     window.scrollTo(0, y);
   } catch (err) {
     if (n !== jeton) return;
@@ -159,7 +176,7 @@ afficher().then(() => {
   // Calendrier, mots expliqués et « Vrai ou faux ? » lus une fois au calme : le service worker en garde une copie
   // pour la lecture hors ligne (fichiers absents : rien ne se passe).
   const auCalme = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
-  auCalme(() => { donnees.agendaLu(); donnees.glossaireLu(); donnees.verificationsLues(); });
+  auCalme(() => { donnees.agendaLu(); donnees.glossaireLu(); majPastilleVraiFaux(); });
   envoyerPlusTard(); // bilans des jours précédents restés en attente (hors ligne)
 });
 

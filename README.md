@@ -23,7 +23,7 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 (`europe`, `moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`, `positif`), `#/sondages`, `#/guide-sondages`, `#/comparateur` (entrée : six tuiles de grands thèmes, et le duel), `#/echiquier`, `#/casseroles` (tri par ordre alphabétique ou par nombre d'affaires),
 `#/candidat/<id>` (Résumé), `#/candidat/<id>/promesses[/<thème>]` (thème : `international`, `economie-emploi`, `services-publics`,
 `securite`, `ecologie`, `autres`), `#/candidat/<id>/casseroles`, `#/candidat/<id>/parcours`, `#/dossier/<id>`, `#/article/<id>`,
-`#/agenda`, `#/mes-candidats`, `#/lexique`, `#/verifications`, `#/verification/<id>` (lot 37, plus bas).
+`#/agenda`, `#/mes-candidats`, `#/lexique`, `#/verifications` (onglet Vrai/Faux), `#/verification/<id>` (lots 37 et 43, plus bas).
 Quiz « Qui propose quoi ? » : `#/quiz` (quiz de la semaine, quiz libre avec filtre par grand thème, quiz précédents),
 `#/quiz/semaine/<AAAA-MM-JJ>`, `#/quiz/libre[/<thème>]`. Sans `quiz/index.json`, les entrées disent « Le quiz arrive bientôt ».
 Scores, réponses et série en cours restent dans le navigateur (`localStorage`, clés `actu.quiz.*`).
@@ -32,6 +32,14 @@ Comparer : `#/comparateur/<thème>` (même thèmes que ci-dessus, barre de candi
 Boussole des programmes : `#/boussole`. Le calcul suit `docs/contrat-editions.md` (section boussole) et vit à part, dans
 `js/boussole-calcul.js` (aucune dépendance) ; ses tests s'ouvrent dans le navigateur : `tests/boussole.html` (avec ceux de l'image des articles)
 (serveur local, puis lire le bilan en haut de page). Les réponses restent dans le navigateur (`localStorage`, clé `actu.boussole`).
+Détail des convergences et divergences (lot 43, contrat du 18/12/2026) : bouton « Voir tout le détail » sur chacune des 3 cartes →
+`#/boussole/detail/<id>` (3 groupes, étiquettes D'accord / Proche / Plutôt éloigné / Opposé, « Sans position connue » avec la raison,
+« Important pour moi », source ; tri : importantes, puis ordre des grands thèmes) ; « Comparer mes réponses avec un autre candidat »
+→ `#/boussole/autre` (comparés par ordre alphabétique, sans pourcentage). Calcul : `detail`, `etiquetteAccord`, `choixAutreCandidat`
+dans `js/boussole-calcul.js`. Le retour au résultat retrouve la même hauteur et les repliés ouverts.
+Recherche des candidats (lot 43) : champ tout en haut de `#/candidats` ; dès la première lettre, seuls les résultats s'affichent
+(accents, majuscules, tirets ignorés ; prénom, nom, nom court, parti ; noms d'abord), croix et « Effacer la recherche » pour vider
+(`filtrerCandidats` dans `js/outils.js`, même règle que l'app 1.12).
 
 Articles gardés (contrat, « `fil.json` ») : L'actu en détail (et ses filtres de rubrique), Géopolitique (Tout et
 chaque continent, compteurs compris) et Positif montrent les 10 articles les plus récents de chaque onglet sur 30 jours,
@@ -73,12 +81,18 @@ Les trois fichiers sont lus au repos après le premier affichage, puis gardés p
   Lexique par thème : `#/lexique`.
 - Vrai ou faux ? : `#/verifications`, `#/verification/<id>` (`js/verifications.js`) ; carte sur L'essentiel (la plus récente),
   trois dernières sur la fiche du candidat. Six verdicts, chacun avec une icône et une couleur lisible.
+  **Lot 43 (comme l'app 1.12)** : 3e onglet « Vrai/Faux » de la barre du bas (le site n'a que Présidentielle et Géopolitique en plus).
+  Déclarations et rumeurs (`genre` absent = déclaration, `rubrique` absente = présidentielle, genre inconnu ou texte manquant : ignorée).
+  Filtres Tout / Rumeurs / Déclarations / Présidentielle / Monde avec leur nombre ; carte : genre (et « Monde »), date, verdict en tampon,
+  affirmation (ou citation et auteur), `en_bref`. Détail d'une rumeur : ce qui circule, où (`circule_sur`), repérée le (`vue_le`),
+  candidat visé, verdict, faits, sources (jamais de lien vers la publication d'origine). Pastille « Nouveau » sur l'onglet tant que
+  la plus récente n'a pas été vue (`actu.vraifaux.vu`, navigateur seulement). « Mes candidats » : « Une rumeur à son sujet vérifiée ».
 - Écouter (`js/ecouter.js`) : sur L'essentiel et chaque article, `speechSynthesis` en français (bouton caché sans voix
   française). Pause / Reprendre, Arrêter, réglage de la voix et de la vitesse (`actu.ecoute`). Le texte est découpé en
   phrases toutes mises en file dans le toucher (exigence de Safari iOS) ; la lecture s'arrête en quittant la page.
 - Partager (`js/partager.js`) : article, fiche, dossier, vérification. `navigator.share` (titre, lien
   `ADRESSE_SITE#/<type>/<id>` de `js/config.js`, « via Isoloir »), sinon copie du lien et « Lien copié ».
-- Tests : `tests/nouveautes.html` (lecture et absence des fichiers, compte à rebours, détection du nouveau, repérage du
+- Tests : `tests/nouveautes.html` (rumeurs, onglet Vrai/Faux, recherche des candidats, lecture et absence des fichiers, compte à rebours, détection du nouveau, repérage du
   glossaire, fenêtre de définition, liens de partage, texte lu).
 
 ## Page « Installer Isoloir » (lot 30)

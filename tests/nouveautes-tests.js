@@ -341,6 +341,146 @@ await test('écouter : l’article lu = titre puis texte, sans sources', () => {
   if (/legifrance|https/.test(t)) throw new Error('source lue');
 });
 
+// ---------- Lot 43 : onglet Vrai/Faux (rumeurs), recherche des candidats ----------
+
+const fines = (t) => String(t).replace(/[\u00A0\u202F]/g, ' '); // espaces insécables de la typographie du site
+
+const VERIFS2 = { schema_version: 1, mis_a_jour: '2026-12-20', verifications: [
+  { id: 'd-ancienne', date: '2026-12-10', candidat: 'cand-a', rubrique: 'monde', citation: '« Le chômage a doublé. »', dite_le: '2026-12-08', contexte: 'sur une radio',
+    source_citation: SRC[0], verdict: 'faux', en_bref: 'Il a baissé.', explication: 'Selon l’Insee.', sources: SRC },
+  { id: 'r-monde', genre: 'rumeur', rubrique: 'monde', date: '2026-12-20', candidat: null, affirmation: 'Des publications affirment qu’un pays aurait reçu des avions (exemple).',
+    circule_sur: 'sur X depuis le 12 décembre', vue_le: '2026-12-12', verdict: 'faux', en_bref: 'Les images datent de 2019.', explication: 'Selon une cellule de vérification.', sources: SRC },
+  { id: 'r-cand', genre: 'rumeur', date: '2026-12-17', candidat: 'cand-b', affirmation: 'Une vidéo affirme que Bruno Témoin aurait dit X (exemple).',
+    circule_sur: 'par messages WhatsApp', vue_le: '2026-12-15', verdict: 'plutot_faux', en_bref: 'La vidéo est coupée.', explication: 'Montage.', sources: SRC },
+  { id: 'inconnu', genre: 'satire', date: '2026-12-21', affirmation: 'Genre inconnu', verdict: 'faux', sources: SRC },
+  { id: 'r-sans-texte', genre: 'rumeur', date: '2026-12-21', citation: 'Une rumeur sans affirmation', verdict: 'faux', sources: SRC },
+  { id: 'd-genre-vide', genre: ' ', date: '2026-12-01', candidat: 'cand-b', citation: 'Tout va bien.', verdict: 'vrai', sources: SRC },
+] };
+
+await test('rumeurs : lecture (genre absent = déclaration, rubrique absente = présidentielle, genre inconnu ou texte manquant ignorés)', () => {
+  const l = D.lireVerifications(VERIFS2);
+  egal(l.map((v) => [v.id, v.genre, v.rubrique]), [
+    ['r-monde', 'rumeur', 'monde'], ['r-cand', 'rumeur', 'presidentielle'], ['d-ancienne', 'declaration', 'presidentielle'], ['d-genre-vide', 'declaration', 'presidentielle']]);
+  egal([l[0].affirmation, l[0].circule_sur, l[0].vue_le, l[0].citation], ['Des publications affirment qu’un pays aurait reçu des avions (exemple).', 'sur X depuis le 12 décembre', '2026-12-12', null]);
+  egal(D.texteVerifie(l[1]), 'Une vidéo affirme que Bruno Témoin aurait dit X (exemple).');
+  egal(D.texteVerifie(l[2]), '« Le chômage a doublé. »');
+  egal(V.texteAffiche(l[2]), '« Le chômage a doublé. »', 'guillemets jamais doublés');
+  egal(['', null, undefined, 'declaration', 'rumeur', 'autre'].map(D.genreVerification), ['declaration', 'declaration', 'declaration', 'declaration', 'rumeur', null]);
+});
+
+await test('rumeurs : filtres Tout / Rumeurs / Déclarations / Présidentielle / Monde et pastille « Nouveau »', () => {
+  const l = D.lireVerifications(VERIFS2);
+  egal(D.FILTRES_VRAI_FAUX.map((f) => [f.libelle, l.filter(f.garde).length]), [['Tout', 4], ['Rumeurs', 2], ['Déclarations', 2], ['Présidentielle', 3], ['Monde', 1]]);
+  egal(D.aDuNouveauVraiFaux(l, null), true, 'jamais vu');
+  egal(D.aDuNouveauVraiFaux(l, 'r-monde'), false, 'la plus récente vue');
+  egal(D.aDuNouveauVraiFaux(l, 'r-cand'), true, 'une plus récente est arrivée');
+  egal(D.aDuNouveauVraiFaux([], null), false, 'liste vide');
+  egal(D.aDuNouveauVraiFaux(null, null), false, 'fichier absent');
+});
+
+await test('onglet Vrai/Faux : filtres comptés, cartes (genre, tampon, affirmation ou citation, en bref), vue notée', async () => {
+  fichiers = { ...BASE, 'verifications.json': VERIFS2 }; D.viderMemoire();
+  localStorage.removeItem('actu.vraifaux.vu');
+  const page = await V.vueVerifications();
+  sansDechet(page, 'onglet Vrai/Faux');
+  egal(page.querySelector('h1').textContent, 'Vrai/Faux');
+  egal([...page.querySelectorAll('.filtres-verifs .puce')].map((b) => espaces(b.textContent)), ['Tout4', 'Rumeurs2', 'Déclarations2', 'Présidentielle3', 'Monde1']);
+  const cartes = () => [...page.querySelectorAll('.carte-verif')];
+  egal(cartes().length, 4);
+  const c0 = cartes()[0];
+  egal([...c0.querySelectorAll('.pastille-genre')].map((x) => x.textContent), ['Rumeur', 'Monde']);
+  egal(c0.querySelector('.tampon-verdict').getAttribute('aria-label'), 'Verdict : Faux');
+  egal(c0.querySelector('.carte-verif-affirmation').textContent, 'Des publications affirment qu’un pays aurait reçu des avions (exemple).');
+  egal(c0.querySelector('.carte-verif-bref').textContent, 'Les images datent de 2019.');
+  egal(c0.getAttribute('href'), '#/verification/r-monde');
+  const decl = cartes()[2];
+  egal(fines(decl.querySelector('.carte-verif-citation').textContent), '« Le chômage a doublé. »');
+  if (!/Alice Exemple, le 8 déc\. 2026, sur une radio/.test(decl.querySelector('.carte-verif-qui').textContent)) throw new Error('auteur absent');
+  egal(D.derniereVerificationVue(), 'r-monde', 'la plus récente est notée vue');
+  page.querySelectorAll('.filtres-verifs .puce')[4].click();
+  egal(cartes().map((c) => c.getAttribute('href')), ['#/verification/r-monde'], 'filtre Monde');
+  page.querySelectorAll('.filtres-verifs .puce')[2].click();
+  egal(cartes().length, 2, 'filtre Déclarations');
+  page.querySelectorAll('.filtres-verifs .puce')[0].click();
+  if (!/quel que soit le camp/.test(page.textContent) || !/aucun lien ne mène à la publication d’origine/.test(page.textContent)) throw new Error('pied absent');
+  fichiers['verifications.json'] = { schema_version: 1, verifications: [] }; D.viderMemoire();
+  const videP = await V.vueVerifications();
+  if (!/Aucune vérification pour l’instant/.test(videP.textContent)) throw new Error('liste vide sans message');
+  egal(videP.querySelector('.carte-verif'), null);
+});
+
+await test('détail d’une rumeur : ce qui circule, où, depuis quand, candidat visé, sources sans lien vers l’original', async () => {
+  fichiers = { ...BASE, 'verifications.json': VERIFS2 }; D.viderMemoire();
+  const p = await V.vueVerification({ id: 'r-cand' });
+  sansDechet(p, 'détail rumeur');
+  egal(p.querySelector('.verif-affirmation').textContent, 'Une vidéo affirme que Bruno Témoin aurait dit X (exemple).');
+  const circ = espaces(p.querySelector('.verif-circule').textContent);
+  if (!/Où elle circule/.test(circ) || !/Par messages WhatsApp/.test(circ) || !/Repérée pour la première fois le 15 déc\. 2026/.test(circ)) throw new Error(circ);
+  if (!/^Concerne.*Bruno Témoin$/.test(p.querySelector('.verif-concerne').textContent)) throw new Error('candidat visé absent');
+  egal(p.querySelector('.verif-citation'), null, 'pas de citation pour une rumeur');
+  egal(p.querySelector('.tampon-verdict').getAttribute('aria-label'), 'Verdict : Plutôt faux');
+  egal([...p.querySelectorAll('a.lien-ext')].map((a) => a.href), [SRC[0].url], 'seulement les sources de la vérification');
+  if (!/aucun lien ne mène à la publication d’origine/.test(p.textContent)) throw new Error('règle des rumeurs absente');
+  const sansCand = await V.vueVerification({ id: 'r-monde' });
+  egal(sansCand.querySelector('.verif-concerne'), null, 'rumeur sans candidat');
+  egal([...sansCand.querySelectorAll('.pastille-genre')].map((x) => x.textContent), ['Rumeur', 'Monde']);
+  const decl = await V.vueVerification({ id: 'd-ancienne' });
+  egal(fines(decl.querySelector('.verif-citation-texte').textContent), '« Le chômage a doublé. »');
+  egal([...decl.querySelectorAll('.pastille-genre')].map((x) => x.textContent), ['Déclaration'], 'une déclaration est toujours présidentielle');
+});
+
+await test('rumeurs : fiche du candidat et « Mes candidats » (une rumeur à son sujet, pas une de ses déclarations)', async () => {
+  fichiers = { ...BASE, 'verifications.json': VERIFS2 }; D.viderMemoire();
+  const bloc = await V.blocVerificationsCandidat(INDEX.candidats[1]);
+  egal(bloc.querySelector('.aide').textContent, 'Une de ses déclarations et une rumeur à son sujet, vérifiées à partir des faits.');
+  const actuel = S.etatCandidat('cand-b', { verifications: D.lireVerifications(VERIFS2) });
+  const n = S.nouveautes({ a: [], s: [], v: [], e: [] }, actuel);
+  egal(n.map((x) => x.texte), ['Une rumeur à son sujet vérifiée : Une vidéo affirme que Bruno Témoin aurait dit X (exemple).', '« Tout va bien. »']);
+});
+
+await test('recherche des candidats : accents, majuscules, tirets ignorés ; noms d’abord, puis partis', async () => {
+  const { filtrerCandidats, normaliserRecherche } = await import('../js/outils.js');
+  const L = [
+    { id: 'amelie', nom: 'Amélie Exemple', nom_court: 'Exemple', parti: 'Les Verts' },
+    { id: 'jean-luc-melenchon', nom: 'Jean-Luc Mélenchon', nom_court: 'Mélenchon', parti: 'La France insoumise' },
+    { id: 'zoe', nom: 'Zoé Test', nom_court: 'Test', parti: 'Parti des Mélèzes' },
+    { id: 'marine-le-pen', nom: 'Marine Le Pen', nom_court: 'Le Pen', parti: 'Rassemblement national' },
+  ];
+  const ids = (q) => filtrerCandidats(L, q).map((c) => c.id);
+  egal(normaliserRecherche('  Jean-Luc  MÉLENCHON ! '), 'jean luc melenchon');
+  egal(ids('mel'), ['jean-luc-melenchon', 'amelie', 'zoe'], 'début de nom, puis nom qui contient, puis parti');
+  egal(ids('MÉL'), ids('mel'), 'majuscules et accents');
+  egal(ids('m'), ['jean-luc-melenchon', 'marine-le-pen', 'amelie', 'zoe'], 'dès la première lettre');
+  egal(ids('jean luc'), ['jean-luc-melenchon'], 'tiret = espace');
+  egal(ids('le pen'), ['marine-le-pen']);
+  egal(ids('rassemblement'), ['marine-le-pen'], 'parti');
+  egal(ids('melenchon insoumise'), ['jean-luc-melenchon'], 'mots sur le nom et le parti');
+  egal(ids('   '), [], 'recherche vide');
+  egal(ids('zzz'), []);
+});
+
+await test('onglet Candidats : un seul champ, tout en haut ; résultats seuls pendant la recherche ; bouton pour vider', async () => {
+  fichiers = { ...BASE }; D.viderMemoire();
+  const page = await vuePresidentielle({ visitePrecedente: 0 }, 'candidats');
+  const champs = page.querySelectorAll('input[type="search"]');
+  egal(champs.length, 1, 'un seul champ de recherche');
+  const section = page.querySelector('#candidats');
+  egal(section.firstElementChild.classList.contains('recherche-haut'), true, 'tout en haut');
+  const champ = champs[0];
+  const reste = section.querySelector('.candidats-reste');
+  const res = section.querySelector('.recherche-resultats');
+  egal([reste.hidden, res.hidden], [false, true], 'sans recherche');
+  champ.value = 'TÉM'; champ.dispatchEvent(new Event('input'));
+  egal([reste.hidden, res.hidden], [true, false], 'pendant la recherche');
+  egal([...res.querySelectorAll('.ligne-cand strong')].map((x) => x.textContent), ['Bruno Témoin']);
+  egal(res.querySelector('.compte').textContent, '1 candidat trouvé');
+  egal(section.querySelector('.recherche-vider').hidden, false);
+  champ.value = 'xyz'; champ.dispatchEvent(new Event('input'));
+  if (!/Aucun candidat trouvé/.test(res.textContent)) throw new Error('aucun résultat sans message');
+  res.querySelector('.recherche-effacer').click();
+  egal([champ.value, reste.hidden, res.hidden, section.querySelector('.recherche-vider').hidden], ['', false, true, true], 'recherche vidée');
+});
+
 window.fetch = fetchVrai;
 
 const ko = resultats.filter((r) => !r.ok);

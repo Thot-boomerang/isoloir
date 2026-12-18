@@ -217,25 +217,74 @@ export function lireGlossaire(g) {
 
 export const VERDICTS = ['vrai', 'plutot_vrai', 'trompeur', 'plutot_faux', 'faux', 'inverifiable'];
 
-/** verifications.json vérifié : liste plus récente d'abord, ou null. Une vérification sans citation ou verdict connu est ignorée. */
+/** Genre d'une vérification (contrat, 18/12/2026) : absent ou vide = `declaration` ; inconnu = null (vérification ignorée). */
+export function genreVerification(g) {
+  if (g == null || (typeof g === 'string' && !g.trim())) return 'declaration';
+  const c = typeof g === 'string' ? g.trim() : '';
+  return c === 'declaration' || c === 'rumeur' ? c : null;
+}
+
+/**
+ * verifications.json vérifié : liste plus récente d'abord, ou null (comme l'app 1.12).
+ * Gardée : id valide, genre connu, verdict connu et son texte (citation d'une déclaration, affirmation d'une rumeur).
+ * `rubrique` absente ou inconnue = `presidentielle` ; une déclaration est toujours `presidentielle`.
+ */
 export function lireVerifications(v) {
   if (!v || typeof v !== 'object' || v.schema_version !== 1 || !Array.isArray(v.verifications)) return null;
   const vus = new Set();
   return v.verifications
-    .filter((x) => x && typeof x === 'object' && idValide(x.id) && texteNonVide(x.citation) && VERDICTS.includes(x.verdict) && !vus.has(x.id) && vus.add(x.id))
-    .map((x) => ({
-      id: x.id, citation: x.citation, verdict: x.verdict,
-      date: dateSeule(x.date) ? x.date : null,
-      candidat: idValide(x.candidat) ? x.candidat : null,
-      dite_le: dateSeule(x.dite_le) ? x.dite_le : null,
-      contexte: texteNonVide(x.contexte) ? x.contexte : null,
-      source_citation: x.source_citation && typeof x.source_citation === 'object' ? x.source_citation : null,
-      en_bref: texteNonVide(x.en_bref) ? x.en_bref : null,
-      explication: texteNonVide(x.explication) ? x.explication : null,
-      sources: sourcesDe(x.sources),
-    }))
+    .filter((x) => {
+      if (!x || typeof x !== 'object' || !idValide(x.id) || !VERDICTS.includes(x.verdict)) return false;
+      const genre = genreVerification(x.genre);
+      if (!genre || !texteNonVide(genre === 'rumeur' ? x.affirmation : x.citation)) return false;
+      return !vus.has(x.id) && vus.add(x.id);
+    })
+    .map((x) => {
+      const genre = genreVerification(x.genre);
+      const rumeur = genre === 'rumeur';
+      return {
+        id: x.id, genre, verdict: x.verdict,
+        rubrique: !rumeur || typeof x.rubrique !== 'string' || x.rubrique.trim() !== 'monde' ? 'presidentielle' : 'monde',
+        citation: !rumeur ? x.citation.trim() : null,
+        affirmation: rumeur ? x.affirmation.trim() : null,
+        circule_sur: rumeur && texteNonVide(x.circule_sur) ? x.circule_sur.trim() : null,
+        vue_le: rumeur && dateSeule(x.vue_le) ? x.vue_le : null,
+        date: dateSeule(x.date) ? x.date : null,
+        candidat: idValide(x.candidat) ? x.candidat : null,
+        dite_le: !rumeur && dateSeule(x.dite_le) ? x.dite_le : null,
+        contexte: !rumeur && texteNonVide(x.contexte) ? x.contexte : null,
+        source_citation: !rumeur && x.source_citation && typeof x.source_citation === 'object' ? x.source_citation : null,
+        en_bref: texteNonVide(x.en_bref) ? x.en_bref : null,
+        explication: texteNonVide(x.explication) ? x.explication : null,
+        sources: sourcesDe(x.sources),
+      };
+    })
     .sort((a, b) => ((b.date || '') > (a.date || '') ? 1 : (b.date || '') < (a.date || '') ? -1 : 0));
 }
+
+/** Le texte vérifié : l'affirmation d'une rumeur, ou la citation d'une déclaration. */
+export const texteVerifie = (v) => (v && v.genre === 'rumeur' ? v.affirmation : v && v.citation) || '';
+
+/** Filtres de l'onglet Vrai/Faux (contrat : Tout, Rumeurs, Déclarations, Présidentielle, Monde). */
+export const FILTRES_VRAI_FAUX = [
+  { id: 'tout', libelle: 'Tout', garde: () => true },
+  { id: 'rumeurs', libelle: 'Rumeurs', garde: (v) => v.genre === 'rumeur' },
+  { id: 'declarations', libelle: 'Déclarations', garde: (v) => v.genre === 'declaration' },
+  { id: 'presidentielle', libelle: 'Présidentielle', garde: (v) => v.rubrique === 'presidentielle' },
+  { id: 'monde', libelle: 'Monde', garde: (v) => v.rubrique === 'monde' },
+];
+
+// Pastille « Nouveau » de l'onglet Vrai/Faux : id de la dernière vérification vue (navigateur seulement).
+const CLE_VU_VRAI_FAUX = 'actu.vraifaux.vu';
+export function derniereVerificationVue() {
+  try { return localStorage.getItem(CLE_VU_VRAI_FAUX); } catch { return null; }
+}
+export function noterVerificationVue(id) {
+  if (!id) return;
+  try { localStorage.setItem(CLE_VU_VRAI_FAUX, id); } catch { /* stockage bloqué : la pastille reste */ }
+}
+/** Vrai si une vérification existe et que la plus récente n'a pas encore été vue. */
+export const aDuNouveauVraiFaux = (verifs, vue) => !!(verifs && verifs.length && verifs[0].id !== vue);
 
 /** Les trois fichiers lus et vérifiés, ou null s'ils manquent (jamais d'erreur). */
 export const agendaLu = async () => lireAgenda(await siPossible(agenda()));

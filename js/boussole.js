@@ -257,7 +257,7 @@ function ecranFin(ctx, focus) {
     moitie: (x) => `${pluriel(x.communes, 'question')} en commun, moins de la moitié de vos réponses`,
   };
   const exclus = r.exclus.sort((x, y) => String(x.candidat.nom).localeCompare(String(y.candidat.nom), 'fr'));
-  const blocExclus = exclus.length ? h('details', { class: 'bouss-replie' },
+  const blocExclus = exclus.length ? replie('exclus',
     h('summary', null, `Pas assez de positions connues pour comparer (${exclus.length})`, icone('suite', 16)),
     h('p', { class: 'aide' }, `Il faut au moins ${B.MIN_COMMUNES} questions en commun avec vous, et au moins la moitié de vos réponses. Un candidat qui ne s’est pas prononcé ne compte ni pour ni contre.`),
     h('ul', { class: 'bouss-exclus' }, exclus.map((x) => h('li', null, h('a', { href: `#/candidat/${x.candidat.id}` }, x.candidat.nom || nomCourt(x.candidat)),
@@ -273,7 +273,13 @@ function ecranFin(ctx, focus) {
     corps = [
       h('div', { class: 'bouss-resultats' + (r.resultats.length > 3 ? ' quatre' : '') }, r.resultats.map((x) => carteResultat(x))),
       r.resultats.length > 3 ? h('p', { class: 'aide bouss-egalite' }, 'Égalité au 3e rang : les candidats à égalité sont tous montrés.') : null,
-      h('details', { class: 'bouss-replie' },
+      // Le détail pour n'importe quel candidat comparé (contrat, 18/12/2026).
+      r.compares.length > r.resultats.length ? h('a', { class: 'lien-echiquier bouss-lien-autre', href: '#/boussole/autre' },
+        h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('comparer', 22)),
+        h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Comparer mes réponses avec un autre candidat'),
+          h('span', null, 'Tout le détail, pour le candidat de votre choix')),
+        icone('suite', 20)) : null,
+      replie('tous',
         h('summary', null, `Tous les candidats comparés (${r.compares.length})`, icone('suite', 16)),
         h('ol', { class: 'bouss-tous' }, r.compares.map((x) => h('li', null,
           h('a', { class: 'bouss-tous-ligne', href: `#/candidat/${x.candidat.id}` },
@@ -293,6 +299,15 @@ function ecranFin(ctx, focus) {
     h('div', { class: 'quiz-actions' }, modifier, recommencer),
     h('p', { class: 'quiz-note' }, 'Vos réponses restent dans ce navigateur : rien n’est envoyé.'));
   if (focus) enHaut(titre); else window.scrollTo(0, 0);
+}
+
+// Repliés ouverts pendant la visite : au retour du détail, le résultat se remet comme il était.
+const ouverts = new Set();
+function replie(cle, ...enfants) {
+  const d = h('details', { class: cle.startsWith('carte:') ? 'bouss-detail' : 'bouss-replie' }, ...enfants);
+  d.open = ouverts.has(cle);
+  d.addEventListener('toggle', () => { if (d.open) ouverts.add(cle); else ouverts.delete(cle); });
+  return d;
 }
 
 /** Carte d'un résultat (même taille pour chacun) : photo, nom, proximité, accords et désaccords forts dépliables. */
@@ -318,12 +333,129 @@ function carteResultat(x) {
     h('div', { class: 'bouss-jauge', role: 'img', 'aria-label': `${x.pourcent} % d’accord` }, h('span', { style: { width: `${x.pourcent}%` } })),
     h('p', { class: 'bouss-proximite' }, h('strong', null, `${x.pourcent} % d’accord`), `, sur ${pluriel(x.communes, 'question')}`),
     x.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
-    h('details', { class: 'bouss-detail' },
+    replie(`carte:${c.id}`,
       h('summary', null, 'Ce qui vous rapproche et vous éloigne', icone('suite', 16)),
       h('div', { class: 'bouss-detail-corps' },
         h('p', { class: 'bouss-detail-titre accord' }, icone('egal', 16), 'D’accord'),
         accords.length ? h('ul', { class: 'bouss-points' }, accords.map(ligne)) : h('p', { class: 'gris petit-texte' }, 'Pas d’accord fort.'),
         h('p', { class: 'bouss-detail-titre desaccord' }, icone('different', 16), 'Pas d’accord'),
         desaccords.length ? h('ul', { class: 'bouss-points' }, desaccords.map(ligne)) : h('p', { class: 'gris petit-texte' }, 'Pas de désaccord fort.'))),
-    h('a', { class: 'lien-suite bouss-fiche', href: `#/candidat/${c.id}` }, 'Voir sa fiche', icone('suite', 18)));
+    h('div', { class: 'bouss-resultat-actions' },
+      h('a', { class: 'btn-quiz secondaire bouss-voir-detail', href: `#/boussole/detail/${c.id}` }, 'Voir tout le détail'),
+      h('a', { class: 'lien-suite bouss-fiche', href: `#/candidat/${c.id}` }, 'Voir sa fiche', icone('suite', 18))));
+}
+
+// ---------- Détail des convergences et divergences (#/boussole/detail/<id>, #/boussole/autre ; contrat, 18/12/2026) ----------
+
+/** Le résultat enregistré dans le navigateur, recalculé ; `r` null si la partie n'est pas finie ou s'il n'y a pas de classement. */
+async function resultatEnregistre() {
+  const [comp, index] = await Promise.all([D.siPossible(D.comparateur()), D.siPossible(D.indexCandidats(), { candidats: [] })]);
+  const candidats = liste(index.candidats).filter((c) => c && idValide(c.id));
+  const questions = B.questionsBoussole(comp, candidats);
+  const partie = questions.length >= B.MIN_REPONSES ? charger(questions) : null;
+  const r = partie && partie.fini ? B.calculer(questions, partie.reponses, candidats) : null;
+  return { questions, partie, r: r && r.resultats.length ? r : null };
+}
+
+/** Sans résultat : on renvoie à la boussole (aucun détail avant la fin, comme aucun résultat partiel). */
+function pageSansResultat(titre) {
+  return h('div', { class: 'page page-boussole' }, barreRetour(titre, '#/boussole'),
+    h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, titre),
+      vide('Le détail s’affiche quand vous avez fini la boussole et vu votre résultat.'),
+      h('div', { class: 'quiz-actions' }, h('a', { class: 'btn-quiz', href: '#/boussole' }, 'Aller à la boussole'))));
+}
+
+const GROUPES = [
+  { cle: 'convergences', titre: 'Points de convergence', ton: 'convergence', vide: 'Aucun point de convergence sur vos réponses.' },
+  { cle: 'divergences', titre: 'Points de divergence', ton: 'divergence', vide: 'Aucun point de divergence sur vos réponses.' },
+  { cle: 'sansPosition', titre: 'Sans position connue', ton: 'sans', vide: 'Sa position est connue sur toutes vos réponses.' },
+];
+const SIGNES = { daccord: 'egal', proche: 'tilde', eloigne: 'ecart', oppose: 'different' };
+const ETATS = { sans_position: 'Ne se prononce pas', ambigu: 'Position ambiguë', non_verifie: 'Pas encore vérifié' };
+
+export async function vueDetailBoussole(id) {
+  const { questions, partie, r } = await resultatEnregistre();
+  const titre = 'Détail de vos réponses';
+  if (!r) return pageSansResultat(titre);
+  const x = r.compares.find((y) => y.candidat.id === id);
+  if (!x) {
+    return h('div', { class: 'page page-boussole' }, barreRetour(titre, '#/boussole'),
+      h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, titre),
+        vide('Ce candidat n’a pas assez de positions connues sur vos questions pour être comparé.'),
+        h('div', { class: 'quiz-actions' }, h('a', { class: 'btn-quiz secondaire', href: '#/boussole' }, 'Retour au résultat'))));
+  }
+  const c = x.candidat;
+  const d = B.detail(questions, partie.reponses, c);
+  const nom = nomCourt(c);
+  const groupe = (g) => {
+    const lignes = d[g.cle];
+    return h('section', { class: `bouss-groupe ${g.ton}` },
+      h('h2', { class: 'bouss-groupe-titre' }, `${g.titre} (${lignes.length})`),
+      lignes.length ? h('ol', { class: 'bouss-lignes' }, lignes.map((l) => ligneDetail(l, nom))) : h('p', { class: 'bouss-groupe-vide' }, g.vide));
+  };
+  return h('div', { class: 'page page-boussole page-bouss-detail' },
+    barreRetour(titre, '#/boussole'),
+    h('div', { class: 'contenu' },
+      h('p', { class: 'etiquette bouss-detail-sur' }, 'Boussole des programmes · détail de vos réponses'),
+      h('a', { class: 'bouss-detail-tete', href: `#/candidat/${c.id}`, style: { '--c': couleurSure(c.couleur) } },
+        bulle(c, { taille: 'tete', lien: false }),
+        h('span', { class: 'bouss-resultat-qui' },
+          h('h1', { class: 'bouss-resultat-nom' }, c.nom || nom),
+          c.parti ? h('span', { class: 'bouss-resultat-parti' }, c.parti) : null),
+        icone('suite', 20)),
+      h('div', { class: 'bouss-jauge', role: 'img', 'aria-label': `${x.pourcent} % d’accord` }, h('span', { style: { width: `${x.pourcent}%` } })),
+      h('p', { class: 'bouss-proximite' }, h('strong', null, `${x.pourcent} % d’accord`), `, sur ${pluriel(x.communes, 'question')}`),
+      x.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
+      h('p', { class: 'bouss-detail-resume' }, `Vos ${d.total} réponses, une par une : ${d.convergences.length} en convergence, ${d.divergences.length} en divergence, ${d.sansPosition.length} sans position connue.`),
+      mention(),
+      h('p', { class: 'aide bouss-detail-ordre' }, 'Dans chaque groupe, vos questions « importantes » d’abord, puis l’ordre des thèmes.'),
+      GROUPES.map(groupe),
+      h('div', { class: 'quiz-actions' },
+        h('a', { class: 'btn-quiz', href: '#/boussole' }, 'Retour au résultat'),
+        r.compares.length > 1 ? h('a', { class: 'btn-quiz secondaire', href: '#/boussole/autre' }, 'Comparer avec un autre candidat') : null),
+      h('p', { class: 'quiz-note' }, 'Vos réponses restent dans ce navigateur : rien n’est envoyé.')));
+}
+
+/** Une question du détail : étiquette, « important pour moi », sujet, question, les deux réponses, source de sa position. */
+function ligneDetail(l, nom) {
+  const q = l.q;
+  const libelle = (id) => (B.optionsDe(q).find((o) => o.id === id) || {}).libelle || id;
+  const a = axeDe(q);
+  const rep = l.reponse;
+  const formulation = rep && typeof rep.formulation === 'string' && rep.formulation.trim() ? rep.formulation.trim() : null;
+  const dit = l.etat === 'position'
+    ? [h('strong', null, libelle(l.optionCandidat)), formulation && formulation !== libelle(l.optionCandidat) ? h('span', { class: 'bouss-ligne-dessous' }, formulation) : null]
+    : [h('strong', null, ETATS[l.etat] || ETATS.non_verifie), l.raison ? h('span', { class: 'bouss-ligne-dessous' }, l.raison) : null];
+  const etiquette = l.etiquette
+    ? h('span', { class: `pastille-accord accord-${l.etiquette}` }, icone(SIGNES[l.etiquette], 14), B.LIBELLES_ACCORD[l.etiquette])
+    : h('span', { class: 'pastille-accord accord-sans' }, icone('tiret', 14), 'Sans position connue');
+  return h('li', { class: 'bouss-ligne' },
+    h('div', { class: 'bouss-ligne-tete' }, etiquette,
+      l.important ? h('span', { class: 'bouss-ligne-important' }, icone('etoile', 13), 'Important pour moi') : null),
+    h('p', { class: `bouss-ligne-sujet axe-${a.id}` }, [a.court, typeof q.sujet === 'string' && q.sujet.trim() ? q.sujet : null].filter(Boolean).join(' · ')),
+    h('p', { class: 'bouss-ligne-question' }, q.question),
+    h('dl', { class: 'bouss-ligne-reponses' },
+      h('dt', null, 'Vous :'), h('dd', null, h('strong', null, libelle(l.optionLecteur))),
+      h('dt', null, `${nom} :`), h('dd', null, dit)),
+    rep && rep.source ? sourceMini(rep.source, 'Source de sa position : ') : null);
+}
+
+export async function vueAutreCandidat() {
+  const { r } = await resultatEnregistre();
+  const titre = 'Comparer avec un autre candidat';
+  if (!r) return pageSansResultat(titre);
+  const tous = B.choixAutreCandidat(r.compares);
+  return h('div', { class: 'page page-boussole' },
+    barreRetour(titre, '#/boussole'),
+    h('div', { class: 'contenu' },
+      h('p', { class: 'etiquette bouss-detail-sur' }, 'Boussole des programmes'),
+      h('h1', { class: 'titre-page' }, 'Comparer mes réponses avec un autre candidat'),
+      h('p', { class: 'aide' }, `Les ${tous.length} candidats comparés, par ordre alphabétique. Choisissez-en un pour voir, question par question, ce qui vous rapproche et ce qui vous éloigne.`),
+      h('ul', { class: 'lignes-cand' }, tous.map((x) => h('li', null,
+        h('a', { class: 'ligne-cand', href: `#/boussole/detail/${x.candidat.id}` },
+          bulle(x.candidat, { taille: 'tete', lien: false }),
+          h('span', { class: 'ligne-cand-qui' }, h('strong', null, x.candidat.nom || nomCourt(x.candidat)),
+            x.candidat.parti ? h('span', null, x.candidat.parti) : null),
+          icone('suite', 20))))),
+      mention()));
 }
