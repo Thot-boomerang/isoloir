@@ -1830,7 +1830,7 @@ body.avec-bandeau-integre .entete, body.avec-bandeau-integre .barre-retour { pad
 .bouss-tous-rang { flex: none; width: 26px; text-align: center; font: 800 14px/1 var(--titre); color: var(--gris); }
 .bouss-tous-ligne .bulle.tete { flex: none; }
 .bouss-tous-qui { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.bouss-tous-nom { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bouss-tous-nom { font-weight: 700; font-size: 15px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } /* « Le Pen ou Bardella (RN) » sur 2 lignes plutôt que coupé */
 .bouss-tous-nb { font-size: 12.5px; color: #0B6B4E; font-weight: 600; }
 .bouss-tous-nb.peu { color: #7A5A00; }
 .bouss-tous-pct { flex: none; font: 800 17px/1 var(--titre); }
@@ -1916,3 +1916,31 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
 .profil-comment ul { margin: 4px 0 4px; padding-left: 18px; display: grid; gap: 6px; font-size: 14.5px; line-height: 1.45; color: rgba(255, 255, 255, .9); }
 .profil + .bouss-titre-resultat { margin-top: 26px; }
 .profil-incomplet { margin: 8px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .1); border: 1px dashed rgba(255, 255, 255, .35); font: 700 17px/1.35 var(--corps); }
+
+/* ---------- Lot 49 : candidatures liées, « un seul des deux sera candidat » (contrat du 19/12/2026) ---------- */
+/* Bandeau en haut de la fiche de chaque membre : jaune doux (couleurs de « En partie »), les autres membres en lien. */
+.bandeau-liees { margin: 12px 0 4px; padding: 14px 14px 12px; border-radius: 20px; background: #FFF4CC; color: #3b2a00; display: grid; gap: 8px; }
+.bandeau-liees-sur { color: #6B4E00; gap: 6px; }
+.bandeau-liees-sur svg { flex: none; }
+.bandeau-liees-titre { font: 800 20px/1.15 var(--titre); letter-spacing: -.3px; color: #111; }
+.bandeau-liees-texte { font-size: 15px; line-height: 1.45; color: #2b2200; }
+.bandeau-liees-autres { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 8px; }
+.bandeau-liees-autres .ligne-cand { border-color: #EAD9A0; }
+.bandeau-liees-autres .ligne-cand-qui span { color: #6B4E00; font-weight: 600; }
+.bandeau-liees-sources { display: grid; gap: 2px; }
+.bandeau-liees-sources .source-mini { color: #5a4a1a; }
+
+/* Liste des candidats et recherche : le remplaçant possible juste après son titulaire. */
+.mention-remplacant {
+  display: inline-block; justify-self: start; width: max-content; max-width: 100%; padding: 2px 8px; border-radius: 999px;
+  background: #FFF4CC; color: #6B4E00 !important; font: 700 11px/1.3 var(--corps) !important;
+}
+.bulle-suivie .mention-remplacant { justify-self: center; margin-top: -2px; font-size: 10px !important; padding: 1px 6px; text-align: center; white-space: normal; width: auto; }
+.lignes-cand > li.remplacant { margin-left: 22px; position: relative; }
+.lignes-cand > li.remplacant::before { content: ''; position: absolute; left: -13px; top: -6px; height: 38px; width: 10px; border-left: 2px solid #E0CB85; border-bottom: 2px solid #E0CB85; border-bottom-left-radius: 8px; }
+
+/* Résultat du test : de qui viennent les positions d'un groupe. */
+.bouss-liees-sur { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 4px; padding: 6px 10px; border-radius: 12px; background: #FFF4CC; color: #4a3800; font-size: 13px; line-height: 1.4; }
+.bouss-liees-sur svg { flex: none; margin-top: 2px; color: #6B4E00; }
+.bouss-liees-libelle { font: 800 18px/1.2 var(--titre); margin: 4px 0 2px; }
+.bouss-liees-autres { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 2px; }

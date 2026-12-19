@@ -4,6 +4,7 @@ import * as P from '../js/partage-test.js';
 import * as PR from '../js/profil-calcul.js';
 import * as BV from '../js/boussole.js';
 import { preparerGlossaire } from '../js/glossaire.js';
+import * as L from '../js/liees.js';
 
 const resultats = [];
 function test(nom, f) {
@@ -573,6 +574,109 @@ test('aide « ? » : texte de l’aide puis définitions des termes ; sans aide,
   egal(BV.contenuAide(q, gl).termes.map((t) => t.id), ['ric'], 'repéré dans la question');
   egal(BV.contenuAide({ ...q, question: 'Faut-il des trains ?' }, gl), null);
   egal(BV.contenuAide({ ...q, aide: { texte: '', termes: [] } }, gl), null, 'aide vide : pas de bouton');
+});
+
+// ---------- Candidatures liées : « un seul des deux sera candidat » (contrat, 19/12/2026) ----------
+
+const indexLie = (cs, groupes) => ({ candidats: cs, candidatures_liees: groupes });
+const groupeRN = (extra = {}) => ({ id: 'rn', candidats: ['tit', 'rem'], titulaire: 'tit', libelle: 'Tit ou Rem (P)', explication: 'Un seul des deux.',
+  sources: [{ nom: 'Journal', url: 'https://exemple.fr/a', date: '2026-12-11' }], ...extra });
+
+test('liées : groupe absent ou illisible → aucun groupe ; calcul inchangé', () => {
+  const cs = ['tit', 'rem', 'x', 'y'].map((id) => cand(id));
+  egal(L.lireLiees({ candidats: cs }), []);
+  egal(L.lireLiees(indexLie(cs, 'n’importe quoi')), []);
+  egal(L.lireLiees(null), []);
+  const qs = serie(15, { tit: tout('a'), rem: tout('a'), x: tout('b'), y: tout('c') });
+  const sans = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs);
+  const vide = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees({ candidats: cs }) });
+  egal(vide.compares.map((x) => x.candidat.id), sans.compares.map((x) => x.candidat.id));
+  egal([vide.nbSuivis, sans.nbSuivis], [4, 4]);
+});
+
+test('liées : groupe ignoré s’il a moins de 2 membres non retirés (ou des ids inconnus) ; un candidat dans un seul groupe', () => {
+  const cs = [cand('tit'), cand('rem', 'retire'), cand('x'), cand('y')];
+  egal(L.lireLiees(indexLie(cs, [groupeRN()])), [], 'remplaçant retiré');
+  egal(L.lireLiees(indexLie(cs, [groupeRN({ candidats: ['tit', 'inconnu'] })])), [], 'id inconnu');
+  const cs2 = ['tit', 'rem', 'x', 'y'].map((id) => cand(id));
+  const g = L.lireLiees(indexLie(cs2, [groupeRN(), { id: 'autre', candidats: ['rem', 'x'], titulaire: 'x', libelle: 'X' }]));
+  egal(g.map((x) => [x.id, x.membres.map((c) => c.id)]), [['rn', ['tit', 'rem']]], 'rem est déjà dans rn : le 2e groupe n’a plus qu’un membre');
+  egal([g[0].titulaire.id, g[0].autres.map((c) => c.id), g[0].libelle, g[0].sources.length], ['tit', ['rem'], 'Tit ou Rem (P)', 1]);
+  egal(L.titreLiees(g[0]), 'Un seul des deux sera candidat');
+  const trois = L.lireLiees(indexLie(cs2, [groupeRN({ candidats: ['tit', 'rem', 'x'] })]));
+  egal(L.titreLiees(trois[0]), 'Un seul des trois sera candidat');
+  // Groupe ignoré : le calcul garde chaque candidat à part.
+  const qs = serie(15, { tit: tout('a'), x: tout('b'), y: tout('c'), rem: tout('a') });
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees(indexLie(cs, [groupeRN()])) });
+  egal([r.compares.map((x) => x.candidat.id), r.nbSuivis], [['tit', 'x', 'y'], 3]);
+});
+
+test('liées : une seule ligne, celle du titulaire comparé ; top 4 sans doublon ; compte M une fois', () => {
+  // rem est le plus proche de tous, tit 2e : le groupe est classé à la place de tit (proximité du titulaire).
+  const qs = serie(15, { rem: tout('a'), tit: (i) => (i < 10 ? 'a' : 'b'), x: (i) => (i < 5 ? 'a' : 'b'), y: tout('b'), z: tout('c'), w: (i) => (i < 5 ? 'b' : 'c') });
+  const cs = ['tit', 'rem', 'x', 'y', 'z', 'w'].map((id) => cand(id));
+  const sans = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs);
+  egal(sans.resultats.map((x) => x.candidat.id), ['rem', 'tit', 'x', 'y'], 'sans groupe : les deux dans le top 4');
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees(indexLie(cs, [groupeRN()])) });
+  egal(r.resultats.map((x) => x.candidat.id), ['tit', 'x', 'y', 'w'], 'top 4 sans doublon');
+  egal(r.compares.map((x) => x.candidat.id), ['tit', 'x', 'y', 'w', 'z'], 'classement complet sans rem');
+  egal([r.compares.length, r.nbSuivis], [5, 5], '« 5 candidats comparés sur 5 »');
+  const g = r.compares[0];
+  egal([g.groupe.libelle, g.pourcent, g.membresCompares.map((x) => [x.candidat.id, x.pourcent])], ['Tit ou Rem (P)', 83, [['tit', 83], ['rem', 100]]]);
+  egal(new Set(r.resultats.map((x) => x.candidat.id)).size, r.resultats.length);
+  egal(P.ligneImage({ ...g, candidat: { ...g.groupe.titulaire, nom: g.groupe.libelle } }).nom, 'Tit ou Rem (P)', 'partage : le libellé');
+});
+
+test('liées : titulaire non comparé → le premier membre comparé ; aucun comparé → une ligne dans « pas assez »', () => {
+  const qs = serie(15, { tit: (i) => (i < 3 ? 'a' : null), rem: tout('b'), x: tout('a'), y: tout('c'), z: tout('b') });
+  const cs = ['tit', 'rem', 'x', 'y', 'z'].map((id) => cand(id));
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees(indexLie(cs, [groupeRN()])) });
+  const g = r.compares.find((x) => x.groupe);
+  egal([g.candidat.id, g.membresCompares.length], ['rem', 1], 'proximité de rem');
+  egal(r.exclus.map((x) => x.candidat.id), [], 'tit ne figure pas dans « pas assez de positions »');
+  egal([r.compares.length, r.nbSuivis], [4, 4]);
+  // 3 membres, titulaire non comparé : le premier comparé dans l'ordre du groupe.
+  const qs3 = serie(15, { a: (i) => (i < 3 ? 'a' : null), b: tout('c'), c: tout('a'), x: tout('a'), y: tout('b'), z: tout('c') });
+  const cs3 = ['a', 'b', 'c', 'x', 'y', 'z'].map((id) => cand(id));
+  const r3 = B.calculer(qs3, lecteur(qs3, () => ({ option: 'a' })), cs3,
+    { groupes: L.lireLiees(indexLie(cs3, [{ id: 'g3', candidats: ['a', 'b', 'c'], titulaire: 'a', libelle: 'A, B ou C' }])) });
+  egal(r3.compares.find((x) => x.groupe).candidat.id, 'b', 'b vient avant c dans le groupe, même s’il est moins proche');
+  egal(r3.nbSuivis, 4);
+  // Aucun membre comparé : le groupe va une fois dans « pas assez de positions connues ».
+  const qs0 = serie(15, { tit: (i) => (i < 3 ? 'a' : null), rem: () => 'sans', x: tout('a'), y: tout('b'), z: tout('c'), w: tout('a') });
+  const cs0 = ['tit', 'rem', 'x', 'y', 'z', 'w'].map((id) => cand(id));
+  const r0 = B.calculer(qs0, lecteur(qs0, () => ({ option: 'a' })), cs0, { groupes: L.lireLiees(indexLie(cs0, [groupeRN()])) });
+  egal(r0.exclus.map((x) => [x.candidat.id, x.groupe && x.groupe.libelle]), [['tit', 'Tit ou Rem (P)']]);
+  egal([r0.compares.length, r0.nbSuivis], [4, 5], '« 4 candidats comparés sur 5 »');
+});
+
+test('liées : à égalité parfaite, le groupe se range par son libellé (le nom affiché), comme dans l’app', () => {
+  // Tous à 100 % sur 15 questions : ordre alphabétique ; le groupe (membre retenu « zz ») se range à « Bb ou Zz ».
+  const qs = serie(15, { zz: tout('a'), yy: tout('a'), a: tout('a'), c: tout('a'), d: tout('a') });
+  const cs = [{ id: 'zz', nom: 'Zz', statut: 'declare' }, { id: 'yy', nom: 'Yy', statut: 'pressenti' }, ...['a', 'c', 'd'].map((id) => ({ id, nom: id.toUpperCase(), statut: 'declare' }))];
+  const g = L.lireLiees(indexLie(cs, [{ id: 'g', candidats: ['zz', 'yy'], titulaire: 'zz', libelle: 'Bb ou Zz' }]));
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: g });
+  egal(r.compares.map((x) => x.candidat.id), ['a', 'zz', 'c', 'd']);
+  egal(r.resultats.map((x) => x.candidat.id), ['a', 'zz', 'c', 'd']);
+});
+
+test('liées : le regroupement peut faire tomber sous 4 comparés (aucun classement)', () => {
+  const qs = serie(15, { tit: tout('a'), rem: tout('a'), x: tout('b'), y: tout('c') });
+  const cs = ['tit', 'rem', 'x', 'y'].map((id) => cand(id));
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees(indexLie(cs, [groupeRN()])) });
+  egal([r.compares.length, r.resultats.length, r.nbSuivis], [3, 0, 3]);
+});
+
+test('liées : liste des candidats, le remplaçant juste sous le titulaire (tous ordres, recherche comprise)', () => {
+  const cs = ['rem', 'a', 'b', 'tit', 'c'].map((id) => cand(id));
+  const g = L.lireLiees(indexLie(cs, [groupeRN()]));
+  egal(L.placerRemplacants(cs, g).map((x) => [x.c.id, x.remplacant, x.sous]),
+    [['a', false, false], ['b', false, false], ['tit', false, false], ['rem', true, true], ['c', false, false]]);
+  egal(L.placerRemplacants([...cs].reverse(), g).map((x) => x.c.id), ['c', 'tit', 'rem', 'b', 'a'], 'ordre inverse');
+  egal(L.placerRemplacants([cs[0]], g).map((x) => [x.c.id, x.remplacant, x.sous]), [['rem', true, false]], 'remplaçant seul : même mention');
+  egal(L.placerRemplacants(cs, []).map((x) => x.c.id), ['rem', 'a', 'b', 'tit', 'c'], 'sans groupe : rien ne bouge');
+  egal(L.groupeDe(g, 'rem').id, 'rn');
+  egal(L.groupeDe(g, 'a'), null);
 });
 
 // ---------- Affichage ----------

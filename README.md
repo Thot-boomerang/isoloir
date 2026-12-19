@@ -72,6 +72,12 @@ dans `js/boussole-calcul.js`. Le retour au résultat retrouve la même hauteur e
 Recherche des candidats (lot 43) : champ tout en haut de `#/candidats` ; dès la première lettre, seuls les résultats s'affichent
 (accents, majuscules, tirets ignorés ; prénom, nom, nom court, parti ; noms d'abord), croix et « Effacer la recherche » pour vider
 (`filtrerCandidats` dans `js/outils.js`, même règle que l'app 1.12).
+Candidatures liées (lot 49, contrat du 19/12/2026, `candidatures_liees` de `candidats/index.json`, par exemple Le Pen et
+Bardella) : `js/liees.js` (sans dépendance) lit les groupes (ignorés s'ils ont moins de 2 membres non retirés). Bandeau
+« Un seul des deux sera candidat » en haut de la fiche de chaque membre ; dans la liste et la recherche, le remplaçant
+possible juste après son titulaire, avec la mention ; dans le test, le groupe compte pour un seul candidat (`regrouper` dans
+`js/boussole-calcul.js`, même règle que l'app : titulaire s'il est comparé, sinon le premier membre comparé ; M compté une fois),
+nommé par `libelle` dans le top 4, le classement, le détail (« Calculé sur les positions de… ») et le partage.
 
 Articles gardés (contrat, « `fil.json` ») : L'actu en détail (et ses filtres de rubrique), Monde (Tout et
 chaque continent, compteurs compris) et Positif montrent les 10 articles les plus récents de chaque onglet sur 30 jours,

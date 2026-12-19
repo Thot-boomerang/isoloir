@@ -15,6 +15,7 @@ import { propositionNotifications, activerNotifications } from './notifications.
 import { texteTop, ligneImage, fabriquerImage, partagerImage, messagePartage } from './partage-test.js';
 import { calculerProfil, AXES as AXES_PROFIL, LIBELLES_AXES, texteJauge, COMMENT_CALCULE, PROFIL_INCOMPLET } from './profil-calcul.js';
 import { FAMILLES } from './echiquier.js';
+import { lireLiees, groupeDe } from './liees.js';
 
 export const NOM_TEST = 'Quel candidat est le plus proche de vous ?';
 export const MENTION = 'Ce résultat compare des positions, pas des personnes ni des bilans. Il ne dit pas pour qui voter.';
@@ -49,6 +50,12 @@ const pluriel = (n, mot, pl = `${mot}s`) => `${n} ${n > 1 ? pl : mot}`;
 const estApp = (p) => p && p.niveau === 'approfondi';
 
 /**
+ * Ce que le résultat montre d'une ligne : le candidat, ou pour des candidatures liées (contrat, 19/12/2026) le titulaire
+ * renommé par `libelle` (« Le Pen ou Bardella (RN) »), avec sa photo et sa couleur.
+ */
+const vu = (x) => (x.groupe ? { ...x.groupe.titulaire, nom: x.groupe.libelle, nom_court: x.groupe.libelle } : x.candidat);
+
+/**
  * État du test, lu dans le navigateur seulement (accueil, onglet Candidats) :
  * `nouveau` (rien), `en-cours` (des réponses, pas de résultat), `fait` (un résultat existe). Avec le nombre de réponses.
  */
@@ -78,10 +85,12 @@ export function boutonRefaire(apres, classe = 'btn-quiz secondaire') {
  * Carte de l'accueil. Avant le test : « Faites le test » (en haut de l'accueil). Commencé : « Reprendre le test ».
  * Fait : « Revoir mes résultats » et « Refaire le test » (en bas de l'accueil), avec les noms du dernier résultat.
  */
-export function carteTestAccueil(parId = new Map()) {
+export function carteTestAccueil(parId = new Map(), groupes = []) {
   const e = etatTest();
   const fait = e.etat === 'fait';
-  const noms = fait ? e.top.map((id) => parId.get(id)).filter(Boolean).map(nomCourt) : [];
+  // Candidatures liées : un seul nom pour le groupe (« Le Pen ou Bardella (RN) »), même pour un résultat gardé d'avant.
+  const noms = fait ? [...new Set(e.top.map((id) => parId.get(id)).filter(Boolean)
+    .map((c) => { const g = groupeDe(groupes, c.id); return g ? g.libelle : nomCourt(c); }))] : [];
   const carte = h('section', { class: `carte-test${fait ? ' fait' : ''}`, 'aria-labelledby': 'titre-test' },
     h('span', { class: 'carte-test-icone', 'aria-hidden': 'true' }, icone('boussole', 28)),
     h('p', { class: 'carte-test-sur' }, fait ? 'Votre test' : 'Le test de la présidentielle'),
@@ -121,11 +130,11 @@ async function lireDonnees() {
   const candidats = liste(index.candidats).filter((c) => c && idValide(c.id));
   const rapides = B.questionsBoussole(comp, candidats);
   const approf = B.questionsApprofondi(comp, rapides);
-  return { candidats, rapides, approf, glossaire, profils };
+  return { candidats, groupes: lireLiees({ ...index, candidats }), rapides, approf, glossaire, profils };
 }
 
 export async function vueBoussole() {
-  const { candidats, rapides, approf, glossaire, profils } = await lireDonnees();
+  const { candidats, groupes, rapides, approf, glossaire, profils } = await lireDonnees();
   const page = h('div', { class: 'page page-boussole' }, barreRetour('Le test', 'candidats'));
   if (rapides.length < B.MIN_REPONSES) {
     page.appendChild(h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, NOM_TEST),
@@ -134,7 +143,7 @@ export async function vueBoussole() {
   }
   const zone = h('div', { class: 'contenu quiz-zone bouss-zone' });
   page.append(h('h1', { class: 'cache-visuel' }, NOM_TEST), zone);
-  const ctx = { zone, rapides, approf, parId: new Map([...rapides, ...approf].map((q) => [q.id, q])), candidats, glossaire, profils, partie: charger(rapides, approf) };
+  const ctx = { zone, rapides, approf, parId: new Map([...rapides, ...approf].map((q) => [q.id, q])), candidats, groupes, glossaire, profils, partie: charger(rapides, approf) };
   const p = ctx.partie;
   if (p && (p.fini || p.finiApp)) ecranFin(ctx, p.vu === 'approfondi' && p.finiApp ? 'approfondi' : p.fini ? 'rapide' : 'approfondi', false);
   else ecranAccueil(ctx);
@@ -371,7 +380,7 @@ function ecranQuestion(ctx, focus) {
 
 function ecranFin(ctx, niveau, focus) {
   const p = ctx.partie;
-  const r = B.calculer(questionsCalcul(ctx, niveau), p.reponses, ctx.candidats, { niveau });
+  const r = B.calculer(questionsCalcul(ctx, niveau), p.reponses, ctx.candidats, { niveau, groupes: ctx.groupes });
   if (!r.pret) { ecranPasAssez(ctx, r, focus); return; }
   ecranResultat(ctx, niveau, r, focus);
 }
@@ -426,13 +435,13 @@ function ecranResultat(ctx, niveau, r, focus) {
   const min = app ? B.MIN_COMMUNES_APPROFONDI : B.MIN_COMMUNES;
   const nbCompares = `${pluriel(r.compares.length, 'candidat')} comparé${r.compares.length > 1 ? 's' : ''} sur ${r.nbSuivis}`;
   const lecteur = `Calculé sur vos ${r.nbReponses} réponses${sansAvis ? `, sans les ${sansAvis} « Sans avis »` : ''}.`;
-  const exclus = [...r.exclus].sort((x, y) => String(x.candidat.nom).localeCompare(String(y.candidat.nom), 'fr'));
+  const exclus = [...r.exclus].sort((x, y) => String(vu(x).nom).localeCompare(String(vu(y).nom), 'fr'));
   const blocExclus = exclus.length ? replie(`exclus:${niveau}`,
     h('summary', null, `Pas assez de positions connues pour comparer (${exclus.length})`, icone('suite', 16)),
     h('p', { class: 'aide' }, app
       ? `Il faut au moins ${min} questions en commun avec vous, et au moins le tiers de vos réponses. Un candidat qui ne s’est pas prononcé ne compte ni pour ni contre.`
       : `Il faut au moins ${min} questions en commun avec vous, et au moins la moitié de vos réponses. Un candidat qui ne s’est pas prononcé ne compte ni pour ni contre.`),
-    h('ul', { class: 'bouss-exclus' }, exclus.map((x) => h('li', null, h('a', { href: `#/candidat/${x.candidat.id}` }, x.candidat.nom || nomCourt(x.candidat)),
+    h('ul', { class: 'bouss-exclus' }, exclus.map((x) => h('li', null, h('a', { href: `#/candidat/${x.candidat.id}` }, vu(x).nom || nomCourt(x.candidat)),
       h('span', { class: 'gris' }, ` · ${(RAISONS[x.raison] || RAISONS.aucune)(x, min)}`))))) : null;
 
   // Les deux résultats existent : on passe de l'un à l'autre.
@@ -578,7 +587,7 @@ function carteNotifications(p, niveau) {
 // ---------- Partager mes résultats ----------
 
 function blocPartage(r, niveau, nomProfil = null) {
-  const lignes = r.resultats.map(ligneImage);
+  const lignes = r.resultats.map((x) => ligneImage({ ...x, candidat: vu(x) }));
   const texte = texteTop(lignes.map((l) => l.nom), undefined, nomProfil);
   // L'image est préparée dès l'affichage : au toucher, la feuille de partage s'ouvre tout de suite (Safari l'exige).
   let image = null;
@@ -607,7 +616,8 @@ function blocPartage(r, niveau, nomProfil = null) {
 
 /** Carte d'un des premiers (même taille pour chacun) : rang, photo, nom, proximité, accords et désaccords forts dépliables. */
 function carteResultat(x, rang) {
-  const c = x.candidat;
+  const c = x.candidat; // pour des candidatures liées : le membre dont les positions sont comparées
+  const v = vu(x);
   const { accords, desaccords } = B.pointsForts(x.details);
   const ligne = (d) => {
     const q = d.q;
@@ -619,13 +629,14 @@ function carteResultat(x, rang) {
       h('p', { class: 'bouss-point-ligne' }, h('span', { class: 'bouss-point-qui' }, 'Vous'), h('span', null, libelle(d.optionLecteur), d.poids > 1 ? h('span', { class: 'bouss-point-important' }, ' · important pour vous') : null)),
       h('p', { class: 'bouss-point-ligne' }, h('span', { class: 'bouss-point-qui' }, nomCourt(c)), h('span', null, dit)));
   };
-  return h('article', { class: 'bouss-resultat', style: { '--c': couleurSure(c.couleur) } },
+  return h('article', { class: 'bouss-resultat', style: { '--c': couleurSure(v.couleur) } },
     h('div', { class: 'bouss-resultat-tete' },
       h('span', { class: 'bouss-rang', 'aria-label': `${rang}e` }, String(rang)),
-      bulle(c, { taille: 'tete', lien: false }),
+      bulle(v, { taille: 'tete', lien: false }),
       h('div', { class: 'bouss-resultat-qui' },
-        h('h3', { class: 'bouss-resultat-nom' }, c.nom || nomCourt(c)),
-        c.parti ? h('p', { class: 'bouss-resultat-parti' }, c.parti) : null)),
+        h('h3', { class: 'bouss-resultat-nom' }, v.nom || nomCourt(v)),
+        v.parti ? h('p', { class: 'bouss-resultat-parti' }, v.parti) : null)),
+    x.groupe ? surLesPositions(x) : null,
     h('div', { class: 'bouss-jauge', role: 'img', 'aria-label': `${x.pourcent} % de proximité` }, h('span', { style: { width: `${x.pourcent}%` } })),
     h('p', { class: 'bouss-proximite' }, h('strong', null, `${x.pourcent} % de proximité`), `, d’accord sur ${x.nbAccords} des ${x.communes} questions comparées`),
     x.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
@@ -638,7 +649,14 @@ function carteResultat(x, rang) {
         desaccords.length ? h('ul', { class: 'bouss-points' }, desaccords.map(ligne)) : h('p', { class: 'gris petit-texte' }, 'Pas de désaccord fort.'))),
     h('div', { class: 'bouss-resultat-actions' },
       h('a', { class: 'btn-quiz secondaire bouss-voir-detail', href: `#/boussole/detail/${c.id}` }, 'Voir tout le détail'),
-      h('a', { class: 'lien-suite bouss-fiche', href: `#/candidat/${c.id}` }, 'Voir sa fiche', icone('suite', 18))));
+      h('a', { class: 'lien-suite bouss-fiche', href: `#/candidat/${c.id}` }, x.groupe ? `Voir la fiche de ${nomCourt(c)}` : 'Voir sa fiche', icone('suite', 18))));
+}
+
+/** Candidatures liées : de qui viennent les positions comparées (« Calculé sur les positions de Marine Le Pen »). */
+function surLesPositions(x, membre = x.candidat) {
+  return h('p', { class: 'bouss-liees-sur' }, icone('info', 14),
+    h('span', null, 'Calculé sur les positions de ', h('strong', null, membre.nom || nomCourt(membre)),
+      x.groupe.membres.length > 1 ? ` · ${x.groupe.membres.length === 2 ? 'un seul des deux' : `un seul des ${x.groupe.membres.length}`} sera candidat` : null));
 }
 
 /** « Voir tous les candidats » : le classement complet, chaque ligne vers le même détail. */
@@ -648,9 +666,9 @@ function blocTous(r, niveau) {
   const liste_ = h('ol', { class: 'bouss-tous', id: `bouss-tous-${niveau}`, hidden: !ouverts.has(cle) }, r.compares.map((x, i) => h('li', null,
     h('a', { class: 'bouss-tous-ligne', href: `#/boussole/detail/${x.candidat.id}` },
       h('span', { class: 'bouss-tous-rang' }, String(i + 1)),
-      bulle(x.candidat, { taille: 'tete', lien: false }),
+      bulle(vu(x), { taille: 'tete', lien: false }),
       h('span', { class: 'bouss-tous-qui' },
-        h('span', { class: 'bouss-tous-nom' }, x.candidat.nom || nomCourt(x.candidat)),
+        h('span', { class: 'bouss-tous-nom' }, vu(x).nom || nomCourt(x.candidat)),
         h('span', { class: 'bouss-tous-nb' + (x.peu ? ' peu' : '') }, `d’accord sur ${pluriel(x.nbAccords, 'question')}`, x.peu ? ' · comparé sur peu de questions' : null)),
       h('span', { class: 'bouss-tous-pct' }, `${x.pourcent} %`),
       icone('suite', 18)))));
@@ -683,7 +701,7 @@ async function resultatEnregistre() {
   if (!partie || !(partie.fini || partie.finiApp)) return { r: null };
   const niveau = partie.vu === 'approfondi' && partie.finiApp ? 'approfondi' : partie.fini ? 'rapide' : 'approfondi';
   const questions = niveau === 'approfondi' ? [...d.rapides, ...d.approf] : d.rapides;
-  const r = B.calculer(questions, partie.reponses, d.candidats, { niveau });
+  const r = B.calculer(questions, partie.reponses, d.candidats, { niveau, groupes: d.groupes });
   return { questions, partie, niveau, r: r.pret && r.resultats.length ? r : null };
 }
 
@@ -707,17 +725,20 @@ export async function vueDetailBoussole(id) {
   const { questions, partie, niveau, r } = await resultatEnregistre();
   const titre = 'Détail de vos réponses';
   if (!r) return pageSansResultat(titre);
-  const x = r.compares.find((y) => y.candidat.id === id);
+  // Candidatures liées : la ligne du groupe, et le membre demandé (le retenu, ou un autre membre comparé).
+  const x = r.compares.find((y) => (y.membresCompares || [y]).some((m) => m.candidat.id === id));
   if (!x) {
     return h('div', { class: 'page page-boussole' }, barreRetour(titre, '#/boussole'),
       h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, titre),
         vide('Ce candidat n’a pas assez de positions connues sur vos questions pour être comparé.'),
         h('div', { class: 'quiz-actions' }, h('a', { class: 'btn-quiz secondaire', href: '#/boussole' }, 'Retour au résultat'))));
   }
-  const c = x.candidat;
+  const m = (x.membresCompares || [x]).find((y) => y.candidat.id === id); // le membre montré, avec sa proximité à lui
+  const c = m.candidat;
   const d = B.detail(questions, partie.reponses, c);
   const nom = nomCourt(c);
   const rang = r.compares.indexOf(x) + 1;
+  const autres = x.groupe ? x.membresCompares.filter((y) => y !== m) : [];
   const groupe = (g) => {
     const lignes = d[g.cle];
     return h('section', { class: `bouss-groupe ${g.ton}` },
@@ -728,15 +749,19 @@ export async function vueDetailBoussole(id) {
     barreRetour(titre, '#/boussole'),
     h('div', { class: 'contenu' },
       h('p', { class: 'etiquette bouss-detail-sur' }, `${niveau === 'approfondi' ? 'Test approfondi' : 'Test rapide'} · ${rang}e sur ${r.compares.length}`),
+      x.groupe ? h('p', { class: 'bouss-liees-libelle' }, x.groupe.libelle) : null,
       h('a', { class: 'bouss-detail-tete', href: `#/candidat/${c.id}`, style: { '--c': couleurSure(c.couleur) } },
         bulle(c, { taille: 'tete', lien: false }),
         h('span', { class: 'bouss-resultat-qui' },
           h('h1', { class: 'bouss-resultat-nom' }, c.nom || nom),
           c.parti ? h('span', { class: 'bouss-resultat-parti' }, c.parti) : null),
         icone('suite', 20)),
-      h('div', { class: 'bouss-jauge', role: 'img', 'aria-label': `${x.pourcent} % de proximité` }, h('span', { style: { width: `${x.pourcent}%` } })),
-      h('p', { class: 'bouss-proximite' }, h('strong', null, `${x.pourcent} % de proximité`), `, d’accord sur ${x.nbAccords} des ${x.communes} questions comparées`),
-      x.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
+      x.groupe ? surLesPositions(x, c) : null,
+      autres.length ? h('ul', { class: 'bouss-liees-autres' }, autres.map((y) => h('li', null,
+        h('a', { class: 'lien-suite', href: `#/boussole/detail/${y.candidat.id}` }, `Voir le détail pour ${y.candidat.nom || nomCourt(y.candidat)}`, icone('suite', 16))))) : null,
+      h('div', { class: 'bouss-jauge', role: 'img', 'aria-label': `${m.pourcent} % de proximité` }, h('span', { style: { width: `${m.pourcent}%` } })),
+      h('p', { class: 'bouss-proximite' }, h('strong', null, `${m.pourcent} % de proximité`), `, d’accord sur ${m.nbAccords} des ${m.communes} questions comparées`),
+      m.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
       h('p', { class: 'bouss-detail-resume' }, `Vos ${d.total} réponses, une par une : ${d.convergences.length} en convergence, ${d.divergences.length} en divergence, ${d.sansPosition.length} sans position connue.`),
       mention(),
       h('p', { class: 'aide bouss-detail-ordre' }, 'Dans chaque groupe, vos questions « importantes » d’abord, puis l’ordre des thèmes.'),
@@ -785,9 +810,9 @@ export async function vueAutreCandidat() {
       h('p', { class: 'aide' }, `Les ${tous.length} candidats comparés, par ordre alphabétique. Choisissez-en un pour voir, question par question, ce qui vous rapproche et ce qui vous éloigne.`),
       h('ul', { class: 'lignes-cand' }, tous.map((x) => h('li', null,
         h('a', { class: 'ligne-cand', href: `#/boussole/detail/${x.candidat.id}` },
-          bulle(x.candidat, { taille: 'tete', lien: false }),
-          h('span', { class: 'ligne-cand-qui' }, h('strong', null, x.candidat.nom || nomCourt(x.candidat)),
-            x.candidat.parti ? h('span', null, x.candidat.parti) : null),
+          bulle(vu(x), { taille: 'tete', lien: false }),
+          h('span', { class: 'ligne-cand-qui' }, h('strong', null, vu(x).nom || nomCourt(x.candidat)),
+            vu(x).parti ? h('span', null, vu(x).parti) : null),
           icone('suite', 20))))),
       mention()));
 }

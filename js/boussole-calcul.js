@@ -119,6 +119,8 @@ export function nbReponses(questions, reponses) {
   return reponsesUtiles(questions, reponses).length;
 }
 
+/** Nom de tri d'une ligne : celui qui s'affiche (`libelle` pour des candidatures liées). */
+const nomLigne = (x) => (x.groupe ? { nom: x.groupe.libelle } : x.candidat);
 const nomTri = (c) => String((c && (c.nom || c.nom_court || c.id)) || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -131,13 +133,14 @@ const nomTri = (c) => String((c && (c.nom || c.nom_court || c.id)) || '')
  * - `exclus` : candidats non retirés qui n'ont pas assez de positions connues ({ candidat, communes, raison }),
  *   raison : `aucune` (aucune question commune), `peu` (moins de 7, ou de 12 au test approfondi), `moitie` (moins de la
  *   moitié des réponses, test rapide), `tiers` (moins du tiers, test approfondi) ;
- * - `nbSuivis` : candidats non retirés (« N candidats comparés sur M »).
+ * - `nbSuivis` : candidats non retirés (« N candidats comparés sur M »), un groupe de candidatures liées compté une fois ;
+ * - `groupes` (option) : candidatures liées (liees.js) ; chacune compte pour un seul candidat (voir `regrouper`).
  * `details` : [{ q, optionLecteur, optionCandidat, accord, poids }] dans l'ordre des questions ;
  * `nbAccords` : questions communes où l'accord est ≥ 0,5 (« d'accord sur N questions »).
  * `niveau` : `rapide` (au moins 7 questions communes et la moitié des réponses) ou `approfondi` (au moins 12 et le tiers ;
  * `questions` = celles des deux niveaux).
  */
-export function calculer(questions, reponses, candidats, { niveau = 'rapide' } = {}) {
+export function calculer(questions, reponses, candidats, { niveau = 'rapide', groupes = [] } = {}) {
   const approfondi = niveau === 'approfondi';
   const minimum = approfondi ? MIN_COMMUNES_APPROFONDI : MIN_COMMUNES;
   const part = approfondi ? 3 : 2; // le tiers ou la moitié des réponses
@@ -163,21 +166,57 @@ export function calculer(questions, reponses, candidats, { niveau = 'rapide' } =
     const nbAccords = details.filter((d) => d.accord >= 0.5 - EPS).length;
     compares.push({ candidat: c, proximite, pourcent: Math.round(proximite * 100), communes, peu: communes < PEU_COMMUNES, nbAccords, details });
   }
-  compares.sort(comparer);
-  let resultats = [];
-  if (n >= MIN_REPONSES && compares.length >= NB_RESULTATS) {
-    const dernier = compares[NB_RESULTATS - 1];
-    resultats = compares.filter((x, i) => i < NB_RESULTATS
-      || (Math.abs(x.proximite - dernier.proximite) < EPS && x.communes === dernier.communes));
+  const g = regrouper(compares, exclus, actifs, groupes);
+  g.compares.sort(comparer); // après le regroupement : un groupe se range par son `libelle`, comme dans l'app
+  return { nbReponses: n, pret: n >= MIN_REPONSES, compares: g.compares, resultats: premiers(g.compares, n), exclus: g.exclus, nbSuivis: g.nbSuivis, niveau: approfondi ? 'approfondi' : 'rapide' };
+}
+
+/** Les 4 premiers (plus en cas d'égalité avec le 4e), rien s'il y a moins de 4 comparés ou moins de 15 réponses. */
+function premiers(compares, n) {
+  if (n < MIN_REPONSES || compares.length < NB_RESULTATS) return [];
+  const dernier = compares[NB_RESULTATS - 1];
+  return compares.filter((x, i) => i < NB_RESULTATS
+    || (Math.abs(x.proximite - dernier.proximite) < EPS && x.communes === dernier.communes));
+}
+
+/**
+ * Candidatures liées (contrat, `candidatures_liees`, 19/12/2026) : un groupe compte pour un seul candidat.
+ * `groupes` : ceux de liees.js (lireLiees), membres non retirés. Membre retenu : le titulaire s'il est comparé, sinon le
+ * premier membre comparé dans l'ordre du groupe. Les autres membres sortent de `compares` (trié ensuite : à égalité
+ * parfaite, le groupe se range selon son `libelle`, le nom affiché, comme dans l'app) et de `exclus`. Aucun membre comparé :
+ * une seule ligne dans `exclus`, celle du titulaire. La ligne retenue porte `groupe` et `membresCompares` (les lignes de
+ * tous les membres comparés, dans l'ordre du groupe) ; la ligne d'exclus d'un groupe porte `groupe`.
+ * `nbSuivis` (M) compte le groupe une fois. Même règle dans l'app Android.
+ */
+export function regrouper(compares, exclus, actifs, groupes = []) {
+  let c = [...compares];
+  let e = [...exclus];
+  let nbSuivis = actifs.length;
+  const ids = new Set(actifs.map((x) => x.id));
+  for (const g of liste(groupes)) {
+    const membres = liste(g && g.membres).map((m) => m.id).filter((id) => ids.has(id));
+    if (membres.length < 2) continue;
+    nbSuivis -= membres.length - 1;
+    const titulaire = g.titulaire && membres.includes(g.titulaire.id) ? g.titulaire.id : membres[0];
+    const lignes = membres.map((id) => c.find((x) => x.candidat.id === id)).filter(Boolean);
+    const retenue = lignes.find((x) => x.candidat.id === titulaire) || lignes[0];
+    if (retenue) {
+      const autres = new Set(lignes.filter((x) => x !== retenue));
+      c = c.filter((x) => !autres.has(x)).map((x) => (x === retenue ? { ...x, groupe: g, membresCompares: lignes } : x));
+      e = e.filter((x) => !membres.includes(x.candidat.id));
+    } else {
+      const garde = e.find((x) => x.candidat.id === titulaire);
+      e = e.filter((x) => !membres.includes(x.candidat.id) || x === garde).map((x) => (x === garde ? { ...x, groupe: g } : x));
+    }
   }
-  return { nbReponses: n, pret: n >= MIN_REPONSES, compares, resultats, exclus, nbSuivis: actifs.length, niveau: approfondi ? 'approfondi' : 'rapide' };
+  return { compares: c, exclus: e, nbSuivis };
 }
 
 /** Plus proche d'abord ; à égalité, plus de questions communes ; puis ordre alphabétique. */
 export function comparer(a, b) {
   if (Math.abs(a.proximite - b.proximite) >= EPS) return b.proximite - a.proximite;
   if (a.communes !== b.communes) return b.communes - a.communes;
-  const x = nomTri(a.candidat); const y = nomTri(b.candidat);
+  const x = nomTri(nomLigne(a)); const y = nomTri(nomLigne(b));
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
@@ -285,7 +324,7 @@ export function detail(questions, reponses, candidat) {
 /** « Comparer mes réponses avec un autre candidat » : les candidats comparés, par ordre alphabétique (sans pourcentage). */
 export function choixAutreCandidat(compares) {
   return [...liste(compares)].sort((a, b) => {
-    const x = nomTri(a.candidat); const y = nomTri(b.candidat);
+    const x = nomTri(nomLigne(a)); const y = nomTri(nomLigne(b));
     if (x !== y) return x < y ? -1 : 1;
     const i = String(a.candidat.id); const j = String(b.candidat.id);
     return i < j ? -1 : i > j ? 1 : 0;

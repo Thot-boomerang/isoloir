@@ -15,6 +15,7 @@ import { carteDebunkAccueil } from './verifications.js';
 import { lienMesCandidats, celluleBulle } from './suivi.js';
 import { soulignerPage } from './glossaire.js';
 import { boutonEcouter, texteLisible } from './ecouter.js';
+import { lireLiees, placerRemplacants } from './liees.js';
 
 // Filtres gardés pendant la visite.
 const filtre = { statut: 'tous', texte: '' };
@@ -47,6 +48,7 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
   const parId = new Map(candidats.map((c) => [c.id, c]));
+  const groupes = lireLiees({ ...index, candidats }); // candidatures liées (« un seul des deux sera candidat »)
   const dossiersParId = new Map(liste(dossiers.dossiers).map((d) => [d.id, d]));
   const articles = liste(ed.presidentielle).filter((a) => a && a.id);
   // L'actu en détail : les articles gardés (fil.json, 10 par onglet sur 30 jours), sinon ceux de la dernière édition.
@@ -82,8 +84,8 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('casserole', 22)),
         h('span', { class: 'lien-echiquier-texte' }, h('strong', null, 'Casseroles'), h('span', null, 'Les affaires de chaque candidat, triables par nombre')),
         icone('suite', 20)) : null,
-      listeCandidats(candidats, recents));
-    corps = h('section', { class: 'bloc', id: 'candidats' }, candidats.length ? blocRecherche(candidats, recents, reste) : null, reste);
+      listeCandidats(candidats, recents, groupes));
+    corps = h('section', { class: 'bloc', id: 'candidats' }, candidats.length ? blocRecherche(candidats, recents, reste, groupes) : null, reste);
   } else if (sous === 'essentiel') {
     // Le brief toujours ouvert, puis L'actu en détail (articles de la présidentielle, filtrables par rubrique).
     const brief = blocEssentiel(ed, { toujoursOuvert: true });
@@ -97,7 +99,7 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
   } else {
     // 1. Le test (en haut tant qu'il n'est pas fait), 2. les 3 infos du jour, 3. un Debunk ; le test fait passe en bas.
     const fait = etatTest().etat === 'fait';
-    const test = carteTestAccueil(parId);
+    const test = carteTestAccueil(parId, groupes);
     corps = [
       aideInstallation(),
       fait ? null : test,
@@ -216,7 +218,7 @@ function blocEssentiel(ed, { toujoursOuvert = false } = {}) {
  * Recherche tout en haut de l'onglet Candidats (app 1.12) : dès la première lettre, sans tenir compte des accents ni
  * des majuscules (prénom, nom, nom court, parti) ; résultats seuls, un bouton pour vider. Texte gardé pendant la visite.
  */
-function blocRecherche(candidats, recents, reste) {
+function blocRecherche(candidats, recents, reste, groupes = []) {
   const resultats = h('div', { class: 'recherche-resultats' });
   const champ = h('input', { type: 'search', class: 'recherche-champ', placeholder: 'Rechercher un candidat', 'aria-label': 'Rechercher un candidat, par son nom ou son parti',
     autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
@@ -228,10 +230,11 @@ function blocRecherche(candidats, recents, reste) {
     reste.hidden = actif;
     resultats.hidden = !actif;
     if (!actif) { resultats.replaceChildren(); return; }
-    const res = filtrerCandidats(candidats, filtre.texte);
+    // Candidatures liées : un remplaçant possible juste sous son titulaire s'ils sont trouvés tous les deux, seul sinon.
+    const res = placerRemplacants(filtrerCandidats(candidats, filtre.texte), groupes);
     resultats.replaceChildren(
       h('p', { class: 'compte' }, res.length ? `${res.length} candidat${res.length > 1 ? 's' : ''} trouvé${res.length > 1 ? 's' : ''}` : 'Aucun candidat trouvé'),
-      res.length ? h('ul', { class: 'lignes-cand' }, res.map((c) => h('li', null, ligneCandidat(c, recents.has(c.id)))))
+      res.length ? h('ul', { class: 'lignes-cand' }, res.map(({ c, remplacant, sous }) => h('li', { class: sous ? 'remplacant' : null }, ligneCandidat(c, recents.has(c.id), remplacant))))
         : vide('Aucun candidat ne correspond à cette recherche. Essayez un prénom, un nom ou un parti.'),
       h('button', { class: 'btn-quiz secondaire recherche-effacer', type: 'button', onclick: effacer }, 'Effacer la recherche'));
   };
@@ -242,15 +245,17 @@ function blocRecherche(candidats, recents, reste) {
   return [h('div', { class: 'recherche recherche-haut', role: 'search' }, icone('loupe', 20), champ, vider), h('div', { 'aria-live': 'polite' }, resultats)];
 }
 
-/** Une ligne de résultat : bulle, nom, parti, vers la fiche. */
-function ligneCandidat(c, recent) {
+/** Une ligne de résultat : bulle, nom, parti (et « Remplaçant possible » pour des candidatures liées), vers la fiche. */
+function ligneCandidat(c, recent, remplacant = false) {
   return h('a', { class: 'ligne-cand', href: `#/candidat/${c.id}` },
     bulle(c, { taille: 'tete', lien: false, recent }),
-    h('span', { class: 'ligne-cand-qui' }, h('strong', null, c.nom || c.nom_court || c.id), c.parti ? h('span', null, c.parti) : null),
+    h('span', { class: 'ligne-cand-qui' }, h('strong', null, c.nom || c.nom_court || c.id),
+      remplacant ? h('span', { class: 'mention-remplacant' }, 'Remplaçant possible') : null,
+      c.parti ? h('span', null, c.parti) : null),
     icone('suite', 20));
 }
 
-function listeCandidats(candidats, recents) {
+function listeCandidats(candidats, recents, groupes = []) {
   if (!candidats.length) return vide('La liste des candidats n’est pas disponible pour le moment.');
   const grille = h('div', { class: 'grille-bulles' });
   const compte = h('p', { class: 'compte', 'aria-live': 'polite' });
@@ -260,7 +265,12 @@ function listeCandidats(candidats, recents) {
 
   const maj = () => {
     const res = candidats.filter((c) => filtre.statut === 'tous' || c.statut === filtre.statut);
-    grille.replaceChildren(...res.map((c) => celluleBulle(c, { recent: recents.has(c.id) })));
+    // Candidatures liées : les remplaçants possibles juste après leur titulaire, avec la mention.
+    grille.replaceChildren(...placerRemplacants(res, groupes).map(({ c, remplacant }) => {
+      const cel = celluleBulle(c, { recent: recents.has(c.id) });
+      if (remplacant) { cel.classList.add('remplacant'); cel.appendChild(h('span', { class: 'mention-remplacant' }, 'Remplaçant possible')); }
+      return cel;
+    }));
     if (!res.length) grille.appendChild(vide('Aucun candidat dans cette catégorie.'));
     compte.textContent = `${res.length} candidat${res.length > 1 ? 's' : ''}`;
     for (const s of statuts) puces[s].setAttribute('aria-pressed', String(filtre.statut === s));

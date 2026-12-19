@@ -14,6 +14,7 @@ import { boutonSuivre } from './suivi.js';
 import { boutonPartager } from './partager.js';
 import { blocVerificationsCandidat } from './verifications.js';
 import { soulignerPage } from './glossaire.js';
+import { lireLiees, groupeDe, titreLiees } from './liees.js';
 
 // Grands thèmes du programme (champ `axe`), dans l'ordre du contrat. `axe` absent ou inconnu = autres.
 // `slug` : forme pour l'adresse ; `court` : libellé des puces.
@@ -59,11 +60,12 @@ const SENS = {
 const OFFICIELS = /(^|\.)(assemblee-nationale\.fr|senat\.fr|europarl\.europa\.eu)$/;
 
 export async function vueCandidat({ id, onglet, axe }) {
-  const [c, ed, dossiers, verifs] = await Promise.all([
+  const [c, ed, dossiers, verifs, index] = await Promise.all([
     D.candidat(id),
     onglet ? null : D.siPossible(D.derniereEdition()),
     onglet ? null : D.siPossible(D.indexDossiers(), { dossiers: [] }),
     onglet ? null : blocVerificationsCandidat({ id }),
+    D.siPossible(D.indexCandidats(), { candidats: [] }),
   ]);
   const actif = ONGLETS.some((o) => o.id === onglet) ? onglet : 'resume';
   const nomCourt = c.nom_court || deduireNomCourt(c.nom);
@@ -78,7 +80,7 @@ export async function vueCandidat({ id, onglet, axe }) {
   else if (actif === 'parcours') corps = ongletParcours(c, presentation);
   else corps = ongletResume(c, programme, base, ed, dossiers, presentation, verifs);
 
-  const zone = h('div', { class: 'contenu fiche-corps' }, corps, majLe(c.mis_a_jour));
+  const zone = h('div', { class: 'contenu fiche-corps' }, bandeauLiees(groupeDe(lireLiees(index), c.id), c.id), corps, majLe(c.mis_a_jour));
   await soulignerPage(zone);
   return h('div', { class: 'page fiche-candidat' },
     barreRetour(nomCourt, 'candidats'),
@@ -86,6 +88,31 @@ export async function vueCandidat({ id, onglet, axe }) {
     h('nav', { class: 'segments', 'aria-label': 'Parties de la fiche' }, h('div', { class: 'segments-rail' },
       ONGLETS.map((o) => h('a', { class: `segment segment-${o.id}`, href: base + o.chemin, 'aria-current': o.id === actif ? 'page' : null }, o.libelle)))),
     zone);
+}
+
+// ---------- Candidatures liées (contrat, `candidatures_liees`, 19/12/2026) ----------
+
+/**
+ * En haut de la fiche de chaque membre d'un groupe : « Un seul des deux sera candidat », l'explication, les autres
+ * membres en lien (photo et nom, avec « Candidature déclarée » ou « Remplaçant possible ») et les sources.
+ */
+function bandeauLiees(g, id) {
+  if (!g) return null;
+  const autres = g.membres.filter((m) => m.id !== id);
+  // L'explication commence souvent par le titre du bandeau (« Un seul des deux sera candidat. ») : on ne le répète pas.
+  const titre = titreLiees(g);
+  const explication = g.explication.toLowerCase().startsWith(`${titre.toLowerCase()}.`) ? g.explication.slice(titre.length + 1).trim() : g.explication;
+  const role = (m) => (m === g.titulaire ? LIBELLE_STATUT[m.statut] || 'Candidat aujourd’hui' : 'Remplaçant possible');
+  return h('section', { class: 'bandeau-liees', 'aria-labelledby': `liees-${g.id}` },
+    h('p', { class: 'etiquette bandeau-liees-sur' }, icone('info', 14), g.libelle),
+    h('h2', { class: 'bandeau-liees-titre', id: `liees-${g.id}` }, titre),
+    explication ? h('p', { class: 'bandeau-liees-texte' }, explication) : null,
+    h('ul', { class: 'bandeau-liees-autres' }, autres.map((m) => h('li', null,
+      h('a', { class: 'ligne-cand', href: `#/candidat/${m.id}` },
+        bulle(m, { taille: 'tete', lien: false }),
+        h('span', { class: 'ligne-cand-qui' }, h('strong', null, m.nom || m.nom_court || m.id), h('span', null, role(m))),
+        icone('suite', 20))))),
+    g.sources.length ? h('div', { class: 'bandeau-liees-sources' }, g.sources.map((s) => sourceMini(s))) : null);
 }
 
 // ---------- En-tête ----------
