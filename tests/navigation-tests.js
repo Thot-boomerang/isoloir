@@ -53,7 +53,7 @@ const ANCIENNES = [
 await test('5 onglets dans l’ordre de l’app, libellés et adresses', () => {
   egal(ONGLETS.map((o) => [o.id, o.libelle, o.href]), [
     ['accueil', 'Accueil', '#/'], ['candidats', 'Candidats', '#/candidats'], ['monde', 'Monde', '#/monde'],
-    ['essentiel', 'L’essentiel', '#/essentiel'], ['vraifaux', 'Vrai/Faux', '#/verifications'],
+    ['essentiel', 'L’essentiel', '#/essentiel'], ['vraifaux', 'Debunk', '#/verifications'],
   ]);
 });
 
@@ -144,18 +144,41 @@ function liensValides(page, quoi) {
   }
 }
 
-await test('Accueil : en-tête Présidentielle, plus de sous-onglets, cartes et titres du moment, pas de sondages', async () => {
+await test('Accueil à 3 blocs : le test en haut (en bas une fois fait), 3 infos du jour + « Voir plus », un Debunk', async () => {
+  localStorage.removeItem('actu.boussole');
   const page = await P.vueAccueil(ctx);
   egal(page.querySelector('h1').textContent, 'Présidentielle');
   egal(page.querySelector('.sous-onglets'), null, 'sous-onglets');
-  vrai(page.querySelector('details.essentiel'), 'L’essentiel');
-  vrai(page.querySelector('a.carte-comparer[href="#/comparateur"]'), 'carte Comparer');
-  vrai(page.querySelector('#titres a.lien-suite[href="#/actu"]'), 'lien vers L’actu en détail');
+  const blocs = () => [...page.querySelectorAll(':scope > .carte-test, :scope > #infos-jour, :scope > .debunk-accueil')].map((b) => b.id || b.className.split(' ')[0]);
+  egal(blocs()[0], 'carte-test', 'le test en haut');
+  egal(page.querySelector('.carte-test .btn-quiz').textContent, 'Faites le test');
+  egal(page.querySelector('.carte-test-titre').textContent.replace(/\s/g, ' '), 'Quel candidat est le plus proche de vous ?');
+  vrai(page.querySelectorAll('#infos-jour .info-jour').length >= 1 && page.querySelectorAll('#infos-jour .info-jour').length <= 3, '1 à 3 infos');
+  vrai(page.querySelector('#infos-jour a.voir-plus[href="#/essentiel"]'), 'Voir plus → L’essentiel');
   egal(page.querySelector('#sondages'), null, 'les sondages sont dans l’onglet Candidats');
+  egal(page.querySelector('details.essentiel'), null, 'le brief est dans l’onglet L’essentiel');
   liensValides(page, 'Accueil');
+  // Test fait : il passe en bas et devient « Revoir mes résultats / Refaire le test ».
+  localStorage.setItem('actu.boussole', JSON.stringify({ ordre: ['q'], reponses: { q: { option: 'a' } }, pos: 0, fini: true, resultat: { top: [] } }));
+  const apres = await P.vueAccueil(ctx);
+  const enfants = [...apres.querySelectorAll(':scope > .carte-test, :scope > #infos-jour, :scope > .debunk-accueil')];
+  egal(enfants[enfants.length - 1].classList.contains('carte-test'), true, 'le test en bas');
+  egal([...apres.querySelectorAll('.carte-test .btn-quiz')].map((b) => b.textContent), ['Revoir mes résultats', 'Refaire le test']);
+  localStorage.removeItem('actu.boussole');
 });
 
-await test('Candidats : recherche, Comparer et Boussole, sondages (comme l’app), échiquier, casseroles, la liste', async () => {
+await test('Rien ne disparaît : ce qui a quitté l’accueil est dans un autre onglet', async () => {
+  const cand = await P.vueCandidats(ctx);
+  vrai(cand.querySelector('a.gros-bouton[href="#/comparateur"]'), 'Comparer (Candidats)');
+  vrai(cand.querySelector('a.gros-bouton[href="#/boussole"]'), 'le test (Candidats)');
+  vrai(cand.querySelector('a[href="#/quiz"], a[href^="#/quiz/"]'), 'quiz (Candidats)');
+  vrai(cand.querySelector('a[href="#/mes-candidats"]'), 'Mes candidats (Candidats)');
+  const ess = await P.vueEssentiel(ctx);
+  vrai(ess.querySelector('details.essentiel'), 'le brief (L’essentiel)');
+  vrai(ess.querySelector('#articles'), 'L’actu en détail (L’essentiel)');
+});
+
+await test('Candidats : recherche, Comparer et le test, sondages (comme l’app), échiquier, casseroles, la liste', async () => {
   const page = await P.vueCandidats(ctx);
   egal(page.querySelector('h1').textContent, 'Candidats');
   egal(page.querySelector('.sous-onglets'), null, 'sous-onglets');

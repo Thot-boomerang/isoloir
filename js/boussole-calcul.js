@@ -1,4 +1,5 @@
-// Calcul de la boussole des programmes (contrat, « Boussole des programmes », règles du 16/12/2026).
+// Calcul du test « Quel candidat est le plus proche de vous ? » (contrat, « Boussole des programmes », règles du 16/12/2026,
+// refaites le 19/12/2026 : test rapide de 20 questions, test approfondi de 30 de plus, les 4 plus proches).
 // Module pur : aucune dépendance, aucun accès au DOM ni au réseau, pour être testé seul (web/tests/boussole.html).
 // Le même calcul est fait dans l'app Android : toute modification doit y être reportée.
 //
@@ -7,14 +8,19 @@
 //   le rang se compte parmi elles ;
 // - une réponse de candidat compte si `statut` = `position` et `option` est une option de la question
 //   (la plus récente par `source.date` si le candidat en a plusieurs) ;
-// - égalité avec le 3e : même proximité (écart de moins de 1e-9, contre le bruit des flottants) ET même nombre de
+// - égalité avec le 4e : même proximité (écart de moins de 1e-9, contre le bruit des flottants) ET même nombre de
 //   questions communes ; tous ces ex æquo sont montrés ;
 // - ordre alphabétique : `nom` sans accents, en minuscules, comparé caractère par caractère (comme l'app) ;
-// - moins de 3 candidats comparables : pas de classement du tout (jamais un seul candidat mis en avant) ;
-// - accord fort : accord ≥ 0,75 ; désaccord fort : accord ≤ 0,25 ; 2 de chaque au plus.
+// - moins de 4 candidats comparables : pas de classement du tout (jamais un seul candidat mis en avant) ;
+// - accord fort : accord ≥ 0,75 ; désaccord fort : accord ≤ 0,25 ; 2 de chaque au plus ;
+// - « d'accord sur N questions » (classement complet) : N = questions communes où l'accord est ≥ 0,5
+//   (les « Points de convergence » du détail : « D'accord » et « Proche ») ;
+// - test approfondi : questions `boussole_approfondi: true` sans `boussole: true` ; aucune question de repli ;
+//   le résultat porte sur les réponses aux questions des deux niveaux ; il faut aussi 15 réponses au moins.
 
 export const MIN_REPONSES = 15; // réponses du lecteur (hors « Sans avis ») avant tout résultat
-export const MIN_COMMUNES = 7; // questions communes au minimum pour comparer un candidat
+export const MIN_COMMUNES = 7; // test rapide : questions communes au minimum pour comparer un candidat (et la moitié des réponses)
+export const MIN_COMMUNES_APPROFONDI = 12; // test approfondi : 12 questions communes au minimum (et le tiers des réponses)
 export const PEU_COMMUNES = 10; // de 7 à 9 questions communes : « Comparé sur peu de questions »
 export const MIN_CANDIDATS_REPLI = 10; // questions de repli : candidats non retirés qui ont une position
 // Familles par bord (questions de repli : au moins un candidat de gauche, un du centre, un de droite).
@@ -23,7 +29,7 @@ export const BORDS = {
   centre: ['centre', 'centre_droit'],
   droite: ['droite', 'droite_radicale', 'extreme_droite'],
 };
-export const NB_RESULTATS = 3;
+export const NB_RESULTATS = 4;
 export const SEUIL_FORT = 0.75;
 export const SEUIL_DESACCORD = 0.25;
 const EPS = 1e-9;
@@ -68,9 +74,11 @@ const actif = (c) => c && c.statut !== 'retire';
  * où au moins 10 candidats non retirés ont une position, dont au moins un de gauche, un du centre et un de droite
  * (familles de `BORDS`). Questions d'au moins 2 options seulement.
  */
+const questionsValides = (comparateur) => liste(comparateur && comparateur.questions)
+  .filter((q) => q && typeof q.id === 'string' && q.id && typeof q.question === 'string' && optionsDe(q).length >= 2);
+
 export function questionsBoussole(comparateur, candidats) {
-  const qs = liste(comparateur && comparateur.questions)
-    .filter((q) => q && typeof q.id === 'string' && q.id && typeof q.question === 'string' && optionsDe(q).length >= 2);
+  const qs = questionsValides(comparateur);
   const marquees = qs.filter((q) => q.boussole === true);
   if (marquees.length) return marquees;
   const actifs = liste(candidats).filter(actif);
@@ -80,6 +88,20 @@ export function questionsBoussole(comparateur, candidats) {
     const avec = actifs.filter((c) => positionDe(q, c.id));
     return avec.length >= MIN_CANDIDATS_REPLI
       && Object.values(BORDS).every((familles) => avec.some((c) => familles.includes(c.famille)));
+  });
+}
+
+/**
+ * Questions du test approfondi (contrat, 19/12/2026) : celles marquées `boussole_approfondi: true` (jamais une question
+ * du test rapide, ni une question en double). Liste vide tant que la rédaction n'en a pas marqué : le test rapide marche seul.
+ */
+export function questionsApprofondi(comparateur, rapides = []) {
+  const deja = new Set(liste(rapides).map((q) => q.id));
+  const vues = new Set();
+  return questionsValides(comparateur).filter((q) => {
+    if (q.boussole_approfondi !== true || q.boussole === true || deja.has(q.id) || vues.has(q.id)) return false;
+    vues.add(q.id);
+    return true;
   });
 }
 
@@ -105,13 +127,20 @@ const nomTri = (c) => String((c && (c.nom || c.nom_court || c.id)) || '')
  * - `nbReponses` : réponses hors « Sans avis » ; `pret` : au moins 15 ;
  * - `compares` : candidats comparés, du plus proche au moins proche
  *   ({ candidat, proximite, pourcent, communes, peu (moins de 10 questions communes), details }) ;
- * - `resultats` : les 3 premiers (plus en cas d'égalité avec le 3e), vide s'il y a moins de 3 comparés ou si pas `pret` ;
+ * - `resultats` : les 4 premiers (plus en cas d'égalité avec le 4e), vide s'il y a moins de 4 comparés ou si pas `pret` ;
  * - `exclus` : candidats non retirés qui n'ont pas assez de positions connues ({ candidat, communes, raison }),
- *   raison : `aucune` (aucune question commune), `peu` (moins de 7), `moitie` (moins de la moitié des réponses) ;
+ *   raison : `aucune` (aucune question commune), `peu` (moins de 7, ou de 12 au test approfondi), `moitie` (moins de la
+ *   moitié des réponses, test rapide), `tiers` (moins du tiers, test approfondi) ;
  * - `nbSuivis` : candidats non retirés (« N candidats comparés sur M »).
- * `details` : [{ q, optionLecteur, optionCandidat, accord, poids }] dans l'ordre des questions.
+ * `details` : [{ q, optionLecteur, optionCandidat, accord, poids }] dans l'ordre des questions ;
+ * `nbAccords` : questions communes où l'accord est ≥ 0,5 (« d'accord sur N questions »).
+ * `niveau` : `rapide` (au moins 7 questions communes et la moitié des réponses) ou `approfondi` (au moins 12 et le tiers ;
+ * `questions` = celles des deux niveaux).
  */
-export function calculer(questions, reponses, candidats) {
+export function calculer(questions, reponses, candidats, { niveau = 'rapide' } = {}) {
+  const approfondi = niveau === 'approfondi';
+  const minimum = approfondi ? MIN_COMMUNES_APPROFONDI : MIN_COMMUNES;
+  const part = approfondi ? 3 : 2; // le tiers ou la moitié des réponses
   const utiles = reponsesUtiles(questions, reponses);
   const n = utiles.length;
   const compares = [];
@@ -125,13 +154,14 @@ export function calculer(questions, reponses, candidats) {
       details.push({ q: u.q, optionLecteur: u.option, optionCandidat: o, accord: accord(u.q, u.option, o), poids: u.poids });
     }
     const communes = details.length;
-    if (!n || communes < MIN_COMMUNES || communes * 2 < n) {
-      exclus.push({ candidat: c, communes, raison: !communes ? 'aucune' : communes < MIN_COMMUNES ? 'peu' : 'moitie' });
+    if (!n || communes < minimum || communes * part < n) {
+      exclus.push({ candidat: c, communes, raison: !communes ? 'aucune' : communes < minimum ? 'peu' : approfondi ? 'tiers' : 'moitie' });
       continue;
     }
     const somme = details.reduce((s, d) => s + d.poids, 0);
     const proximite = details.reduce((s, d) => s + d.accord * d.poids, 0) / somme;
-    compares.push({ candidat: c, proximite, pourcent: Math.round(proximite * 100), communes, peu: communes < PEU_COMMUNES, details });
+    const nbAccords = details.filter((d) => d.accord >= 0.5 - EPS).length;
+    compares.push({ candidat: c, proximite, pourcent: Math.round(proximite * 100), communes, peu: communes < PEU_COMMUNES, nbAccords, details });
   }
   compares.sort(comparer);
   let resultats = [];
@@ -140,7 +170,7 @@ export function calculer(questions, reponses, candidats) {
     resultats = compares.filter((x, i) => i < NB_RESULTATS
       || (Math.abs(x.proximite - dernier.proximite) < EPS && x.communes === dernier.communes));
   }
-  return { nbReponses: n, pret: n >= MIN_REPONSES, compares, resultats, exclus, nbSuivis: actifs.length };
+  return { nbReponses: n, pret: n >= MIN_REPONSES, compares, resultats, exclus, nbSuivis: actifs.length, niveau: approfondi ? 'approfondi' : 'rapide' };
 }
 
 /** Plus proche d'abord ; à égalité, plus de questions communes ; puis ordre alphabétique. */

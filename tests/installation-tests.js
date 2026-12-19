@@ -1,6 +1,9 @@
 // Tests de la page d'installation et des notifications du site (lot 30), sans dépendance.
 // Le Worker et le PushManager sont remplacés par des faux : rien ne sort de la page.
-import { detecterPlateforme, possibiliteNotifications, choisirApk, ordreVersions, versionPourAppareil, VERSIONS } from '../js/plateforme.js';
+import {
+  detecterPlateforme, possibiliteNotifications, choisirApk, ordreVersions, versionPourAppareil, VERSIONS,
+  navigateurIntegre, navigateurConseille, gesteSortie,
+} from '../js/plateforme.js';
 import { mentionWebVisible } from '../js/installation.js';
 import { donneesInvitation } from '../js/partager.js';
 import { ADRESSE_INSTALLER } from '../js/config.js';
@@ -36,6 +39,13 @@ const UA = {
   ipadBureau: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
   windowsChrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   linuxFirefox: 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+  // Navigateurs intégrés (formes publiées par inapp-spy et HackerNoon, 2026).
+  iphoneMessenger: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/MessengerForiOS;FBAV/480.0.0.40.107;FBBV/123;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/18.1;FBSS/3;FBCR/;FBID/phone;FBLC/fr_FR;FBOP/5]',
+  iphoneFacebook: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/490.0.0.38.109;FBBV/123;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/18.1;FBSS/3;FBID/phone;FBLC/fr_FR;FBOP/5]',
+  androidFacebook: 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/490.0.0.38.109;]',
+  androidInstagram: 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 Instagram 340.0.0.22.109 Android (34/14; 450dpi; 1080x2340; samsung; SM-A546B; a54x; s5e8835; fr_FR; 123)',
+  iphoneSnapchat: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Snapchat/13.20.0.43 (like Safari/8618.2.12.10.4, panda)',
+  androidVueWeb: 'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36',
 };
 
 test('Android reconnu (Chrome, Firefox, Samsung Internet)', () => {
@@ -59,6 +69,35 @@ test('ordinateurs : Windows, Linux', () => {
   egal(detecterPlateforme({ ua: UA.windowsChrome }).os, 'ordinateur');
   egal(detecterPlateforme({ ua: UA.linuxFirefox }).os, 'ordinateur');
   egal(detecterPlateforme({}).os, 'ordinateur', 'sans agent');
+});
+
+test('navigateurs intégrés : Messenger, Facebook, Instagram, Snapchat, vue web reconnus ; vrais navigateurs ignorés', () => {
+  const app = (ua) => { const r = navigateurIntegre({ ua }); return r && `${r.app}/${r.os}`; };
+  egal(app(UA.iphoneMessenger), 'messenger/ios');
+  egal(app(UA.iphoneFacebook), 'facebook/ios');
+  egal(app(UA.androidFacebook), 'facebook/android');
+  egal(app(UA.iphoneInstagram), 'instagram/ios');
+  egal(app(UA.androidInstagram), 'instagram/android');
+  egal(app(UA.iphoneSnapchat), 'snapchat/ios');
+  egal(app(UA.androidVueWeb), 'autre/android');
+  for (const k of ['iphoneSafari', 'iphoneChrome', 'androidChrome', 'androidFirefox', 'androidSamsung', 'windowsChrome', 'linuxFirefox', 'ipadBureau']) egal(app(UA[k]), null, k);
+  egal(navigateurIntegre({ ua: UA.iphoneInstagram, ecranAccueil: true }), null, 'écran d’accueil :');
+});
+test('navigateur où rouvrir : Safari (iPhone), Chrome (Android), sinon « votre navigateur »', () => {
+  egal(['ios', 'android', 'ordinateur'].map(navigateurConseille), ['Safari', 'Chrome', 'votre navigateur']);
+});
+test('geste de sortie : précis seulement pour Facebook et Instagram (aide officielle), sinon copier le lien', () => {
+  const fb = gesteSortie('facebook', 'ios');
+  egal(fb.verifie, true);
+  egal(/Ouvrir dans un navigateur externe/.test(fb.etapes.join(' ')), true, 'Facebook :');
+  const ig = gesteSortie('instagram', 'android');
+  egal(ig.verifie, true);
+  egal(/Open in external browser/.test(ig.etapes.join(' ')) && /Chrome/.test(ig.etapes.join(' ')), true, 'Instagram :');
+  for (const app of ['messenger', 'snapchat', 'tiktok', 'autre']) {
+    const g = gesteSortie(app, 'ios');
+    egal(g.verifie, false, app);
+    egal(/Copier le lien/.test(g.etapes[0]) && /Safari/.test(g.etapes[1]), true, app);
+  }
 });
 
 test('notifications possibles : iPhone seulement depuis l’écran d’accueil, et iOS 16.4 au moins', () => {
@@ -380,7 +419,10 @@ for (const [pour, largeur, attendu, disposition] of [
       egal(boutons.android.href, 'https://github.com/Thot-boomerang/actu-editions/releases/download/v1.13/isoloir-1.13.apk', 'dernier APK :');
       egal(new URL(boutons.web.href).pathname.replace(/\/$/, '').endsWith('/web'), true, 'Web → le site :');
       egal(doc.body.dataset.pour, disposition, 'étapes montrées :');
-      egal(doc.querySelectorAll('.inst-etapes > li').length, 6, 'étapes illustrées gardées :');
+      egal(doc.querySelectorAll('.inst-etapes > li').length, 8, 'étapes illustrées (4 Android, 4 iPhone) :');
+      egal(doc.querySelectorAll('.inst-etapes > li > svg.ill').length, 8, 'chaque étape a son illustration :');
+      egal(doc.getElementById('inst-integre').hidden, true, 'pas de navigateur intégré : pas d’étape « ouvrir dans Safari » :');
+      egal(Boolean(doc.querySelector('.inst-pourquoi')), true, 'la vraie façon d’utiliser Isoloir :');
       egal(Boolean(doc.querySelector('.inst-privee')), true, 'mention vie privée :');
       const qr = doc.querySelector('.inst-qr');
       const titreQr = [...qr.querySelectorAll('.inst-qr-titre > span')].find((x) => x.getBoundingClientRect().width > 0).textContent;
@@ -395,6 +437,32 @@ for (const [pour, largeur, attendu, disposition] of [
         egal(doc.getElementById('iphone').getBoundingClientRect().height > 0, true, 'étapes iPhone visibles :');
       }
       egal(doc.documentElement.scrollWidth <= largeur, true, `pas de débordement horizontal (${doc.documentElement.scrollWidth})`);
+    } finally { cadre.remove(); }
+  });
+}
+
+for (const [integre, pour, titre, verifie] of [
+  ['messenger', 'iphone', 'Ouvrez cette page dans Safari', false],
+  ['instagram', 'android', 'Ouvrez cette page dans Chrome', true],
+]) {
+  test(`page d’installation dans ${integre} (${pour}) : l’étape « ouvrir dans ${pour === 'iphone' ? 'Safari' : 'Chrome'} » d’abord, « Copier le lien »`, async () => {
+    sessionStorage.setItem('actu.apk', JSON.stringify({ url: 'https://example.invalid/isoloir.apk', version: '1.13', taille: '9 Mo' }));
+    const cadre = document.createElement('iframe');
+    cadre.style.cssText = 'width:390px;height:900px;border:0;position:absolute;left:-5000px;top:0';
+    cadre.src = `../installer/?pour=${pour}&integre=${integre}`;
+    document.body.appendChild(cadre);
+    await new Promise((ok) => { cadre.onload = ok; });
+    const doc = cadre.contentDocument;
+    for (let i = 0; i < 50 && doc.getElementById('inst-integre').hidden; i++) await new Promise((ok) => setTimeout(ok, 40));
+    try {
+      const bloc = doc.getElementById('inst-integre');
+      egal(bloc.hidden, false, 'bloc montré :');
+      egal(doc.getElementById('titre-integre').textContent, titre);
+      egal(doc.getElementById('integre-etapes').children.length, 3, 'étapes :');
+      egal(doc.getElementById('integre-copier').textContent.trim(), 'Copier le lien');
+      egal(/aide officielle/.test(doc.getElementById('integre-source').textContent), verifie, 'source :');
+      egal(doc.body.classList.contains('dans-une-app'), true);
+      egal(bloc.getBoundingClientRect().top < 400, true, `en haut de la page (${Math.round(bloc.getBoundingClientRect().top)} px) :`);
     } finally { cadre.remove(); }
   });
 }

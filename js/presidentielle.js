@@ -1,16 +1,17 @@
-// Trois onglets du bas (comme l'app 1.12) : Accueil (#/), Candidats (#/candidats) et L'essentiel (#/essentiel, avec
-// L'actu en détail sous le brief ; #/actu y mène directement). Monde : js/geopolitique.js ; Vrai/Faux : js/verifications.js.
+// Trois onglets du bas (comme l'app) : Accueil (#/), Candidats (#/candidats) et L'essentiel (#/essentiel, avec
+// L'actu en détail sous le brief ; #/actu y mène directement). Monde : js/geopolitique.js ; Debunk : js/verifications.js.
+// Accueil allégé à 3 blocs (lot 47, comme l'app 1.15) : le test « Quel candidat est le plus proche de vous ? » (en bas une
+// fois fait), les 3 infos du jour en une phrase, un Debunk. Le reste a sa place ailleurs : compte à rebours en tête de
+// L'essentiel, Comparer, quiz, Mes candidats et sondages dans Candidats, notifications par la cloche, articles dans L'essentiel.
 import { h, icone, liste, dateRelative, normaliserRecherche, filtrerCandidats, LIBELLE_STATUT_PLURIEL, RUBRIQUES } from './outils.js';
 import * as D from './donnees.js';
 import { enTete, bulle, carteArticle, vide } from './composants.js';
 import { aideInstallation } from './installation.js';
-import { carteNotificationsAccueil } from './notifications.js';
 import { carteMoyenne, carteAvertissement } from './sondages.js';
-import { carteQuizAccueil, lienQuizCandidats } from './quiz.js';
-import { carteBoussole } from './boussole.js';
-import { AXES } from './candidat.js';
+import { lienQuizCandidats } from './quiz.js';
+import { carteTestAccueil, etatTest } from './boussole.js';
 import { carteCompteARebours } from './agenda.js';
-import { carteVraiFaux } from './verifications.js';
+import { carteDebunkAccueil } from './verifications.js';
 import { lienMesCandidats, celluleBulle } from './suivi.js';
 import { soulignerPage } from './glossaire.js';
 import { boutonEcouter, texteLisible } from './ecouter.js';
@@ -19,13 +20,13 @@ import { boutonEcouter, texteLisible } from './ecouter.js';
 const filtre = { statut: 'tous', texte: '' };
 const filtreActu = { rubrique: 'tous' };
 
-const NB_TITRES = 4;
+const NB_INFOS = 3;
 
-/** Onglet Accueil (#/) : L'essentiel, les cartes d'entrée (comparer, boussole, quiz…), les titres du moment. */
+/** Onglet Accueil (#/) : le test, les 3 infos du jour, un Debunk. */
 export const vueAccueil = (ctx) => vuePresidentielle(ctx, 'accueil');
-/** Onglet Candidats (#/candidats) : recherche, comparer et boussole, sondages, échiquier, casseroles, la liste. */
+/** Onglet Candidats (#/candidats) : recherche, Comparer et le test, sondages, échiquier, casseroles, la liste. */
 export const vueCandidats = (ctx) => vuePresidentielle(ctx, 'candidats');
-/** Onglet L'essentiel (#/essentiel) : le brief de la dernière édition, puis L'actu en détail. */
+/** Onglet L'essentiel (#/essentiel) : le compte à rebours, le brief de la dernière édition, puis L'actu en détail. */
 export const vueEssentiel = (ctx) => vuePresidentielle(ctx, 'essentiel');
 
 /**
@@ -40,9 +41,9 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     D.siPossible(D.indexCandidats(), { candidats: [] }),
     sous === 'candidats' ? D.siPossible(D.sondages()) : null,
     D.siPossible(D.indexDossiers(), { dossiers: [] }),
-    sous === 'candidats' ? lienQuizCandidats() : sous === 'accueil' ? carteQuizAccueil() : null,
-    sous === 'accueil' ? D.agendaLu() : null,
-    sous === 'accueil' ? carteVraiFaux() : null,
+    sous === 'candidats' ? lienQuizCandidats() : null,
+    sous === 'essentiel' ? D.agendaLu() : null,
+    sous === 'accueil' ? carteDebunkAccueil() : null,
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
   const parId = new Map(candidats.map((c) => [c.id, c]));
@@ -57,14 +58,14 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     const recents = candidatsRecents(ed, ctx.visitePrecedente);
     // Pendant une recherche, seuls les résultats s'affichent (comme l'app 1.12) : le reste de l'onglet est masqué.
     const reste = h('div', { class: 'candidats-reste' },
-      // Comparer et Boussole : visibles sans défiler (docs/design.md, « Comparer doit se voir »).
+      // Comparer et le test : visibles sans défiler (docs/design.md, « Comparer doit se voir »).
       h('div', { class: 'gros-boutons' },
         h('a', { class: 'gros-bouton gros-comparer', href: '#/comparateur' },
           h('span', { class: 'gros-bouton-icone', 'aria-hidden': 'true' }, icone('comparer', 24)),
           h('strong', null, 'Comparer'), h('span', null, 'Qui propose quoi, thème par thème')),
         h('a', { class: 'gros-bouton gros-boussole', href: '#/boussole' },
           h('span', { class: 'gros-bouton-icone', 'aria-hidden': 'true' }, icone('boussole', 24)),
-          h('strong', null, 'Boussole'), h('span', null, 'Les programmes proches de vos idées'))),
+          h('strong', null, 'Le test'), h('span', null, 'Quel candidat est le plus proche de vous ?'))),
       h('h2', { class: 'bloc-titre' }, 'Les candidats'),
       candidats.length ? h('a', { class: 'lien-echiquier', href: '#/echiquier' },
         h('span', { class: 'lien-echiquier-icone', 'aria-hidden': 'true' }, icone('echiquier', 22)),
@@ -89,29 +90,20 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     if (brief) await soulignerPage([...brief.querySelectorAll('.essentiel-texte')]);
     const parRubrique = Object.fromEntries(Object.keys(RUBRIQUES).map((r) => [r, onglet(`presidentielle/${r}`, (a) => a.rubrique === r).articles]));
     corps = [
+      carteCompteARebours(ag),
       brief || h('section', { class: 'bloc' }, vide('Pas d’essentiel dans cette édition.')),
       sectionActu(toutes, parRubrique, dossiersParId),
     ];
   } else {
-    const essentiel = blocEssentiel(ed);
-    if (essentiel) await soulignerPage([...essentiel.querySelectorAll('.essentiel-texte')]);
+    // 1. Le test (en haut tant qu'il n'est pas fait), 2. les 3 infos du jour, 3. un Debunk ; le test fait passe en bas.
+    const fait = etatTest().etat === 'fait';
+    const test = carteTestAccueil(parId);
     corps = [
       aideInstallation(),
-      carteCompteARebours(ag),
-      essentiel,
-      carteComparer(),
-      carteBoussole(),
-      quiz,
+      fait ? null : test,
+      blocInfosDuJour(ed, articles),
       vraiFaux,
-      lienMesCandidats({ accueil: true }),
-      carteNotificationsAccueil(),
-      h('section', { class: 'bloc', id: 'titres' },
-        h('h2', { class: 'bloc-titre' }, 'Les titres du moment'),
-        articles.length ? [
-          h('ol', { class: 'titres' }, articles.slice(0, NB_TITRES).map(ligneTitre)),
-          h('a', { class: 'lien-suite', href: '#/actu' }, toutes.depuisFil ? 'Toute l’actu en détail (les derniers articles)'
-            : `Toute l’actu en détail (${articles.length} article${articles.length > 1 ? 's' : ''})`, icone('suite', 18)),
-        ] : vide('Pas d’article présidentielle dans cette édition.')),
+      fait ? test : null,
     ];
   }
 
@@ -121,25 +113,23 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     corps);
 }
 
-/** Grande carte « Comparer les candidats », juste sous L'essentiel. */
-function carteComparer() {
-  return h('a', { class: 'carte-entree carte-comparer', href: '#/comparateur' },
-    h('span', { class: 'carte-entree-icone', 'aria-hidden': 'true' }, icone('comparer', 26)),
-    h('span', { class: 'carte-entree-texte' },
-      h('span', { class: 'carte-entree-sur' }, 'Qui propose quoi ?'),
-      h('strong', { class: 'carte-entree-titre' }, 'Comparer les candidats'),
-      h('span', { class: 'carte-entree-detail' }, 'Thème par thème, ou deux candidats en duel.'),
-      h('span', { class: 'carte-entree-themes', 'aria-hidden': 'true' }, AXES.map((a) => h('span', { class: `axe-${a.id}` }, icone(a.icone, 16))))),
-    icone('suite', 22));
-}
-
-/** Une ligne « titre du moment » : rubrique en couleur et titre, vers l'article. */
-function ligneTitre(a) {
-  const rub = RUBRIQUES[a.rubrique] ? a.rubrique : 'neutre';
-  return h('li', null, h('a', { class: `ligne-titre rub-${rub}`, href: `#/article/${a.id}` },
-    h('span', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu', a.nouveau === true ? h('span', { class: 'badge-nouveau' }, 'Nouveau') : null),
-    h('span', { class: 'ligne-titre-texte' }, a.titre || 'Sans titre'),
-    icone('suite', 18)));
+/**
+ * Les 3 infos du jour, une phrase chacune (le titre de chaque info de L'essentiel, vers son article), puis « Voir plus »
+ * vers l'onglet L'essentiel. Sans essentiel dans l'édition : les titres des 3 derniers articles.
+ */
+function blocInfosDuJour(ed, articles) {
+  const infos = liste(ed.essentiel).filter((i) => i && (i.titre || i.texte)).slice(0, NB_INFOS)
+    .map((i) => ({ texte: i.titre || i.texte, href: i.article_id && /^[a-z0-9-]+$/.test(i.article_id) ? `#/article/${i.article_id}` : '#/essentiel' }));
+  const lignes = infos.length ? infos : articles.slice(0, NB_INFOS).map((a) => ({ texte: a.titre || 'Sans titre', href: `#/article/${a.id}` }));
+  return h('section', { class: 'bloc infos-jour', id: 'infos-jour', 'aria-labelledby': 'titre-infos-jour' },
+    h('h2', { class: 'bloc-titre', id: 'titre-infos-jour' }, lignes.length === NB_INFOS ? `Les ${NB_INFOS} infos du jour` : 'Les infos du jour'),
+    lignes.length
+      ? h('ol', { class: 'infos-jour-liste' }, lignes.map((l, n) => h('li', null, h('a', { class: 'info-jour', href: l.href },
+        h('span', { class: 'info-jour-num', 'aria-hidden': 'true' }, String(n + 1)),
+        h('span', { class: 'info-jour-texte' }, l.texte),
+        icone('suite', 18)))))
+      : vide('Pas d’info dans cette édition.'),
+    h('a', { class: 'lien-suite voir-plus', href: '#/essentiel' }, 'Voir plus', h('span', { class: 'cache-visuel' }, ' : L’essentiel et toute l’actu'), icone('suite', 18)));
 }
 
 /**

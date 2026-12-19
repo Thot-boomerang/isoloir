@@ -1,13 +1,13 @@
 // Navigation du site : les 5 onglets de la barre du bas (comme l'app 1.12, docs/design.md, « Barre du bas, 5 onglets »),
 // les routes `#/…` et la redirection des anciennes adresses. Sans dépendance : testé par tests/navigation.html.
 
-/** Les cinq onglets, dans l'ordre de l'app : Accueil, Candidats, Monde, L'essentiel, Vrai/Faux. */
+/** Les cinq onglets, dans l'ordre de l'app : Accueil, Candidats, Monde, L'essentiel, Debunk (avant le 19/12/2026 : « Vrai/Faux »). */
 export const ONGLETS = Object.freeze([
   { id: 'accueil', libelle: 'Accueil', href: '#/', icone: 'accueil' },
   { id: 'candidats', libelle: 'Candidats', href: '#/candidats', icone: 'candidats' },
   { id: 'monde', libelle: 'Monde', href: '#/monde', icone: 'monde' },
   { id: 'essentiel', libelle: 'L’essentiel', href: '#/essentiel', icone: 'essentiel' },
-  { id: 'vraifaux', libelle: 'Vrai/Faux', href: '#/verifications', icone: 'verif' },
+  { id: 'vraifaux', libelle: 'Debunk', href: '#/verifications', icone: 'verif' },
 ]);
 
 /**
@@ -41,9 +41,9 @@ export const ROUTES = Object.freeze([
   { re: /^\/essentiel$/, nom: 'essentiel', onglet: 'essentiel', sous: true, stat: 'essentiel', titre: 'L’essentiel' },
   // L'actu en détail : dans l'onglet L'essentiel, sous le brief (lien « Toute l'actu en détail » de l'accueil).
   { re: /^\/actu$/, nom: 'essentiel', onglet: 'essentiel', stat: 'actu', ancre: 'articles', titre: 'L’actu en détail' },
-  // Onglet Vrai/Faux (contrat, 18/12/2026) : la liste ; le détail garde son adresse (liens partagés).
-  { re: /^\/verifications$/, nom: 'verifications', onglet: 'vraifaux', sous: true, stat: 'verifications', titre: 'Vrai/Faux' },
-  { re: /^\/verification\/([^/]+)$/, nom: 'verification', onglet: 'vraifaux', stat: 'verifications', titre: 'Vrai ou faux ?' },
+  // Onglet Debunk (contrat, 18 et 19/12/2026) : la liste ; le détail garde son adresse (liens partagés).
+  { re: /^\/verifications$/, nom: 'verifications', onglet: 'vraifaux', sous: true, stat: 'verifications', titre: 'Debunk' },
+  { re: /^\/verification\/([^/]+)$/, nom: 'verification', onglet: 'vraifaux', stat: 'verifications', titre: 'Debunk' },
   // Écrans ouverts depuis l'onglet Candidats (et les cartes de l'accueil), comme dans l'app.
   { re: /^\/sondages$/, nom: 'sondages', onglet: 'candidats', stat: 'sondages', titre: 'Sondages' },
   { re: /^\/guide-sondages$/, nom: 'guide-sondages', onglet: 'candidats', stat: 'sondages', titre: 'Comment lire les sondages' },
@@ -51,9 +51,10 @@ export const ROUTES = Object.freeze([
   { re: /^\/comparateur\/duel(?:\/([^/]+))?(?:\/([^/]+))?$/, nom: 'duel', onglet: 'candidats', stat: 'comparateur', titre: 'Duel' },
   // Thèmes du comparateur : retour depuis une fiche à la même hauteur de page.
   { re: /^\/comparateur\/([^/]+)$/, nom: 'comparateur-theme', onglet: 'candidats', sous: true, stat: 'comparateur', groupe: () => 'comparateur', titre: 'Comparer' },
-  // Boussole : le retour depuis le détail d'un candidat retrouve le résultat à la même hauteur (`garderPosition`).
-  { re: /^\/boussole$/, nom: 'boussole', onglet: 'candidats', stat: 'boussole', garderPosition: true, titre: 'Boussole des programmes' },
-  { re: /^\/boussole\/autre$/, nom: 'boussole-autre', onglet: 'candidats', stat: 'boussole', garderPosition: true, titre: 'Comparer avec un autre candidat' },
+  // Test « Quel candidat est le plus proche de vous ? » (adresse et statistique `boussole` inchangées) : le retour depuis
+  // le détail d'un candidat retrouve le résultat à la même hauteur (`garderPosition`).
+  { re: /^\/boussole$/, nom: 'boussole', onglet: 'candidats', stat: 'boussole', garderPosition: true, titre: 'Le test' },
+  { re: /^\/boussole\/autre$/, nom: 'boussole-autre', onglet: 'candidats', stat: 'boussole', garderPosition: true, titre: 'Voir un autre candidat' },
   { re: /^\/boussole\/detail\/([^/]+)$/, nom: 'boussole-detail', onglet: 'candidats', stat: 'boussole', titre: 'Détail de vos réponses' },
   { re: /^\/echiquier$/, nom: 'echiquier', onglet: 'candidats', stat: 'echiquier', titre: 'Échiquier politique' },
   { re: /^\/casseroles$/, nom: 'casseroles', onglet: 'candidats', stat: 'candidats', titre: 'Casseroles' },

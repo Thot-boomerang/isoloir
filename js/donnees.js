@@ -4,6 +4,10 @@ import { idValide, liste } from './outils.js';
 
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const base = local && new URLSearchParams(location.search).has('exemples') ? REPLI_EXEMPLES : SOURCE_DONNEES;
+// Test local seulement : « ?essai » lit le comparateur d'essai de web/tests/donnees/ (20 + 30 questions du test, avec
+// l'aide « ? » et les notes d'axes) et des profils d'essai, le reste venant des vraies données. Ignoré hors de localhost.
+const surcharges = local && new URLSearchParams(location.search).has('essai')
+  ? { 'candidats/comparateur.json': 'tests/donnees/comparateur-essai.json', 'candidats/profils.json': 'tests/donnees/profils-essai.json' } : {};
 const memoire = new Map();
 
 /** Vrai si une réponse vient du cache du service worker (lecture hors ligne). */
@@ -17,7 +21,7 @@ function signalerHorsLigne(v) {
 async function lire(chemin) {
   let r;
   try {
-    r = await fetch(base + chemin);
+    r = await fetch(surcharges[chemin] || base + chemin);
   } catch (e) {
     signalerHorsLigne(true);
     throw new Error('reseau');
@@ -127,6 +131,8 @@ export async function article(id) {
 export const sondages = () => json('sondages.json');
 export const guideSondages = () => json('guides/sondages.json');
 export const comparateur = () => json('candidats/comparateur.json');
+/** Profils du test (contrat, 19/12/2026) : facultatif ; absent, le résultat n'a pas de bloc profil. */
+export const profils = () => json('candidats/profils.json');
 
 /** Les `n` éditions récentes (la dernière comprise), plus récente d'abord ; une édition manquante est ignorée. */
 export async function editionsRecentes(n) {

@@ -203,7 +203,7 @@ export function lienMesCandidats({ accueil = false } = {}) {
 
 // ---------- Écran #/mes-candidats ----------
 
-const TYPES = { article: 'Article', sondage: 'Sondage', fiche: 'Fiche', verification: 'Vrai ou faux ?', agenda: 'Calendrier' };
+const TYPES = { article: 'Article', sondage: 'Sondage', fiche: 'Fiche', verification: 'Debunk', agenda: 'Calendrier' };
 
 export async function vueMesCandidats() {
   const ids = lireSuivis();

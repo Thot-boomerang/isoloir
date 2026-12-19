@@ -49,6 +49,21 @@
   </header>
 
   <main class="inst-page">
+    <!-- Ouverte dans le navigateur intégré d'une app (Messenger, Instagram, Facebook, Snapchat…) : d'abord, rouvrir la page
+         dans Safari (iPhone) ou Chrome (Android). Rempli par js/installer.js ; caché sinon. -->
+    <section class="inst-integre" id="inst-integre" aria-labelledby="titre-integre" hidden>
+      <p class="inst-integre-sur">Avant tout</p>
+      <h2 class="inst-integre-titre" id="titre-integre">Ouvrez cette page dans Safari</h2>
+      <p class="inst-integre-pourquoi" id="integre-pourquoi"></p>
+      <ol class="inst-integre-etapes" id="integre-etapes"></ol>
+      <button type="button" class="inst-copier" id="integre-copier">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>
+        <span>Copier le lien</span>
+      </button>
+      <p class="inst-copie-message" id="integre-message" role="status"></p>
+      <p class="inst-integre-source" id="integre-source"></p>
+    </section>
+
     <!-- Les 3 versions, toujours visibles. Celle de l'appareil passe en premier, marquée « Pour cet appareil » (js/installer.js). -->
     <div class="inst-haut">
       <section class="inst-versions-bloc" aria-labelledby="titre-versions">
@@ -79,7 +94,7 @@
             <p class="inst-version-texte">Sur iPhone et iPad : le site ajouté à l’écran d’accueil depuis Safari, comme une app, avec les notifications.</p>
             <a class="inst-version-btn" href="#iphone" data-montrer="iphone">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7"/><path d="M8.5 12h7"/></svg>
-              <span class="inst-version-btn-texte"><strong>Ajouter à l’écran d’accueil</strong><span>3 étapes dans Safari</span></span>
+              <span class="inst-version-btn-texte"><strong>Ajouter à l’écran d’accueil</strong><span>4 étapes dans Safari</span></span>
             </a>
           </li>
           <li class="inst-version" data-version="web">
@@ -105,10 +120,29 @@
         <div id="qr-code" class="inst-qr-code"></div>
         <p class="inst-qr-ou">ou tapez l’adresse :</p>
         <p class="inst-adresse" id="adresse">thot-boomerang.github.io/isoloir/installer</p>
+        <div class="inst-envoyer">
+          <p class="inst-envoyer-texte"><span class="inst-qr-ordi">Pas de téléphone sous la main ? Envoyez-vous le lien par message ou par e-mail :</span><span class="inst-qr-tel">Ou envoyez-le par message :</span></p>
+          <button type="button" class="inst-copier secondaire" id="envoyer-lien">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4l4 4"/><path d="M5 12v8h14v-8"/></svg>
+            <span>Envoyer le lien</span>
+          </button>
+          <p class="inst-copie-message" id="envoyer-message" role="status"></p>
+        </div>
       </section>
     </div>
 
-    <!-- Choix des étapes (sur téléphone seulement) : celles de l'appareil sont déjà choisies. -->
+    <!-- La vraie façon d'utiliser Isoloir : l'app (Android) ou l'icône sur l'écran d'accueil (iPhone). -->
+    <section class="inst-pourquoi" aria-labelledby="titre-pourquoi">
+      <h2 class="inst-pourquoi-titre" id="titre-pourquoi">Le mieux : l’app ou l’icône sur l’écran d’accueil</h2>
+      <ul class="inst-pourquoi-liste">
+        <li class="oui"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span><strong>Sur Android, l’app ; sur iPhone, l’icône Isoloir sur l’écran d’accueil.</strong> Vous recevez les notifications, et les résultats de votre test restent gardés.</span></li>
+        <li class="non"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+          <span><strong>Une page ouverte depuis Messenger, Instagram, Facebook ou Snapchat ne garde rien :</strong> ni vos résultats, ni les notifications. Elle ne peut rien installer non plus.</span></li>
+      </ul>
+    </section>
+
+    <!-- Choix des étapes (sur téléphone seulement) : celles de l'appareil sont déjà choisies. -->
     <div class="inst-choix" role="group" aria-label="Les étapes pour" hidden>
       <span class="inst-choix-titre">Les étapes pour :</span>
       <button type="button" class="inst-choix-btn" data-pour="android" aria-pressed="false">Android</button>
@@ -136,14 +170,28 @@
             <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
               <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><circle class="ill-camera" cx="32" cy="9" r="2"/>
               <rect class="ill-voile" x="6" y="14" width="52" height="84" rx="4"/>
+              <rect class="ill-boite" x="8" y="70" width="48" height="24" rx="6"/>
+              <rect class="ill-primaire" x="13" y="76" width="12" height="12" rx="3"/><path class="ill-trait ill-trait-blanc" d="M19 78.5v6M16.5 82l2.5 2.5l2.5-2.5"/>
+              <rect class="ill-gris" x="29" y="77" width="20" height="3.5" rx="1.75"/><rect class="ill-actif" x="29" y="83.5" width="14" height="3.5" rx="1.75"/>
+              <rect class="ill-repere" x="26" y="80" width="27" height="10" rx="5"/>
+            </svg>
+            <div>
+              <h3>Ouvrez le fichier</h3>
+              <p>Quand le téléchargement est fini, touchez <strong>Ouvrir</strong> dans le message qui s’affiche (ou ouvrez le fichier <strong>isoloir</strong> dans vos Téléchargements).</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><circle class="ill-camera" cx="32" cy="9" r="2"/>
+              <rect class="ill-voile" x="6" y="14" width="52" height="84" rx="4"/>
               <rect class="ill-boite" x="9" y="30" width="46" height="44" rx="6"/>
               <rect class="ill-gris" x="14" y="37" width="30" height="4" rx="2"/><rect class="ill-gris" x="14" y="45" width="22" height="4" rx="2"/>
               <rect class="ill-actif" x="31" y="57" width="18" height="10" rx="5"/><circle class="ill-blanc" cx="44" cy="62" r="3.4"/>
               <circle class="ill-repere" cx="40" cy="62" r="12"/>
             </svg>
             <div>
-              <h3>Autorisez l’installation</h3>
-              <p>Le téléphone demande s’il peut installer des applis venant du navigateur. Touchez <strong>Paramètres</strong>, activez <strong>Autoriser</strong>, puis revenez en arrière.</p>
+              <h3>Autorisez l’installation, une seule fois</h3>
+              <p>Par sécurité, Android bloque les applis qui ne viennent pas du Play Store (les « sources inconnues »). Il demande donc si le navigateur a le droit d’installer Isoloir : touchez <strong>Paramètres</strong>, activez <strong>Autoriser</strong>, puis revenez en arrière. Vous ne le ferez qu’une fois.</p>
             </div>
           </li>
           <li>
@@ -189,7 +237,7 @@
           </span>
           Sur iPhone
         </h2>
-        <p class="inst-iphone-intro">Rien à télécharger : Isoloir s’ajoute à l’écran d’accueil depuis <strong>Safari</strong>, comme une app.</p>
+        <p class="inst-iphone-intro">Rien à télécharger : Isoloir s’ajoute à l’écran d’accueil depuis <strong>Safari</strong>, comme une app. Ouvrez cette page dans Safari, puis :</p>
         <ol class="inst-etapes">
           <li>
             <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
@@ -219,7 +267,22 @@
             </svg>
             <div>
               <h3>Choisissez « Sur l’écran d’accueil »</h3>
-              <p>Faites défiler la liste si besoin (sur les derniers iPhone : « Ajouter à l’écran d’accueil »), puis touchez <strong>Ajouter</strong>.</p>
+              <p>Faites défiler la liste si besoin. Sur les derniers iPhone, la ligne s’appelle « Ajouter à l’écran d’accueil ».</p>
+            </div>
+          </li>
+          <li>
+            <svg class="ill" viewBox="0 0 64 104" aria-hidden="true">
+              <rect class="ill-cadre" x="2" y="2" width="60" height="100" rx="10"/><rect class="ill-ilot" x="25" y="6.5" width="14" height="4.5" rx="2.25"/>
+              <rect class="ill-voile" x="6" y="14" width="52" height="84" rx="4"/>
+              <rect class="ill-boite" x="6" y="16" width="52" height="56" rx="7"/>
+              <rect class="ill-gris" x="10" y="21" width="13" height="4" rx="2"/><rect class="ill-actif" x="42" y="20.5" width="12" height="5" rx="2.5"/>
+              <rect class="ill-primaire" x="24" y="34" width="16" height="16" rx="4"/><rect class="ill-creme" x="30.9" y="41.5" width="2.2" height="5" rx=".8"/><circle class="ill-or" cx="32" cy="38.6" r="1.8"/>
+              <rect class="ill-gris" x="20" y="56" width="24" height="3.5" rx="1.75"/>
+              <rect class="ill-repere" x="38.5" y="17" width="19" height="12" rx="6"/>
+            </svg>
+            <div>
+              <h3>Touchez « Ajouter »</h3>
+              <p>En haut à droite. Le nom <strong>Isoloir</strong> est déjà écrit : ne changez rien.</p>
             </div>
           </li>
           <li>
@@ -235,7 +298,7 @@
             </svg>
             <div>
               <h3>Ouvrez Isoloir depuis l’écran d’accueil</h3>
-              <p>Puis touchez la cloche, et <strong>Activer les notifications</strong> pour recevoir les infos à 6 h 55, 11 h 55 et 19 h 55.</p>
+              <p>Touchez la nouvelle icône <strong>Isoloir</strong>, et utilisez toujours celle-ci : c’est elle qui garde vos résultats. Puis touchez la cloche et <strong>Activer les notifications</strong> pour recevoir les infos à 6 h 55, 11 h 55 et 19 h 55.</p>
             </div>
           </li>
         </ol>

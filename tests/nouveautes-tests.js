@@ -101,16 +101,18 @@ await test('lecture : glossaire et vérifications (entrées invalides ignorées,
   egal(D.lireVerifications(VERIFS).map((v) => v.id), ['v-recente', 'v-ancienne']);
   egal(D.lireVerifications({ schema_version: 1 }), null);
 });
-await test('absence des trois fichiers : accueil sans compte à rebours ni Vrai ou faux, pages « bientôt », rien de souligné', async () => {
+await test('absence des trois fichiers : L’essentiel sans compte à rebours, accueil sans Debunk, pages « bientôt », rien de souligné', async () => {
   servir(false); D.viderMemoire();
   egal(await D.agendaLu(), null);
   egal(await D.glossaireLu(), null);
   egal(await D.verificationsLues(), null);
   const page = await vuePresidentielle({ visitePrecedente: 0 }, 'accueil');
-  egal(page.querySelector('.carte-compte'), null, 'compte à rebours caché');
-  egal(page.querySelector('.carte-vraifaux'), null, 'Vrai ou faux caché');
-  egal(page.querySelector('.mot-glossaire'), null, 'pas de mot souligné');
-  egal(!!page.querySelector('.essentiel'), true, 'L’essentiel toujours là');
+  egal(page.querySelector('.debunk-accueil'), null, 'Debunk caché');
+  egal(!!page.querySelector('#infos-jour .info-jour'), true, 'les infos du jour toujours là');
+  const ess = await vuePresidentielle({ visitePrecedente: 0 }, 'essentiel');
+  egal(ess.querySelector('.carte-compte'), null, 'compte à rebours caché');
+  egal(ess.querySelector('.mot-glossaire'), null, 'pas de mot souligné');
+  egal(!!ess.querySelector('.essentiel'), true, 'L’essentiel toujours là');
   const agenda = await A.vueAgenda();
   if (!/arrive bientôt/.test(agenda.textContent)) throw new Error('page calendrier sans message');
   const lex = await G.vueLexique();
@@ -121,12 +123,15 @@ await test('absence des trois fichiers : accueil sans compte à rebours ni Vrai 
   try { await V.vueVerification({ id: 'v-recente' }); } catch (e) { erreur = e.message; }
   egal(erreur, 'absent', 'détail introuvable');
 });
-await test('présence : accueil avec compte à rebours, carte Vrai ou faux (la plus récente) et mots soulignés dans L’essentiel', async () => {
+await test('présence : un Debunk (le plus récent) sur l’accueil ; compte à rebours et mots soulignés dans L’essentiel', async () => {
   servir(true); D.viderMemoire();
-  const page = await vuePresidentielle({ visitePrecedente: 0 }, 'accueil');
+  const accueil = await vuePresidentielle({ visitePrecedente: 0 }, 'accueil');
+  if (!/La dette a doublé/.test(accueil.querySelector('.debunk-accueil .carte-verif').textContent)) throw new Error('pas la plus récente');
+  egal(accueil.querySelectorAll('.debunk-accueil .carte-verif').length, 1, 'un seul Debunk');
+  egal(accueil.querySelector('.debunk-accueil a.voir-plus').getAttribute('href'), '#/verifications');
+  const page = await vuePresidentielle({ visitePrecedente: 0 }, 'essentiel');
   if (!page.querySelector('.carte-compte')) throw new Error('compte à rebours absent');
   egal(page.querySelector('.carte-compte').getAttribute('href'), '#/agenda');
-  if (!/La dette a doublé/.test(page.querySelector('.carte-vraifaux').textContent)) throw new Error('pas la plus récente');
   const mots = [...page.querySelectorAll('.essentiel .mot-glossaire')].map((m) => m.textContent);
   egal(mots, ['49-3', 'parrainages'], 'première occurrence, pas dans les titres');
   egal(page.querySelector('.essentiel strong .mot-glossaire'), null, 'jamais dans le titre');
@@ -167,7 +172,7 @@ await test('calendrier : à venir (le jour même et le mois en cours comptent), 
 });
 await test('page #/agenda : compte, « (à confirmer) », type, candidats, Passé replié', async () => {
   servir(true); D.viderMemoire();
-  const p = await A.vueAgenda();
+  const p = await A.vueAgenda(MAINTENANT);
   if (!p.querySelector('.carte-tours')) throw new Error('compte absent');
   const passe = p.querySelector('details.agenda-passe');
   egal(passe.open, false, 'Passé replié');
@@ -186,7 +191,7 @@ await test('pages complètes : Lexique par thème, calendrier sans passé, Vrai 
   if (!lex.querySelector('section#lexique-institutions .lexique-mot')) throw new Error('thème Institutions absent');
   const futurSeul = { ...AGENDA, evenements: AGENDA.evenements.filter((e) => e.id !== 'ancien') };
   fichiers['agenda.json'] = futurSeul; D.viderMemoire();
-  const ag = await A.vueAgenda();
+  const ag = await A.vueAgenda(MAINTENANT);
   sansDechet(ag, 'agenda sans passé');
   if (ag.querySelector('details.agenda-passe')) throw new Error('bloc Passé vide affiché');
   servir(true); D.viderMemoire();
@@ -378,12 +383,12 @@ await test('rumeurs : filtres Tout / Rumeurs / Déclarations / Présidentielle /
   egal(D.aDuNouveauVraiFaux(null, null), false, 'fichier absent');
 });
 
-await test('onglet Vrai/Faux : filtres comptés, cartes (genre, tampon, affirmation ou citation, en bref), vue notée', async () => {
+await test('onglet Debunk : filtres comptés, cartes (genre, tampon, affirmation ou citation, en bref), vue notée', async () => {
   fichiers = { ...BASE, 'verifications.json': VERIFS2 }; D.viderMemoire();
   localStorage.removeItem('actu.vraifaux.vu');
   const page = await V.vueVerifications();
-  sansDechet(page, 'onglet Vrai/Faux');
-  egal(page.querySelector('h1').textContent, 'Vrai/Faux');
+  sansDechet(page, 'onglet Debunk');
+  egal(page.querySelector('h1').textContent, 'Debunk');
   egal([...page.querySelectorAll('.filtres-verifs .puce')].map((b) => espaces(b.textContent)), ['Tout4', 'Rumeurs2', 'Déclarations2', 'Présidentielle3', 'Monde1']);
   const cartes = () => [...page.querySelectorAll('.carte-verif')];
   egal(cartes().length, 4);

@@ -94,9 +94,9 @@ export function carteCompteARebours(ag, maintenant = new Date()) {
 
 // ---------- Page #/agenda ----------
 
-export async function vueAgenda() {
+/** `maintenant` : remplaçable dans les tests (sinon, l'heure de l'appareil). */
+export async function vueAgenda(maintenant = new Date()) {
   const [ag, index] = await Promise.all([D.agendaLu(), D.siPossible(D.indexCandidats(), { candidats: [] })]);
-  const maintenant = new Date();
   const parId = new Map(liste(index.candidats).filter((c) => c && c.id).map((c) => [c.id, c]));
   const page = h('div', { class: 'page page-agenda' }, barreRetour('Calendrier', 'accueil'));
   const contenu = h('div', { class: 'contenu' }, h('h1', { class: 'titre-page' }, 'Calendrier de la campagne'));

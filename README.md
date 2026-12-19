@@ -20,19 +20,21 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 ## Navigation
 
 Barre du bas à 5 onglets, comme l'app 1.12 (lot 44) : **Accueil** `#/`, **Candidats** `#/candidats`, **Monde** `#/monde`,
-**L'essentiel** `#/essentiel`, **Vrai/Faux** `#/verifications`. Onglets, routes et anciennes adresses : `js/navigation.js`
+**L'essentiel** `#/essentiel`, **Debunk** `#/verifications` (« Vrai/Faux » jusqu'au lot 47 ; la statistique garde l'id `verifications`). Onglets, routes et anciennes adresses : `js/navigation.js`
 (sans dépendance ; `js/app.js` n'y ajoute que la vue de chaque route). Icônes au trait de l'app (`accueil`, `candidats`,
 `monde`, `essentiel`, `verif` dans `js/outils.js`, trait 1,8). Les 5 libellés tiennent jusqu'à 320 px de large.
-- Accueil : en-tête Présidentielle, L'essentiel (repliable), compte à rebours, Comparer, Boussole, quiz, Vrai ou faux,
-  Mes candidats, notifications, les titres du moment et « Toute l'actu en détail » (`#/actu`).
-- Candidats : recherche, Comparer et Boussole, échiquier, Mes candidats, quiz, **sondages** (moyenne, vers `#/sondages`,
+- Accueil (3 blocs depuis le lot 47, comme l'app 1.15) : le test « Quel candidat est le plus proche de vous ? » en haut
+  (en bas une fois fait, avec « Revoir mes résultats » / « Refaire le test »), les 3 infos du jour (titres de L'essentiel,
+  « Voir plus » → `#/essentiel`), un Debunk (« Voir plus » → `#/verifications`). Le reste est ailleurs : compte à rebours en
+  tête de L'essentiel ; Comparer, quiz, Mes candidats dans Candidats ; notifications par la cloche de l'en-tête.
+- Candidats : recherche, Comparer et le test, échiquier, Mes candidats, quiz, **sondages** (moyenne, vers `#/sondages`,
   comme dans l'app ; avant le lot 44, sur l'accueil), casseroles, la liste.
 - Monde : `#/monde` (Tout), `#/monde/<continent>` (`europe`, `moyen-orient`, `afrique`, `ameriques`, `asie`, `monde`), `#/monde/positif`.
 - L'essentiel : le brief de la dernière édition déplié, puis **L'actu en détail** (articles de la présidentielle, filtres par
   rubrique). `#/actu` ouvre cette page à la section L'actu en détail (statistique `actu`). L'archive des éditions de l'app n'existe pas sur le site.
 - Écrans de détail : la barre reste visible, avec l'onglet d'où l'on vient dans l'app (sondages, comparateur, boussole,
   échiquier, casseroles, quiz, fiche candidat, Mes candidats → Candidats ; calendrier, lexique, réglages, article → Accueil ;
-  article monde, fiche pays → Monde ; vérification → Vrai/Faux).
+  article monde, fiche pays → Monde ; vérification → Debunk).
 - **Anciennes adresses** (site à 3 onglets, jusqu'à la v19) : `#/presidentielle` → `#/`, `#/geopolitique` → `#/monde`,
   `#/geopolitique/<x>` → `#/monde/<x>`, par `location.replace` (pas d'entrée de plus dans l'historique : le retour les saute).
   `#/`, `#/candidats`, `#/actu`, `#/verifications`, les liens partagés et ceux des notifications n'ont pas changé.
@@ -48,7 +50,18 @@ Quiz « Qui propose quoi ? » : `#/quiz` (quiz de la semaine, quiz libre avec fi
 Scores, réponses et série en cours restent dans le navigateur (`localStorage`, clés `actu.quiz.*`).
 Comparer : `#/comparateur/<thème>` (même thèmes que ci-dessus, barre de candidats fixe, 2 à 4 candidats choisis),
 `#/comparateur/tout` (toutes les questions), `#/comparateur/duel[/<id A>[/<id B>]]` (deux candidats côte à côte, bilan en tête).
-Boussole des programmes : `#/boussole`. Le calcul suit `docs/contrat-editions.md` (section boussole) et vit à part, dans
+Le test « Quel candidat est le plus proche de vous ? » (ex-boussole, refait au lot 47 comme l'app 1.15) : `#/boussole`.
+Test rapide (questions `boussole`), puis « Affiner avec N questions de plus » (`boussole_approfondi`) ; aide « ? » (`aide`,
+sinon les mots du glossaire repérés) ; top 4 (avec les ex æquo du 4e), « Voir tous les candidats » (« d'accord sur N questions ») ;
+« Partager mes résultats » (`js/partage-test.js` : image 1080 × 1080 dessinée dans le navigateur, feuille de partage, sinon
+téléchargement + copie du texte ; rien n'est envoyé) ; carte des notifications (jamais activées sans toucher) ; résultats gardés
+(`localStorage`). **Profil politique du lecteur** en tête du résultat (`js/profil-calcul.js`, sans dépendance) : 4 jauges
+calculées sur les seules réponses du lecteur (`options[].axes`), nom du profil le plus proche dans `candidats/profils.json`
+seulement si les 4 axes ont chacun 4 réponses (sinon « Profil incomplet… », et pas de profil dans le partage),
+familles proches, « Comment c'est calculé ? » ; nom du profil dans l'image et le texte partagés. Sans `profils.json` ou sans
+`axes` (données d'avant le lot 45), pas de bloc profil. Essai local : `?essai` (sur localhost seulement) lit
+`tests/donnees/comparateur-essai.json` et `tests/donnees/profils-essai.json`, fabriqués (non commités) par
+`python3 tests/donnees/fabriquer-essai.py <vrai comparateur.json> <glossaire.json>` depuis `web/`. Le calcul suit `docs/contrat-editions.md` (section boussole) et vit à part, dans
 `js/boussole-calcul.js` (aucune dépendance) ; ses tests s'ouvrent dans le navigateur : `tests/boussole.html` (avec ceux de l'image des articles)
 (serveur local, puis lire le bilan en haut de page). Les réponses restent dans le navigateur (`localStorage`, clé `actu.boussole`).
 Détail des convergences et divergences (lot 43, contrat du 18/12/2026) : bouton « Voir tout le détail » sur chacune des 3 cartes →
@@ -115,6 +128,12 @@ Les trois fichiers sont lus au repos après le premier affichage, puis gardés p
   glossaire, fenêtre de définition, liens de partage, texte lu).
 
 ## Page « Installer Isoloir » (lot 30, 3 versions depuis le lot 47)
+
+**Navigateurs intégrés** (lot 47b) : ouverte depuis Messenger, Instagram, Facebook, Snapchat ou TikTok (agent utilisateur,
+`navigateurIntegre` dans `js/plateforme.js`), la page montre d'abord, en grand, « Ouvrez cette page dans Safari / Chrome »,
+le geste (`gesteSortie` : précis seulement pour Facebook et Instagram, d'après leur aide officielle consultée le 18/12/2026 ;
+sinon copier le lien) et « Copier le lien ». `?integre=messenger|instagram|facebook|snapchat|tiktok|autre` (avec `?pour=`) le
+simule. Sur le site, un bandeau discret (`#bandeau-integre`, `js/app.js`) renvoie à cette page.
 
 **Isoloir existe en 3 versions**, présentées en haut de la page, toujours toutes les trois : **Android** (« Télécharger l’app »,
 le dernier APK), **iPhone** (« Ajouter à l’écran d’accueil », ouvre les étapes Safari) et **Web** (« Ouvrir Isoloir dans le

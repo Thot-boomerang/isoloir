@@ -237,6 +237,29 @@ function lireLocal() {
   try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE) || 'null') || {}; } catch { return {}; }
 }
 
+/**
+ * Carte « Suis la campagne de près » sous le résultat du test (contrat, 19/12/2026) : que proposer ?
+ * null (rien : notifications fermées, déjà actives, ou impossibles ici), 'possible' (bouton « Activer ») ou
+ * 'ecran-accueil' (iPhone hors écran d'accueil : il faut d'abord ajouter Isoloir à l'écran d'accueil).
+ */
+export function propositionNotifications() {
+  try {
+    if (!notificationsOuvertes() || lireLocal().actif === true) return null;
+    const poss = possibiliteNotifications(plateformeActuelle(), apiPush());
+    if (poss === 'possible') {
+      if ('Notification' in window && Notification.permission === 'denied') return null;
+      controleurSite().prechargerCle();
+      return 'possible';
+    }
+    return poss === 'ecran-accueil' ? 'ecran-accueil' : null;
+  } catch { return null; }
+}
+
+/** « Activer les notifications » de cette carte : la demande du navigateur, seulement après ce clic. 'actif', 'refuse', 'ignore' ou 'echec'. */
+export async function activerNotifications() {
+  try { return await controleurSite().activer(); } catch (e) { console.warn(e); return 'echec'; }
+}
+
 /** Cloche de l'en-tête (toutes les pages à en-tête), vers les réglages. */
 export function lienReglages() {
   if (!notificationsOuvertes()) return null;

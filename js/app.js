@@ -20,6 +20,7 @@ import { vueVerifications, vueVerification } from './verifications.js';
 import { vueMesCandidats } from './suivi.js';
 import { compterEcran, envoyerPlusTard, noterAncienVisiteur, suivreConnexions } from './stats.js';
 import { mentionVersionWeb } from './installation.js';
+import { navigateurIntegreActuel, navigateurConseille } from './plateforme.js';
 import * as donnees from './donnees.js';
 
 // Heure de la visite précédente : sert au contour jaune des bulles (candidat cité depuis).
@@ -64,7 +65,7 @@ const VUES = {
   dossier: (id) => vueDossier({ id }),
 };
 // Titres d'onglet : la page garde le nom du site devant (« Isoloir · Monde »).
-const TITRES_ONGLETS = new Set(['Présidentielle', 'Candidats', 'Monde', 'L’essentiel', 'Vrai/Faux']);
+const TITRES_ONGLETS = new Set(['Présidentielle', 'Candidats', 'Monde', 'L’essentiel', 'Debunk']);
 
 const vue = document.getElementById('vue');
 const positions = new Map();
@@ -90,13 +91,13 @@ document.getElementById('onglets').replaceChildren(...ONGLETS.map((o) => {
   return liensOnglets[o.id];
 }));
 
-// Pastille « Nouveau » de l'onglet Vrai/Faux : la dernière vérification n'a pas encore été vue (localStorage).
+// Pastille « Nouveau » de l'onglet Debunk : la dernière vérification n'a pas encore été vue (localStorage).
 async function majPastilleVraiFaux() {
   const verifs = await donnees.verificationsLues();
   const nouveau = donnees.aDuNouveauVraiFaux(verifs, donnees.derniereVerificationVue());
   const a = liensOnglets.vraifaux;
   a.querySelector('.onglet-nouveau').hidden = !nouveau;
-  a.setAttribute('aria-label', nouveau ? 'Vrai/Faux, nouvelle vérification' : 'Vrai/Faux');
+  a.setAttribute('aria-label', nouveau ? 'Debunk, nouvelle vérification' : 'Debunk');
 }
 window.addEventListener('actu:vraifaux', () => { majPastilleVraiFaux(); });
 
@@ -179,7 +180,7 @@ async function afficher() {
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('hashchange', afficher);
 afficher().then(() => {
-  // Calendrier, mots expliqués et « Vrai ou faux ? » lus une fois au calme : le service worker en garde une copie
+  // Calendrier, mots expliqués et Debunk lus une fois au calme : le service worker en garde une copie
   // pour la lecture hors ligne (fichiers absents : rien ne se passe).
   const auCalme = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
   auCalme(() => { donnees.agendaLu(); donnees.glossaireLu(); majPastilleVraiFaux(); prolongerNotifications(); });
@@ -200,6 +201,23 @@ etat.ecouteurs.add(majBandeau);
 window.addEventListener('online', () => { etat.horsLigne = false; viderMemoire(); majBandeau(); envoyerPlusTard(); });
 window.addEventListener('offline', majBandeau);
 majBandeau();
+
+// Ouvert dans le navigateur intégré d'une app (Messenger, Instagram, Facebook, Snapchat…) : il ne garde ni les résultats
+// ni les notifications. Bandeau discret vers la page d'installation (masquable pour la visite).
+(function bandeauIntegre(el) {
+  const ni = navigateurIntegreActuel();
+  if (!el || !ni) return;
+  try { if (sessionStorage.getItem('actu.bandeauIntegre') === '0') return; } catch { /* rien */ }
+  const nav = ni.os === 'ios' || ni.os === 'android' ? navigateurConseille(ni.os) : 'Safari ou Chrome';
+  el.replaceChildren(icone('attention', 16),
+    h('span', null, `Ouvre Isoloir dans ${nav} pour garder tes résultats. `, h('a', { href: 'installer/' }, 'Comment faire')),
+    h('button', { type: 'button', class: 'btn-fermer', 'aria-label': 'Masquer ce conseil', onclick: () => {
+      el.hidden = true;
+      try { sessionStorage.setItem('actu.bandeauIntegre', '0'); } catch { /* rien */ }
+    } }, icone('fermer', 16)));
+  el.hidden = false;
+  document.body.classList.add('avec-bandeau-integre');
+}(document.getElementById('bandeau-integre')));
 
 // Sur ordinateur : petite mention « Version web · aussi sur Android et iPhone », vers la page d'installation.
 mentionVersionWeb(document.getElementById('mention-web'));

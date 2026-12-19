@@ -1,6 +1,7 @@
-// « Vrai ou faux ? » (contrat, « verifications.json », rumeurs ajoutées le 18/12/2026) : déclarations de candidats et
-// rumeurs, vérifiées à partir des faits. Onglet « Vrai/Faux » de la barre du bas (#/verifications, comme l'app 1.12),
-// détail #/verification/<id> (adresse des liens partagés), carte sur l'accueil Présidentielle et rappel sur la fiche.
+// « Debunk » (contrat, « verifications.json » ; nom affiché depuis le 19/12/2026, avant « Vrai ou faux ? ») : déclarations
+// de candidats et rumeurs, vérifiées à partir des faits. Onglet « Debunk » de la barre du bas (#/verifications ; le fichier,
+// l'adresse et l'onglet `verifications` des statistiques ne changent pas), détail #/verification/<id> (adresse des liens
+// partagés), un Debunk sur l'accueil et rappel sur la fiche.
 // Verdict en tampon à 6 niveaux, couleurs calmes et lisibles (texte foncé sur fond clair, contraste ≥ 4,5:1),
 // toujours avec un mot et un signe : la couleur n'est jamais seule à porter le sens.
 import { h, icone, md, liste, listeSources, lienExterne, nomCourtSource, dateCourte } from './outils.js';
@@ -73,23 +74,20 @@ export function signalerVraiFaux() {
 
 // ---------- Accueil ----------
 
-/** Carte de l'accueil : la dernière vérification, vers l'onglet Vrai/Faux. Rien sans vérification. */
-export async function carteVraiFaux() {
+/** Bloc de l'accueil : le Debunk le plus récent, puis « Voir plus » vers l'onglet Debunk. Rien sans vérification. */
+export async function carteDebunkAccueil() {
   const { verifs, parId } = await donnees().catch(() => ({ verifs: null }));
   if (!verifs || !verifs.length) return null;
   const v = verifs[0];
-  const c = v.genre === 'rumeur' ? null : parId.get(v.candidat);
-  return h('a', { class: 'carte-entree carte-vraifaux', href: `#/verification/${v.id}` },
-    h('span', { class: 'carte-entree-icone', 'aria-hidden': 'true' }, icone('verif', 24)),
-    h('span', { class: 'carte-entree-texte' },
-      h('span', { class: 'carte-entree-sur' }, v.genre === 'rumeur' ? 'Vrai ou faux ? · Rumeur' : 'Vrai ou faux ? · Déclaration'),
-      h('strong', { class: 'carte-entree-titre vraifaux-citation' }, texteAffiche(v)),
-      h('span', { class: 'vraifaux-pied' }, badgeVerdict(v.verdict), c ? h('span', { class: 'carte-entree-detail' }, c.nom_court || deduireNomCourt(c.nom)) : null),
-      verifs.length > 1 ? h('span', { class: 'carte-entree-detail' }, `Les ${verifs.length} vérifications dans l’onglet Vrai/Faux`) : null),
-    icone('suite', 22));
+  return h('section', { class: 'bloc debunk-accueil', id: 'debunk', 'aria-labelledby': 'titre-debunk' },
+    h('h2', { class: 'bloc-titre', id: 'titre-debunk' }, 'Debunk'),
+    h('p', { class: 'aide' }, 'Une rumeur ou une déclaration, vérifiée à partir des faits.'),
+    h('div', { class: 'liste-cartes' }, carteVerification(v, parId.get(v.candidat))),
+    h('a', { class: 'lien-suite voir-plus', href: '#/verifications' }, 'Voir plus',
+      h('span', { class: 'cache-visuel' }, verifs.length > 1 ? ` : les ${verifs.length} Debunk` : ' : l’onglet Debunk'), icone('suite', 18)));
 }
 
-// ---------- Onglet Vrai/Faux ----------
+// ---------- Onglet Debunk ----------
 
 const etat = { filtre: 'tout' }; // gardé pendant la visite
 
@@ -98,10 +96,10 @@ export async function vueVerifications() {
   const contenu = h('div', { class: 'contenu contenu-vraifaux' },
     h('p', { class: 'aide verifs-intro' }, 'Rumeurs et déclarations de candidats, vérifiées à partir des faits et des cellules de vérification de la presse.'));
   const page = h('div', { class: 'page page-verifs' },
-    enTete({ surtitre: 'Rumeurs et déclarations', titre: 'Vrai/Faux' }),
+    enTete({ surtitre: 'Faits vérifiés', titre: 'Debunk' }),
     contenu);
   if (!verifs) {
-    contenu.append(vide('« Vrai ou faux ? » arrive bientôt : les rumeurs qui circulent et des déclarations de candidats, vérifiées à partir des faits.'), pied());
+    contenu.append(vide('Debunk arrive bientôt : les rumeurs qui circulent et des déclarations de candidats, vérifiées à partir des faits.'), pied());
     return page;
   }
   // L'onglet est vu : la pastille « Nouveau » disparaît.
@@ -177,15 +175,15 @@ export async function vueVerification({ id }) {
     v.explication ? h('section', { class: 'bloc' }, h('h2', { class: 'bloc-titre' }, 'Ce que disent les faits'), md(v.explication, 'md texte-article')) : null,
     v.sources.length ? h('section', { class: 'bloc' }, h('h2', { class: 'bloc-titre' }, pluriel(v.sources.length, 'Source', 'Sources')), listeSources(v.sources)) : null,
     h('div', { class: 'actions-page' },
-      boutonPartager('verification', v.id, rumeur ? `Vrai ou faux ? ${v.affirmation}` : `Vrai ou faux ? ${entreGuillemets(v.citation)}${c ? ` (${c.nom})` : ''}`),
+      boutonPartager('verification', v.id, rumeur ? `Debunk : ${v.affirmation}` : `Debunk : ${entreGuillemets(v.citation)}${c ? ` (${c.nom})` : ''}`),
       c ? h('a', { class: 'btn-action', href: `#/candidat/${c.id}` }, icone('suite', 18), h('span', null, `La fiche de ${c.nom_court || deduireNomCourt(c.nom)}`)) : null),
-    h('p', { class: 'aide verif-note' }, h('a', { href: '#/verifications' }, 'Toutes les vérifications'), v.date ? ` · Vérification publiée le ${dateCourte(v.date)}` : null),
+    h('p', { class: 'aide verif-note' }, h('a', { href: '#/verifications' }, 'Tous les Debunk'), v.date ? ` · Vérification publiée le ${dateCourte(v.date)}` : null),
     h('p', { class: 'verifs-pied verif-pied' }, rumeur ? REGLE_RUMEURS : NEUTRALITE));
   await soulignerPage([corps.querySelector('.verif-bref'), corps.querySelector('.texte-article')].filter(Boolean));
   // Ouvrir la plus récente vaut une visite de l'onglet.
   if (verifs[0] && verifs[0].id === v.id) { D.noterVerificationVue(v.id); signalerVraiFaux(); }
   return h('div', { class: 'page page-verif' },
-    barreRetour('Vrai ou faux ?', 'vraifaux'),
+    barreRetour('Debunk', 'vraifaux'),
     rumeur ? enteteRumeur(v, c) : enteteDeclaration(v, c),
     corps);
 }
@@ -194,7 +192,7 @@ export async function vueVerification({ id }) {
 function enteteDeclaration(v, c) {
   const src = v.source_citation;
   return h('header', { class: 'entete-verif' },
-    h('h1', { class: 'cache-visuel' }, c ? `Vrai ou faux ? Une déclaration de ${c.nom}` : 'Vrai ou faux ? Une déclaration'),
+    h('h1', { class: 'cache-visuel' }, c ? `Debunk : une déclaration de ${c.nom}` : 'Debunk : une déclaration'),
     etiquettes(v),
     c ? h('a', { class: 'verif-qui', href: `#/candidat/${c.id}` }, bulle(c, { taille: 'tete', lien: false }), h('span', null, c.nom)) : null,
     h('figure', { class: 'verif-citation' },
@@ -206,7 +204,7 @@ function enteteDeclaration(v, c) {
 /** Rumeur : ce qu'elle prétend, où et depuis quand elle circule, le candidat visé s'il y en a un. Jamais de lien vers l'original. */
 function enteteRumeur(v, c) {
   return h('header', { class: 'entete-verif rumeur' },
-    h('h1', { class: 'cache-visuel' }, 'Vrai ou faux ? Une rumeur vérifiée'),
+    h('h1', { class: 'cache-visuel' }, 'Debunk : une rumeur vérifiée'),
     etiquettes(v),
     h('p', { class: 'etiquette verif-circule-etiquette' }, 'Ce qui circule'),
     h('p', { class: 'verif-affirmation' }, v.affirmation),
@@ -220,7 +218,7 @@ function enteteRumeur(v, c) {
 
 // ---------- Fiche candidat ----------
 
-/** Section « Vrai ou faux ? » de la fiche : ses déclarations vérifiées et les rumeurs à son sujet (rien s'il n'y en a pas). */
+/** Section « Debunk » de la fiche : ses déclarations vérifiées et les rumeurs à son sujet (rien s'il n'y en a pas). */
 export async function blocVerificationsCandidat(c) {
   const verifs = liste(await D.verificationsLues().catch(() => null)).filter((v) => v.candidat === c.id);
   if (!verifs.length) return null;
@@ -231,8 +229,8 @@ export async function blocVerificationsCandidat(c) {
     nr ? (nr > 1 ? `${nr} rumeurs à son sujet` : 'une rumeur à son sujet') : null,
   ].filter(Boolean).join(' et ');
   return h('section', { class: 'bloc-fiche' },
-    h('h2', { class: 'titre-fiche' }, 'Vrai ou faux ?'),
+    h('h2', { class: 'titre-fiche' }, 'Debunk'),
     h('p', { class: 'aide' }, `${majuscule(morceaux)}, ${verifs.length > 1 ? 'vérifiées' : 'vérifiée'} à partir des faits.`),
     h('div', { class: 'liste-cartes' }, verifs.slice(0, 3).map((v) => carteVerification(v, c, { avecCandidat: false }))),
-    h('a', { class: 'lien-suite', href: '#/verifications' }, 'Toutes les vérifications', icone('suite', 18)));
+    h('a', { class: 'lien-suite', href: '#/verifications' }, 'Tous les Debunk', icone('suite', 18)));
 }

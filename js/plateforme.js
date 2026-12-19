@@ -75,3 +75,79 @@ export function ordreVersions(os, pour = null) {
   const premiere = versionPourAppareil(os, pour);
   return [premiere, ...VERSIONS.filter((v) => v !== premiere)].map((id) => ({ id, pourCetAppareil: id === premiere }));
 }
+
+// ---------- Navigateurs intégrés (lot 47) ----------
+// Un lien touché dans Messenger, Instagram, Facebook, Snapchat ou TikTok s'ouvre dans le navigateur intégré de l'app :
+// il n'installe rien, ne garde pas les résultats et ne reçoit pas de notifications. Marqueurs de l'agent utilisateur
+// relevés dans inapp-spy (github.com/shalanah/inapp-spy, juin 2026) et HackerNoon (« How to Detect Instagram, Facebook,
+// and TikTok In-App Browsers », 25/11/2026). Les Messenger récents envoient le même agent utilisateur que Facebook :
+// on ne les distingue que par les anciens marqueurs, sinon la page parle de « Facebook ou Messenger ».
+
+/** Les apps reconnues, avec le nom affiché. */
+export const APPS_INTEGREES = Object.freeze({
+  messenger: 'Messenger',
+  instagram: 'Instagram',
+  facebook: 'Facebook ou Messenger',
+  snapchat: 'Snapchat',
+  tiktok: 'TikTok',
+  autre: 'cette app',
+});
+
+/**
+ * Le navigateur intégré d'une app, ou null (vrai navigateur, ou site ouvert depuis l'écran d'accueil).
+ * Renvoie { app: 'messenger' | 'instagram' | 'facebook' | 'snapchat' | 'tiktok' | 'autre', nom, os: 'ios' | 'android' | 'ordinateur' }.
+ * `autre` : une vue web sans marque connue (Android : « ; wv) » ; iPhone : pas de « Safari » dans l'agent utilisateur).
+ */
+export function navigateurIntegre({ ua = '', pointsTactiles = 0, ecranAccueil = false } = {}) {
+  if (ecranAccueil) return null;
+  const p = detecterPlateforme({ ua, pointsTactiles });
+  let app = null;
+  if (/FBAN\/Messenger|FB_IAB\/MESSENGER|\bFB[\w_]+\/Messenger/i.test(ua)) app = 'messenger';
+  else if (/\bInstagram/i.test(ua)) app = 'instagram';
+  else if (/FBAN\/|FBAV\/|FB_IAB\/|FBIOS|FB4A|MetaIAB/.test(ua)) app = 'facebook';
+  else if (/Snapchat/i.test(ua)) app = 'snapchat';
+  else if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) app = 'tiktok';
+  else if (p.os === 'android' && /;\s*wv\)/.test(ua)) app = 'autre';
+  else if (p.os === 'ios' && /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua)) app = 'autre';
+  if (!app) return null;
+  return { app, nom: APPS_INTEGREES[app], os: p.os };
+}
+
+/** Le navigateur intégré de la page en cours, ou null. */
+export const navigateurIntegreActuel = () => navigateurIntegre({
+  ua: navigator.userAgent, pointsTactiles: navigator.maxTouchPoints || 0, ecranAccueil: modeEcranAccueil(),
+});
+
+/** Le navigateur où rouvrir la page : Safari sur iPhone et iPad, Chrome sur Android (sinon « votre navigateur »). */
+export const navigateurConseille = (os) => (os === 'ios' ? 'Safari' : os === 'android' ? 'Chrome' : 'votre navigateur');
+
+/**
+ * Le geste pour sortir du navigateur intégré, vérifié dans l'aide officielle de l'app (consultée le 18/12/2026),
+ * sinon une consigne générale. Renvoie { verifie, etapes: [texte] } ; les étapes ne disent jamais un geste non vérifié.
+ * - Facebook : facebook.com/help/289776536190480 (« Options » en haut à droite → « Ouvrir dans un navigateur externe ») ;
+ * - Instagram : help.instagram.com/1076828371437103 (« More » en haut à droite → « Open in external browser » ; article
+ *   seulement en anglais, l'app ouvre le navigateur par défaut du téléphone) ;
+ * - Messenger, Snapchat, TikTok, autre : aucune aide officielle trouvée → consigne générale (copier le lien).
+ */
+export function gesteSortie(app, os) {
+  const nav = navigateurConseille(os);
+  if (app === 'facebook') {
+    return { verifie: true, etapes: [
+      'Touchez le menu « ··· » (Options) en haut à droite de la page.',
+      'Choisissez « Ouvrir dans un navigateur externe ».',
+      `La page s’ouvre dans ${nav === 'votre navigateur' ? nav : `le navigateur du téléphone (souvent ${nav})`}.`,
+    ] };
+  }
+  if (app === 'instagram') {
+    return { verifie: true, etapes: [
+      'Touchez le menu « ··· » en haut à droite de la page.',
+      'Choisissez l’option qui ouvre la page dans le navigateur (« Open in external browser » si Instagram est en anglais).',
+      `La page s’ouvre dans le navigateur du téléphone${nav === 'votre navigateur' ? '' : ` (souvent ${nav})`}.`,
+    ] };
+  }
+  return { verifie: false, etapes: [
+    'Touchez le bouton « Copier le lien », juste en dessous.',
+    `Ouvrez ${nav}, touchez la barre d’adresse et collez le lien.`,
+    `Si ${APPS_INTEGREES[app] || 'l’app'} montre un menu « ··· » avec une option pour ouvrir la page dans le navigateur, elle fait la même chose.`,
+  ] };
+}

@@ -10,7 +10,7 @@
 //   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // - Statistiques anonymes (js/stats.js) : le service worker ne s'en mêle pas (POST vers le Worker, jamais mis en cache).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v22'; // même valeur que VERSION_SITE dans js/config.js
+const VERSION = 'v23'; // même valeur que VERSION_SITE dans js/config.js
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
@@ -23,7 +23,7 @@ const SITE = [
   'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js', 'js/quiz.js',
   'js/carte.js', 'js/image-article.js',
   'js/agenda.js', 'js/glossaire.js', 'js/verifications.js', 'js/suivi.js', 'js/ecouter.js', 'js/partager.js',
-  'js/boussole.js', 'js/boussole-calcul.js',
+  'js/boussole.js', 'js/boussole-calcul.js', 'js/partage-test.js', 'js/profil-calcul.js',
   'js/plateforme.js', 'js/notifications.js', 'js/stats.js', 'js/qr.js', 'js/installer.js', 'installer/',
   'polices/inter_400.woff2', 'polices/inter_500.woff2', 'polices/inter_600.woff2', 'polices/inter_700.woff2',
   'polices/bricolage_grotesque_700.woff2', 'polices/bricolage_grotesque_800.woff2',
