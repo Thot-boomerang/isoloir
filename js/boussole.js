@@ -12,7 +12,7 @@ import { AXES } from './candidat.js';
 import * as B from './boussole-calcul.js';
 import { glossaireDeLaPage, reperer } from './glossaire.js';
 import { propositionNotifications, activerNotifications } from './notifications.js';
-import { compterTestTermine } from './stats.js';
+import { compterTestTermine, compteurTests, texteCompteur } from './stats.js';
 import { texteTop, ligneImage, fabriquerImage, partagerImage, messagePartage } from './partage-test.js';
 import { calculerProfil, AXES as AXES_PROFIL, LIBELLES_AXES, texteJauge, COMMENT_CALCULE, PROFIL_INCOMPLET } from './profil-calcul.js';
 import { FAMILLES } from './echiquier.js';
@@ -82,6 +82,18 @@ export function boutonRefaire(apres, classe = 'btn-quiz secondaire') {
   return zone;
 }
 
+/** Ligne « X personnes ont déjà fait le test » : vide tant que le vrai nombre n'a pas atteint le seuil. */
+function ligneCompteur() {
+  const el = h('p', { class: 'compteur-tests', hidden: true });
+  compteurTests().then((n) => {
+    const t = n === null ? null : texteCompteur(n);
+    if (!t) return;
+    el.replaceChildren(icone('candidats', 18), h('span', null, t));
+    el.hidden = false;
+  });
+  return el;
+}
+
 /**
  * Carte de l'accueil. Avant le test : « Faites le test » (en haut de l'accueil). Commencé : « Reprendre le test ».
  * Fait : « Revoir mes résultats » et « Refaire le test » (en bas de l'accueil), avec les noms du dernier résultat.
@@ -101,6 +113,7 @@ export function carteTestAccueil(parId = new Map(), groupes = []) {
       : e.etat === 'en-cours'
         ? h('p', { class: 'carte-test-texte' }, `Vous avez répondu à ${e.repondues} question${e.repondues > 1 ? 's' : ''} sur ${e.total}. Vos réponses sont gardées.`)
         : h('p', { class: 'carte-test-texte' }, '20 questions sur des sujets de la campagne, sans voir les candidats. À la fin, les 4 dont les positions sont les plus proches des vôtres.'),
+    fait ? null : ligneCompteur(),
     h('div', { class: 'carte-test-actions' },
       fait ? [h('a', { class: 'btn-quiz', href: '#/boussole' }, 'Revoir mes résultats'), boutonRefaire(() => { location.hash = '#/boussole'; })]
         : h('a', { class: 'btn-quiz', href: '#/boussole' }, e.etat === 'en-cours' ? 'Reprendre le test' : 'Faites le test')));
@@ -219,6 +232,7 @@ function ecranAccueil(ctx) {
       ctx.approf.length ? h('li', null, icone('coche', 18), h('span', null, `À la fin, vous pourrez affiner avec ${ctx.approf.length} questions de plus.`)) : null,
       h('li', null, icone('coche', 18), h('span', null, 'Vos réponses restent sur cet appareil : rien n’est envoyé.'))),
     mention(),
+    ligneCompteur(),
     h('div', { class: 'quiz-actions' },
       repondues
         ? [h('button', { class: 'btn-quiz', type: 'button', onclick: () => ecranQuestion(ctx, true) },

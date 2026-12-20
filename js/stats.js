@@ -246,6 +246,39 @@ export function compterTestTermine(niveau, stockage = localStorage) {
     if (stockage.getItem(cle) === '1' || !statsSite().actif()) return;
     if (statsSite().compter(`test_${niveau}`)) { stockage.setItem(cle, '1'); envoyerPlusTard(); }
   } catch { /* rien */ }
+  if (niveau === 'rapide') signalerTestTermine(stockage);
+}
+
+// ---------- Compteur public des tests terminés (le vrai nombre) ----------
+
+/** En dessous, le compteur n'est pas affiché. */
+export const SEUIL_COMPTEUR = 50;
+const CLE_COMPTEUR = 'actu.compteur.test';
+
+/** +1 au compteur public, une seule fois par navigateur (site publié seulement, statistiques acceptées). */
+function signalerTestTermine(stockage) {
+  try {
+    if (location.protocol !== 'https:' || stockage.getItem(CLE_COMPTEUR) === '1' || !statsSite().actif()) return;
+    stockage.setItem(CLE_COMPTEUR, '1');
+    fetch(`${ADRESSE_NOTIFICATIONS}/test-termine`, { method: 'POST', keepalive: true })
+      .then((r) => { if (!r.ok) stockage.removeItem(CLE_COMPTEUR); })
+      .catch(() => { try { stockage.removeItem(CLE_COMPTEUR); } catch { /* rien */ } });
+  } catch { /* rien */ }
+}
+
+let lecture = null;
+/** Nombre de tests terminés (null si inconnu), lu une fois par chargement de page. */
+export function compteurTests() {
+  if (!lecture) {
+    lecture = fetch(`${ADRESSE_NOTIFICATIONS}/compteur`).then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && Number.isInteger(j.tests) ? j.tests : null)).catch(() => null);
+  }
+  return lecture;
+}
+
+/** « 1 234 personnes ont déjà fait le test », dès SEUIL_COMPTEUR (sinon null). */
+export function texteCompteur(n) {
+  return n >= SEUIL_COMPTEUR ? `${n.toLocaleString('fr-FR')} personnes ont déjà fait le test` : null;
 }
 
 /** Une ouverture d'écran ; le premier écran d'un nouveau jour fait partir le bilan de la veille. */
