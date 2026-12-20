@@ -11,7 +11,7 @@ import { ADRESSE_NOTIFICATIONS, VERSION_SITE } from './config.js';
 /** Liste fermée des onglets (contrat). */
 export const ONGLETS_STATS = Object.freeze(['accueil', 'essentiel', 'candidats', 'fiche', 'comparateur', 'boussole', 'echiquier',
   'quiz', 'actu', 'article', 'monde', 'positif', 'dossier', 'calendrier', 'mes_candidats', 'lexique', 'verifications',
-  'sondages', 'reglages', 'installer']);
+  'sondages', 'reglages', 'installer', 'test_rapide', 'test_approfondi']);
 const MAX_COMPTE = 500;
 const MAX_OUVERTURES = 200;
 const GARDE_JOURS = 7;
@@ -233,6 +233,18 @@ export function statsSite() {
 export function noterAncienVisiteur(visitePrecedente, stockage = localStorage) {
   try {
     if (stockage.getItem(CLE) === null && stockage.getItem(CLE_DEJA) === null && visitePrecedente > 0) stockage.setItem(CLE_DEJA, '1');
+  } catch { /* rien */ }
+}
+
+/**
+ * Un test terminé (`niveau` : 'rapide' ou 'approfondi') : compté une seule fois par navigateur, la première fois que
+ * son résultat s'affiche. Rien n'est compté si les statistiques sont refusées.
+ */
+export function compterTestTermine(niveau, stockage = localStorage) {
+  try {
+    const cle = `actu.stats.test.${niveau}`;
+    if (stockage.getItem(cle) === '1' || !statsSite().actif()) return;
+    if (statsSite().compter(`test_${niveau}`)) { stockage.setItem(cle, '1'); envoyerPlusTard(); }
   } catch { /* rien */ }
 }
 

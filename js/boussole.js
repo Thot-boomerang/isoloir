@@ -12,6 +12,7 @@ import { AXES } from './candidat.js';
 import * as B from './boussole-calcul.js';
 import { glossaireDeLaPage, reperer } from './glossaire.js';
 import { propositionNotifications, activerNotifications } from './notifications.js';
+import { compterTestTermine } from './stats.js';
 import { texteTop, ligneImage, fabriquerImage, partagerImage, messagePartage } from './partage-test.js';
 import { calculerProfil, AXES as AXES_PROFIL, LIBELLES_AXES, texteJauge, COMMENT_CALCULE, PROFIL_INCOMPLET } from './profil-calcul.js';
 import { FAMILLES } from './echiquier.js';
@@ -383,6 +384,7 @@ function ecranFin(ctx, niveau, focus) {
   const r = B.calculer(questionsCalcul(ctx, niveau), p.reponses, ctx.candidats, { niveau, groupes: ctx.groupes });
   if (!r.pret) { ecranPasAssez(ctx, r, focus); return; }
   ecranResultat(ctx, niveau, r, focus);
+  compterTestTermine(niveau); // statistiques anonymes : une fois par navigateur et par niveau
 }
 
 function ecranPasAssez(ctx, r, focus) {
