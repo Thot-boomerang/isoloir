@@ -1844,9 +1844,15 @@ body.avec-bandeau-integre .entete, body.avec-bandeau-integre .barre-retour { pad
 .bouss-affiner-carte { margin-top: 18px; padding: 16px; border-radius: 20px; border: 2px dashed #B9B4D6; display: grid; gap: 8px; font-size: 14.5px; }
 .bouss-affiner-titre { font: 800 19px/1.2 var(--titre); }
 .bouss-affiner { width: 100%; margin-top: 16px; border: 0; text-align: left; cursor: pointer; font: inherit; }
-.bouss-notif { margin-top: 18px; padding: 16px; border-radius: 20px; background: #E8F1FF; color: #0d2b57; display: grid; gap: 10px; }
-.bouss-notif-icone { width: 44px; height: 44px; border-radius: 50%; background: #0B4FB3; color: #fff; display: grid; place-items: center; }
-.bouss-notif-titre { display: flex; align-items: center; gap: 6px; font: 800 18px/1.25 var(--titre); }
+.bouss-notif { margin-top: 18px; padding: 16px; border-radius: 20px; background: #1B2A4A; color: #D5DCEB; display: grid; gap: 10px; }
+.bouss-notif a { color: #E0B44C; }
+.bouss-notif-tete { display: flex; align-items: center; gap: 10px; }
+.bouss-notif-icone { width: 40px; height: 40px; border-radius: 50%; background: #E0B44C; color: #1B2A4A; display: grid; place-items: center; }
+.bouss-notif-etiquette { font: 800 12.5px/1 var(--titre); letter-spacing: .08em; text-transform: uppercase; color: #E0B44C; }
+.bouss-notif-titre { display: flex; align-items: center; gap: 6px; font: 800 19px/1.25 var(--titre); color: #fff; margin: 0; }
+.bouss-notif-texte { margin: 0; font-size: 14.5px; line-height: 1.42; }
+.bouss-notif .btn-quiz:not(.secondaire) { background: #E0B44C; color: #1B2A4A; border-color: #E0B44C; }
+.bouss-notif .btn-quiz.secondaire { background: transparent; color: #D5DCEB; border-color: rgba(213,220,235,.45); }
 .bouss-notif-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .bouss-notif-message:empty { display: none; }
 .bouss-notif-message { font-size: 13.5px; }

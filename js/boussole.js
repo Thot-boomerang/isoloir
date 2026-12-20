@@ -577,8 +577,11 @@ function carteNotifications(p, niveau) {
   }
   // append() du DOM écrirait « null » pour un enfant absent (hors iPhone, pas de ligne « écran d'accueil ») : filtré.
   carte.append(...[
-    h('span', { class: 'bouss-notif-icone', 'aria-hidden': 'true' }, icone('cloche', 22)),
-    h('p', { class: 'bouss-notif-titre', id: 'titre-notif-test' }, 'Suis la campagne de près : reçois l’essentiel jusqu’à 3 fois par jour'),
+    h('div', { class: 'bouss-notif-tete' },
+      h('span', { class: 'bouss-notif-icone', 'aria-hidden': 'true' }, icone('cloche', 22)),
+      h('span', { class: 'bouss-notif-etiquette' }, 'Le savais-tu ?')),
+    h('p', { class: 'bouss-notif-titre', id: 'titre-notif-test' }, 'Isoloir, c’est aussi l’actu en direct'),
+    h('p', { class: 'bouss-notif-texte' }, 'Présidentielle et géopolitique : l’essentiel à 6 h 55, 11 h 55 et 19 h 55. Tu choisis les heures.'),
     prop === 'ecran-accueil' ? h('p', null, 'Sur iPhone, ajoute d’abord Isoloir à l’écran d’accueil depuis Safari. ', h('a', { href: 'installer/' }, 'Voir comment')) : null,
     h('div', { class: 'bouss-notif-actions' }, activer, plusTard),
     message].filter(Boolean));
