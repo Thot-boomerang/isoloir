@@ -575,12 +575,13 @@ function carteNotifications(p, niveau) {
         : issue === 'echec' ? 'Les notifications n’ont pas pu être activées. Réessayez plus tard.' : '';
     });
   }
-  carte.append(
+  // append() du DOM écrirait « null » pour un enfant absent (hors iPhone, pas de ligne « écran d'accueil ») : filtré.
+  carte.append(...[
     h('span', { class: 'bouss-notif-icone', 'aria-hidden': 'true' }, icone('cloche', 22)),
     h('p', { class: 'bouss-notif-titre', id: 'titre-notif-test' }, 'Suis la campagne de près : reçois l’essentiel jusqu’à 3 fois par jour'),
     prop === 'ecran-accueil' ? h('p', null, 'Sur iPhone, ajoute d’abord Isoloir à l’écran d’accueil depuis Safari. ', h('a', { href: 'installer/' }, 'Voir comment')) : null,
     h('div', { class: 'bouss-notif-actions' }, activer, plusTard),
-    message);
+    message].filter(Boolean));
   return carte;
 }
 
