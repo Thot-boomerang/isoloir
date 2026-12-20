@@ -1285,10 +1285,16 @@ body.installer { padding-bottom: calc(16px + var(--sab)); }
 body:not([data-pour="tout"]) .inst-qr-ordi { display: none; }
 body:not([data-pour="tout"]) .inst-qr-tel { display: inline; }
 body:not([data-pour="tout"]) .inst-qr { margin-top: 16px; }
-.inst-choix { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 22px 0 14px; }
-.inst-choix-titre { font-weight: 600; font-size: 14px; color: var(--gris); margin-right: 2px; }
-.inst-choix-btn { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid #dcdce4; background: #fff; font-weight: 600; cursor: pointer; }
-.inst-choix-btn[aria-pressed="true"] { background: var(--primaire); border-color: var(--primaire); color: #fff; }
+.inst-choix { display: flex; gap: 4px; margin: 4px 0 14px; padding: 4px; border-radius: 999px; background: var(--sur-gris); }
+.inst-choix-btn { flex: 1; min-height: 46px; padding: 0 10px; border-radius: 999px; border: 0; background: transparent; font-weight: 700; font-size: 16px; color: var(--texte); cursor: pointer; }
+.inst-choix-btn[aria-pressed="true"] { background: var(--primaire); color: #fff; box-shadow: 0 2px 8px rgba(20, 30, 70, .18); }
+/* Sur téléphone (20/12/2026) : Android et iPhone montrent directement leurs étapes (qui ont le bouton) ; Web, sa seule carte. */
+body[data-pour="android"] .inst-version,
+body[data-pour="iphone"] .inst-version,
+body[data-pour="web"] .inst-version:not([data-version="web"]),
+body[data-pour="web"] .inst-grille { display: none; }
+body:not([data-pour="tout"]) .inst-pour-ici { display: none; }
+.inst-attention { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #FFF4D6; font-size: 14.5px; line-height: 1.42; }
 .inst-grille { display: grid; gap: 16px; margin-top: 22px; }
 .inst-choix:not([hidden]) + .inst-grille { margin-top: 0; }
 body[data-pour="android"] .inst-iphone, body[data-pour="iphone"] .inst-android { display: none; }

@@ -406,13 +406,15 @@ for (const [pour, largeur, attendu, disposition] of [
   ['iphone', 390, ['iphone', 'android', 'web'], 'iphone'],
   ['web', 1100, ['web', 'android', 'iphone'], 'tout'],
 ]) {
-  test(`page d’installation (${pour}, ${largeur} px) : ordre, « Pour cet appareil », les 3 visibles avec leur bouton`, async () => {
+  test(`page d’installation (${pour}, ${largeur} px) : ordre, « Pour cet appareil », onglets sur téléphone, les 3 sur ordinateur`, async () => {
     const { cadre, doc } = await pageInstallation(pour, largeur);
     try {
       const cartes = [...doc.querySelectorAll('.inst-version')];
       egal(cartes.map((c) => c.dataset.version), attendu, 'ordre :');
       egal(cartes.map((c) => !c.querySelector('.inst-pour-ici').hidden), [true, false, false], 'marque :');
-      egal(cartes.map((c) => c.getBoundingClientRect().height > 100), [true, true, true], 'visibles :');
+      // Ordinateur : les 3 cartes. Téléphone (20/12/2026) : des onglets Android / iPhone / Web en haut, celui de l'appareil
+      // choisi ; on voit ses étapes (avec leur bouton), pas les cartes des versions.
+      egal(cartes.map((c) => c.getBoundingClientRect().height > 100), pour === 'web' ? [true, true, true] : [false, false, false], 'cartes visibles :');
       const boutons = Object.fromEntries(cartes.map((c) => [c.dataset.version, c.querySelector('.inst-version-btn')]));
       egal(Object.fromEntries(Object.entries(boutons).map(([k, b]) => [k, b.querySelector('strong').textContent])),
         Object.fromEntries(attendu.map((k) => [k, { android: 'Télécharger l’app', iphone: 'Ajouter à l’écran d’accueil', web: 'Ouvrir Isoloir dans le navigateur' }[k]])), 'boutons :');
@@ -421,6 +423,8 @@ for (const [pour, largeur, attendu, disposition] of [
       egal(doc.body.dataset.pour, disposition, 'étapes montrées :');
       egal(doc.querySelectorAll('.inst-etapes > li').length, 8, 'étapes illustrées (4 Android, 4 iPhone) :');
       egal(doc.querySelectorAll('.inst-etapes > li > svg.ill').length, 8, 'chaque étape a son illustration :');
+      const pp = doc.querySelector('#android .inst-attention');
+      egal(Boolean(pp) && ['Play Protect', 'Plus de détails', 'Installer sans analyser'].every((m) => pp.textContent.includes(m)), true, 'Play Protect : « Plus de détails », puis « Installer sans analyser » :');
       egal(doc.getElementById('inst-integre').hidden, true, 'pas de navigateur intégré : pas d’étape « ouvrir dans Safari » :');
       egal(Boolean(doc.querySelector('.inst-pourquoi')), true, 'la vraie façon d’utiliser Isoloir :');
       egal(Boolean(doc.querySelector('.inst-privee')), true, 'mention vie privée :');
@@ -430,7 +434,19 @@ for (const [pour, largeur, attendu, disposition] of [
         egal(titreQr, 'Sur ton téléphone, scanne ce code');
         egal(qr.getBoundingClientRect().top < 600, true, 'QR code visible en haut sur ordinateur :');
       } else {
-        egal(qr.previousElementSibling.classList.contains('inst-grille'), true, 'QR code en bas sur téléphone :');
+        const choix = doc.querySelector('.inst-choix');
+        egal(choix.hidden, false, 'onglets montrés :');
+        egal(choix.previousElementSibling.id, 'titre-versions', 'onglets juste sous « 3 versions » :');
+        egal([...choix.querySelectorAll('button')].map((b) => [b.dataset.pour, b.getAttribute('aria-pressed')]),
+          [['android', String(pour === 'android')], ['iphone', String(pour === 'iphone')], ['web', 'false']], 'onglet choisi :');
+        egal(doc.getElementById(pour).getBoundingClientRect().height > 0, true, 'étapes de l’appareil visibles :');
+        egal(doc.getElementById(pour === 'android' ? 'iphone' : 'android').getBoundingClientRect().height, 0, 'étapes de l’autre appareil cachées :');
+        egal(qr.previousElementSibling.classList.contains('inst-pourquoi'), true, 'QR code en bas sur téléphone :');
+        egal(qr.previousElementSibling.previousElementSibling.classList.contains('inst-grille'), true, '« Le mieux… » après les étapes :');
+        // Onglet Web : sa seule carte, sans étapes.
+        choix.querySelector('[data-pour="web"]').click();
+        egal(cartes.map((c) => [c.dataset.version, c.getBoundingClientRect().height > 100]).filter(([, v]) => v).map(([k]) => k), ['web'], 'onglet Web :');
+        egal(doc.querySelector('.inst-grille').getBoundingClientRect().height, 0, 'onglet Web, pas d’étapes :');
         // « Ajouter à l'écran d'accueil » montre les étapes Safari.
         boutons.iphone.click();
         egal(doc.body.dataset.pour, 'iphone', 'après « Ajouter à l’écran d’accueil » :');

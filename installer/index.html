@@ -142,11 +142,11 @@
       </ul>
     </section>
 
-    <!-- Choix des étapes (sur téléphone seulement) : celles de l'appareil sont déjà choisies. -->
-    <div class="inst-choix" role="group" aria-label="Les étapes pour" hidden>
-      <span class="inst-choix-titre">Les étapes pour :</span>
+    <!-- Onglets (sur téléphone seulement, placés en haut par js/installer.js) : celui de l'appareil est déjà choisi. -->
+    <div class="inst-choix" role="group" aria-label="Choisissez votre appareil" hidden>
       <button type="button" class="inst-choix-btn" data-pour="android" aria-pressed="false">Android</button>
       <button type="button" class="inst-choix-btn" data-pour="iphone" aria-pressed="false">iPhone</button>
+      <button type="button" class="inst-choix-btn" data-pour="web" aria-pressed="false">Web</button>
     </div>
 
     <div class="inst-grille">
@@ -206,7 +206,8 @@
             </svg>
             <div>
               <h3>L’avertissement est normal</h3>
-              <p>Un message « appli inconnue » ou « Play Protect » peut s’afficher : Isoloir ne vient pas du Play Store. Touchez <strong>Installer</strong> (ou <strong>Installer quand même</strong>).</p>
+              <p>Un message « appli inconnue » peut s’afficher : Isoloir ne vient pas du Play Store. Touchez <strong>Installer</strong> (ou <strong>Installer quand même</strong>).</p>
+              <p class="inst-attention">Si Play Protect propose d’<strong>analyser l’appli</strong> : touchez <strong>Plus de détails</strong>, puis <strong>Installer sans analyser</strong>.</p>
             </div>
           </li>
           <li>
@@ -222,7 +223,7 @@
             </svg>
             <div>
               <h3>Ouvrez Isoloir</h3>
-              <p>Touchez <strong>Ouvrir</strong>, ou l’icône <strong>Isoloir</strong> parmi vos applis. Acceptez les notifications pour recevoir les infos à 6 h 55, 11 h 55 et 19 h 55.</p>
+              <p>Touchez <strong>Ouvrir</strong>, ou l’icône <strong>Isoloir</strong> parmi vos applis. Acceptez les notifications pour recevoir les infos à 6 h 55, 11 h 55 et 19 h 55, puis l’autorisation de fonctionner en arrière-plan : sans elle, les notifications peuvent arriver en retard quand le téléphone dort.</p>
             </div>
           </li>
         </ol>

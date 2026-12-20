@@ -139,8 +139,10 @@ montrer(ordre[0].id === 'web' ? 'tout' : ordre[0].id);
 if (corps.dataset.pour !== 'tout') {
   choix.hidden = false;
   boutons.forEach((b) => b.addEventListener('click', () => montrer(b.dataset.pour)));
-  // Sur téléphone, le QR code (pour un autre téléphone) passe en bas.
-  document.querySelector('.inst-grille').after(document.querySelector('.inst-qr'));
+  // Les onglets juste sous le titre « 3 versions », puis la carte de la version choisie ; « Le mieux… » et le QR code
+  // (pour un autre téléphone) passent en bas, après les étapes (20/12/2026, onglets en haut comme avant le lot 41).
+  document.getElementById('titre-versions').after(choix);
+  document.querySelector('.inst-grille').after(document.querySelector('.inst-pourquoi'), document.querySelector('.inst-qr'));
 }
 if (p.os === 'ios' && p.safari) document.getElementById('note-safari').hidden = true;
 
