@@ -474,7 +474,8 @@ function ecranResultat(ctx, niveau, r, focus) {
     ];
   } else {
     corps = [
-      h('ol', { class: 'bouss-resultats' }, r.resultats.map((x, i) => h('li', null, carteResultat(x, i + 1)))),
+      notePourcentage(),
+      h('ol', { class: 'bouss-resultats' }, r.resultats.map((x, i) => h('li', null, carteResultat(x, i + 1, r.nbReponses)))),
       r.resultats.length > B.NB_RESULTATS ? h('p', { class: 'aide bouss-egalite' }, 'Égalité au 4e rang : les candidats à égalité sont tous montrés.') : null,
       blocPartage(r, niveau, prof && prof.profil ? prof.profil.nom : null),
       blocTous(r, niveau),
@@ -635,7 +636,7 @@ function blocPartage(r, niveau, nomProfil = null) {
 // ---------- Les 4 premiers, puis tous ----------
 
 /** Carte d'un des premiers (même taille pour chacun) : rang, photo, nom, proximité, accords et désaccords forts dépliables. */
-function carteResultat(x, rang) {
+function carteResultat(x, rang, n) {
   const c = x.candidat; // pour des candidatures liées : le membre dont les positions sont comparées
   const v = vu(x);
   const { accords, desaccords } = B.pointsForts(x.details);
@@ -659,6 +660,7 @@ function carteResultat(x, rang) {
     x.groupe ? surLesPositions(x) : null,
     h('div', { class: 'bouss-jauge', role: 'img', 'aria-label': `${x.pourcent} % de proximité` }, h('span', { style: { width: `${x.pourcent}%` } })),
     h('p', { class: 'bouss-proximite' }, h('strong', null, `${x.pourcent} % de proximité`), `, d’accord sur ${x.nbAccords} des ${x.communes} questions comparées`),
+    h('p', { class: 'bouss-base' }, baseCalcul(x.communes, n)),
     x.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
     replie(`carte:${c.id}`,
       h('summary', null, 'Ce qui vous rapproche et vous éloigne', icone('suite', 16)),
@@ -670,6 +672,20 @@ function carteResultat(x, rang) {
     h('div', { class: 'bouss-resultat-actions' },
       h('a', { class: 'btn-quiz secondaire bouss-voir-detail', href: `#/boussole/detail/${c.id}` }, 'Voir tout le détail'),
       h('a', { class: 'lien-suite bouss-fiche', href: `#/candidat/${c.id}` }, x.groupe ? `Voir la fiche de ${nomCourt(c)}` : 'Voir sa fiche', icone('suite', 18))));
+}
+
+/** Part de vos réponses sur lesquelles la position du candidat est connue, en %. */
+function partConnue(communes, n) { return n > 0 ? Math.min(100, Math.round((communes * 100) / n)) : 100; }
+
+/** « Calculé sur 20 de vos 50 réponses (40 %) : sa position n’est connue que sur celles-ci. » */
+function baseCalcul(communes, n) {
+  return communes >= n ? `Calculé sur vos ${n} réponses : sa position est connue sur toutes.`
+    : `Calculé sur ${communes} de vos ${n} réponses (${partConnue(communes, n)} %) : sa position n’est connue que sur celles-ci.`;
+}
+
+/** Ce que mesure le pourcentage, en tête des résultats et du classement complet. */
+function notePourcentage() {
+  return h('p', { class: 'bouss-note-pct' }, icone('info', 16), h('span', null, 'Le pourcentage ne compte que les questions où la position du candidat est connue : avec peu de positions connues, il peut être élevé malgré peu d’accords. ', h('strong', null, 'Refaites le test plus près de l’élection'), ' : les programmes seront plus complets, et votre résultat plus juste.'));
 }
 
 /** Candidatures liées : de qui viennent les positions comparées (« Calculé sur les positions de Marine Le Pen »). */
@@ -689,7 +705,8 @@ function blocTous(r, niveau) {
       bulle(vu(x), { taille: 'tete', lien: false }),
       h('span', { class: 'bouss-tous-qui' },
         h('span', { class: 'bouss-tous-nom' }, vu(x).nom || nomCourt(x.candidat)),
-        h('span', { class: 'bouss-tous-nb' + (x.peu ? ' peu' : '') }, `d’accord sur ${pluriel(x.nbAccords, 'question')}`, x.peu ? ' · comparé sur peu de questions' : null)),
+        h('span', { class: 'bouss-tous-nb' + (x.peu ? ' peu' : '') }, `d’accord sur ${x.nbAccords} des ${x.communes} comparée${x.communes > 1 ? 's' : ''}`, x.peu ? ' · comparé sur peu de questions' : null),
+        x.communes < r.nbReponses ? h('span', { class: 'bouss-tous-base' }, `position connue sur ${partConnue(x.communes, r.nbReponses)} % de vos réponses`) : null),
       h('span', { class: 'bouss-tous-pct' }, `${x.pourcent} %`),
       icone('suite', 18)))));
   const bouton = h('button', { class: 'btn-quiz secondaire bouss-voir-tous', type: 'button', 'aria-expanded': String(!liste_.hidden), 'aria-controls': liste_.id });
@@ -781,6 +798,7 @@ export async function vueDetailBoussole(id) {
         h('a', { class: 'lien-suite', href: `#/boussole/detail/${y.candidat.id}` }, `Voir le détail pour ${y.candidat.nom || nomCourt(y.candidat)}`, icone('suite', 16))))) : null,
       h('div', { class: 'bouss-jauge', role: 'img', 'aria-label': `${m.pourcent} % de proximité` }, h('span', { style: { width: `${m.pourcent}%` } })),
       h('p', { class: 'bouss-proximite' }, h('strong', null, `${m.pourcent} % de proximité`), `, d’accord sur ${m.nbAccords} des ${m.communes} questions comparées`),
+      h('p', { class: 'bouss-base' }, baseCalcul(m.communes, d.total)),
       m.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
       h('p', { class: 'bouss-detail-resume' }, `Vos ${d.total} réponses, une par une : ${d.convergences.length} en convergence, ${d.divergences.length} en divergence, ${d.sansPosition.length} sans position connue.`),
       mention(),
