@@ -4,10 +4,13 @@ import { idValide, liste } from './outils.js';
 
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const base = local && new URLSearchParams(location.search).has('exemples') ? REPLI_EXEMPLES : SOURCE_DONNEES;
-// Test local seulement : « ?essai » lit le comparateur d'essai de web/tests/donnees/ (20 + 30 questions du test, avec
-// l'aide « ? » et les notes d'axes) et des profils d'essai, le reste venant des vraies données. Ignoré hors de localhost.
+// Test local seulement : « ?essai » lit le comparateur d'essai de web/tests/donnees/ (30 + 20 questions du test, avec
+// l'aide « ? » et les notes d'axes), des profils d'essai et la fiche d'un candidat avec une « Histoire du parti » d'essai,
+// le reste venant des vraies données. Ignoré hors de localhost. Fichiers fabriqués par tests/donnees/fabriquer-essai.py.
+const ID_CANDIDAT_ESSAI = 'jean-luc-melenchon';
 const surcharges = local && new URLSearchParams(location.search).has('essai')
-  ? { 'candidats/comparateur.json': 'tests/donnees/comparateur-essai.json', 'candidats/profils.json': 'tests/donnees/profils-essai.json' } : {};
+  ? { 'candidats/comparateur.json': 'tests/donnees/comparateur-essai.json', 'candidats/profils.json': 'tests/donnees/profils-essai.json',
+    [`candidats/${ID_CANDIDAT_ESSAI}.json`]: 'tests/donnees/candidat-essai.json' } : {};
 const memoire = new Map();
 
 /** Vrai si une réponse vient du cache du service worker (lecture hors ligne). */

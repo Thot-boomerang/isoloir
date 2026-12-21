@@ -1069,7 +1069,6 @@ a.puce { text-decoration: none; color: inherit; }
 .bouss-contexte { margin-top: 8px; display: grid; gap: 4px; font-size: 14px; color: #333; }
 .bouss-options { display: grid; gap: 8px; margin-top: 14px; }
 .bouss-echelle { display: grid; gap: 8px; }
-.bouss-echelle-aide { font: 600 12px/1.2 var(--corps); color: var(--gris); }
 .bouss-option {
   position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 16px; cursor: pointer;
   border: 2px solid #E0DEEA; background: #fff; color: #111; font: 600 16px/1.3 var(--corps); text-align: left;
@@ -1086,19 +1085,19 @@ a.puce { text-decoration: none; color: inherit; }
   font: 600 14px/1 var(--corps); color: #555;
 }
 .bouss-sans-avis[aria-pressed="true"] { border-style: solid; border-color: #555; background: #555; color: #fff; }
-.bouss-important {
-  display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 10px 14px; min-height: 60px; border-radius: 16px; cursor: pointer;
-  border: 1.5px solid #E0DEEA; background: var(--sur-gris); text-align: left; font: inherit; color: #111;
+/* Importance en 3 niveaux (contrat, 21/12/2026) : « Compte peu pour moi », « Normal », « Très important ». */
+.bouss-importance { margin-top: 14px; padding: 10px 12px 10px; border-radius: 16px; background: var(--sur-gris); display: grid; gap: 8px; }
+.bouss-importance-titre { font: 700 13.5px/1.2 var(--corps); color: #111; }
+.bouss-importance-choix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bouss-importance-btn {
+  min-height: 48px; padding: 6px 6px; border-radius: 12px; border: 1.5px solid #D6D2EA; background: #fff; cursor: pointer;
+  font: 600 13.5px/1.2 var(--corps); color: #2b2440; text-align: center; overflow-wrap: anywhere;
 }
-.bouss-important:disabled { opacity: .5; cursor: default; }
-.bouss-important-texte { flex: 1; display: grid; gap: 1px; }
-.bouss-important-texte strong { font-size: 15px; }
-.bouss-important-texte span { font-size: 12.5px; color: var(--gris); }
-.bouss-interrupteur { flex: none; position: relative; width: 50px; height: 30px; border-radius: 999px; background: #C9C6D6; transition: background .15s; }
-.bouss-interrupteur::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .15s; }
-.bouss-important[aria-checked="true"] { border-color: #4A2BB8; background: #F1ECFF; }
-.bouss-important[aria-checked="true"] .bouss-interrupteur { background: #4A2BB8; }
-.bouss-important[aria-checked="true"] .bouss-interrupteur::after { transform: translateX(20px); }
+.bouss-importance-btn[aria-checked="true"] { background: #4A2BB8; border-color: #4A2BB8; color: #fff; }
+.bouss-importance-btn.niveau-peu[aria-checked="true"] { background: #6E6A86; border-color: #6E6A86; }
+.bouss-importance-btn:disabled { cursor: default; }
+.bouss-importance.inactive .bouss-importance-choix { opacity: .45; }
+.bouss-importance-aide { font-size: 12.5px; color: var(--gris); }
 .bouss-suite-rang { display: flex; gap: 8px; max-width: calc(var(--largeur) - 32px); margin: 0 auto; }
 .bouss-suite-rang .btn-quiz { flex: 1; }
 .bouss-suite-rang .bouss-avant { flex: none; width: 56px; padding: 0; }
@@ -1966,3 +1965,58 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
 .bouss-tous-base { display: block; font-size: 12px; color: var(--gris); }
 .bouss-note-pct { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px; padding: 12px; border-radius: 12px; background: #FFF4D6; font-size: 14px; line-height: 1.4; }
 .bouss-note-pct .icone { flex: none; margin-top: 2px; color: #8A5A00; }
+
+/* ---------- Test : site v31 (21/12/2026) ---------- */
+.bouss-lien-comment { gap: 8px; margin-top: 10px; color: var(--primaire); }
+.bouss-lien-comment > span { text-decoration: underline; text-underline-offset: 3px; }
+.bouss-change { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: #E8F1FF; color: #0B3D8A; font-size: 14px; line-height: 1.4; }
+.bouss-change > .icone { flex: none; margin-top: 1px; }
+.bouss-change > div { display: grid; gap: 10px; flex: 1; }
+.bouss-change .btn-quiz { justify-self: start; }
+.bouss-serre { margin: 0 0 14px; padding: 14px; border-radius: 16px; background: #F1ECFF; border-left: 5px solid #4A2BB8; display: grid; gap: 6px; font-size: 14.5px; line-height: 1.45; color: #1d1636; }
+.bouss-serre-titre { display: flex; align-items: center; gap: 6px; font: 800 16px/1.2 var(--titre); color: #4A2BB8; }
+.bouss-serre-titre .icone { flex: none; }
+.bouss-retirer-bloc { margin-top: 16px; }
+.bouss-retirer-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.bouss-retirer { margin-top: 10px; padding: 14px; border-radius: 18px; border: 1.5px solid #E0DEEA; display: grid; gap: 12px; }
+.bouss-retirer-texte { font-size: 14.5px; line-height: 1.45; color: #222; }
+.bouss-retirer-parti { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 2px; }
+.bouss-retirer-parti + .bouss-retirer-parti { border-top: 1px solid var(--sep); padding-top: 10px; }
+.bouss-retirer-tete, .bouss-retirer-ligne { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.bouss-retirer-tete { font-size: 14.5px; line-height: 1.3; }
+.bouss-retirer-case { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #A3360B; cursor: pointer; }
+.bouss-retirer-liste { list-style: none; margin: 0; padding: 0 0 0 32px; display: grid; }
+.bouss-retirer-liste.seul { padding-left: 0; }
+.bouss-retirer-groupe { font: 700 12px/1.3 var(--corps); letter-spacing: .8px; text-transform: uppercase; color: var(--gris); padding-top: 4px; margin-bottom: 6px; }
+.bouss-retirer-ligne .bulle.tete { flex: none; }
+.bouss-retirer-ligne .bulle.tete .bulle-rond { width: 40px; height: 40px; }
+.bouss-retirer-qui { min-width: 0; display: grid; gap: 1px; }
+.bouss-retirer-nom { font-weight: 600; font-size: 15px; line-height: 1.25; }
+.bouss-retirer-sur { font-size: 12.5px; color: var(--gris); }
+.bouss-retirer-remettre { justify-self: start; }
+.bouss-tous-ligne.retire { color: #777; }
+.bouss-tous-ligne.retire .bulle { filter: grayscale(1); opacity: .55; }
+.bouss-tous-ligne.retire .bouss-tous-nb, .bouss-tous-ligne.retire .bouss-tous-pct { color: #888; }
+.bouss-tous-retire { justify-self: start; font: 700 11.5px/1.3 var(--corps); color: #A3360B; background: #FFE9DE; border-radius: 999px; padding: 2px 8px; }
+.bouss-ligne-peu { display: inline-flex; align-items: center; font: 600 12px/1.3 var(--corps); color: #555; background: #EFEFEF; border-radius: 999px; padding: 3px 9px; }
+.bouss-comment { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.bouss-comment-partie { padding: 14px 16px; border-radius: 18px; background: var(--sur-gris); display: grid; gap: 8px; font-size: 15px; line-height: 1.45; }
+.bouss-comment-titre { display: flex; align-items: center; gap: 10px; font: 800 19px/1.2 var(--titre); letter-spacing: -.2px; }
+.bouss-comment-num { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #4A2BB8; color: #fff; display: grid; place-items: center; font: 800 15px/1 var(--titre); }
+/* Histoire du parti (fiche candidat, contrat du 21/12/2026) : repliée par défaut, après le programme. */
+.histoire-parti { border: 1px solid var(--sep); border-radius: 20px; overflow: hidden; }
+.histoire-parti > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 60px; background: var(--sur-gris); }
+.histoire-parti > summary::-webkit-details-marker { display: none; }
+.histoire-parti > summary > .icone { flex: none; margin-left: auto; color: var(--primaire); transform: rotate(90deg); transition: transform .15s; }
+.histoire-parti[open] > summary > .icone { transform: rotate(-90deg); }
+.histoire-parti-tete { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.histoire-parti-tete .theme-icone { flex: none; --af: #E8F1FF; --at: var(--primaire); }
+.histoire-parti-titres { display: grid; gap: 1px; min-width: 0; }
+.histoire-parti-titre { font: 800 19px/1.2 var(--titre); letter-spacing: -.2px; color: #111; }
+.histoire-parti-nom { font-size: 13px; color: var(--gris); }
+.histoire-parti-corps { padding: 12px 16px 14px; display: grid; gap: 10px; }
+.histoire-parti-sous { font: 700 12px/1.3 var(--corps); letter-spacing: .8px; text-transform: uppercase; color: var(--gris); margin-top: 4px; }
+.histoire-parti-dates { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.histoire-parti-dates li { display: grid; grid-template-columns: 54px 1fr; gap: 10px; font-size: 14.5px; line-height: 1.4; }
+.histoire-parti-date { font: 800 15px/1.4 var(--titre); color: var(--primaire); }
+.histoire-parti-maj { font-size: 12.5px; color: var(--gris); }

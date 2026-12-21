@@ -1,12 +1,14 @@
 // Profil politique du lecteur (contrat, « Boussole des programmes », « Profil politique du lecteur (19/12/2026) »,
 // et « candidats/profils.json »). Calculé SEULEMENT à partir des réponses du lecteur, jamais à partir des candidats.
-// - 4 axes notés de −1 à +1 : moyenne, pondérée par « important pour moi » (×2), des `axes[axe]` (−2 à 2) des options
+// - 4 axes notés de −1 à +1 : moyenne, pondérée par l'importance (0,5, 1 ou 2 ; 21/12/2026), des `axes[axe]` (−2 à 2) des options
 //   choisies, sur les questions répondues dont l'option a une valeur pour cet axe, divisée par 2 ;
 // - au moins 4 réponses qui touchent un axe pour le noter, sinon « Pas assez de réponses sur ce sujet » ;
 // - nom du profil SEULEMENT si les 4 axes sont notés (corrigé le 19/12/2026) : le `prototype` le plus proche (distance
 //   euclidienne ; égalité : le premier du fichier) ; sinon « Profil incomplet » et pas de profil dans le partage ;
 // - mot d'intensité : « nettement » au-delà de 0,6 en valeur absolue, « plutôt » de 0,2 à 0,6, « au milieu » en dessous.
 // Sans profils valides ou sans aucune option notée (`axes` absent), pas de profil : le reste du test marche.
+
+import { poidsDe } from './boussole-calcul.js';
 
 export const AXES = ['economie', 'societe', 'europe', 'ecologie'];
 export const MIN_REPONSES_AXE = 4;
@@ -67,8 +69,8 @@ export function profilLePlusProche(point, profils) {
 
 /**
  * Le profil du lecteur, ou null (pas de profils ou aucune option notée), comme l'app 1.15. L'écran de résultat n'existe
- * qu'à partir de 15 réponses.
- * `questions` : celles du niveau du résultat ; `reponses` : { qid: { option, important } } (option null : « Sans avis »).
+ * qu'à partir de 20 réponses.
+ * `questions` : celles du niveau du résultat ; `reponses` : { qid: { option, importance } } (option null : « Sans avis »).
  * Renvoie { axes: { economie: { valeur, n, assez, intensite, cote }, … }, point, complet, profil } ; `profil` est null
  * (profil incomplet) tant qu'un des 4 axes n'a pas ses 4 réponses.
  */
@@ -82,7 +84,7 @@ export function calculerProfil(questions, reponses, fichierProfils) {
     if (!r || typeof r.option !== 'string') continue;
     const o = (q.options || []).find((x) => x && x.id === r.option);
     if (!o || !o.axes || typeof o.axes !== 'object') continue;
-    const w = r.important === true ? 2 : 1;
+    const w = poidsDe(r);
     for (const a of AXES) {
       const v = noteAxe(o.axes[a]);
       if (v === null) continue;
@@ -111,7 +113,7 @@ export function texteJauge(axe, x) {
 /** « Comment c'est calculé ? » : les règles en 4 phrases. */
 export const COMMENT_CALCULE = [
   'Chaque réponse du test a une note sur un ou plusieurs de ces 4 sujets, de −2 à +2 : c’est un choix de la rédaction, le même pour tout le monde.',
-  'Pour chaque sujet, la jauge fait la moyenne des notes de tes réponses, en comptant double celles marquées « important pour moi ».',
+  'Pour chaque sujet, la jauge fait la moyenne des notes de tes réponses, en comptant double celles marquées « Très important » et pour moitié celles marquées « Compte peu pour moi ».',
   'Il faut au moins 4 réponses sur un sujet pour remplir sa jauge ; « Sans avis » ne compte pas.',
   'Quand les 4 jauges sont remplies, le nom du profil est celui dont le portrait type est le plus proche d’elles : il décrit des idées, pas une personne, et ne tient jamais compte des candidats.',
 ];

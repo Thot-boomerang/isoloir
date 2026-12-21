@@ -5,6 +5,7 @@ import * as PR from '../js/profil-calcul.js';
 import * as BV from '../js/boussole.js';
 import { preparerGlossaire } from '../js/glossaire.js';
 import * as L from '../js/liees.js';
+import * as CA from '../js/candidat.js';
 
 const resultats = [];
 function test(nom, f) {
@@ -146,18 +147,41 @@ test('sans question marquée : ordonnées où ≥ 10 non retirés ont une positi
 
 // ---------- Proximité, poids, seuils ----------
 
-test('« Sans avis » ne compte pas ; 15 réponses au moins pour un résultat', () => {
-  const qs = serie(20, { x: tout('a'), y: tout('b'), z: tout('c'), w: tout('c') });
-  const r14 = B.calculer(qs, lecteur(qs, (i) => (i < 14 ? { option: 'a' } : { option: null })), [cand('x'), cand('y'), cand('z'), cand('w')]);
-  egal([r14.nbReponses, r14.pret, r14.resultats.length], [14, false, 0], '14 réponses');
-  egal(r14.compares.length, 4, 'le calcul est fait, mais rien n’est montré');
-  const r15 = B.calculer(qs, lecteur(qs, (i) => (i < 15 ? { option: 'a' } : null)), [cand('x'), cand('y'), cand('z'), cand('w')]);
-  egal([r15.nbReponses, r15.pret, r15.resultats.length], [15, true, 4], '15 réponses');
-  egal(r15.resultats.map((x) => x.candidat.id), ['x', 'y', 'w', 'z']);
-  egal(r15.resultats.map((x) => x.pourcent), [100, 50, 0, 0]);
+test('seuils du 21/12/2026 : 20 réponses, 10 questions communes (12 au test approfondi), « peu » sous 12', () => {
+  egal([B.MIN_REPONSES, B.MIN_COMMUNES, B.MIN_COMMUNES_APPROFONDI, B.PEU_COMMUNES], [20, 10, 12, 12]);
 });
 
-test('poids : « C’est important pour moi » compte double', () => {
+test('« Sans avis » ne compte pas ; 20 réponses au moins pour un résultat', () => {
+  const qs = serie(24, { x: tout('a'), y: tout('b'), z: tout('c'), w: tout('c') });
+  const r19 = B.calculer(qs, lecteur(qs, (i) => (i < 19 ? { option: 'a' } : { option: null })), [cand('x'), cand('y'), cand('z'), cand('w')]);
+  egal([r19.nbReponses, r19.pret, r19.resultats.length], [19, false, 0], '19 réponses');
+  egal(r19.compares.length, 4, 'le calcul est fait, mais rien n’est montré');
+  const r20 = B.calculer(qs, lecteur(qs, (i) => (i < 20 ? { option: 'a' } : null)), [cand('x'), cand('y'), cand('z'), cand('w')]);
+  egal([r20.nbReponses, r20.pret, r20.resultats.length], [20, true, 4], '20 réponses');
+  egal(r20.resultats.map((x) => x.candidat.id), ['x', 'y', 'w', 'z']);
+  egal(r20.resultats.map((x) => x.pourcent), [100, 50, 0, 0]);
+});
+
+test('importance : « Compte peu » 0,5, « Normal » 1, « Très important » 2 ; ancien « important » = 2', () => {
+  egal(B.IMPORTANCES.map((i) => [i.id, i.poids, i.libelle]), [['peu', 0.5, 'Compte peu pour moi'], ['normal', 1, 'Normal'], ['tres', 2, 'Très important']]);
+  egal([B.poidsDe({ option: 'a' }), B.poidsDe({ option: 'a', importance: 'peu' }), B.poidsDe({ option: 'a', importance: 'normal' }),
+    B.poidsDe({ option: 'a', importance: 'tres' }), B.poidsDe({ option: 'a', important: true }), B.poidsDe({ option: 'a', important: false }), B.poidsDe(null)],
+  [1, 0.5, 1, 2, 2, 1, 1]);
+  egal(B.poidsDe({ option: 'a', important: true, importance: 'peu' }), 0.5, '`importance` l’emporte sur l’ancien champ');
+  egal(B.poidsDe({ option: 'a', importance: 'n’importe quoi' }), 1, 'valeur inconnue : Normal');
+  egal([B.importanceDe({ important: true }), B.importanceDe({}), B.importanceDe({ importance: 'peu' })], ['tres', 'normal', 'peu']);
+});
+
+test('importance : « Compte peu pour moi » compte pour moitié', () => {
+  // 15 questions, lecteur « a » partout ; x d'accord sur les 5 premières (« Normal »), opposé sur les 10 autres (« Compte peu »).
+  // 5×1 / (5×1 + 10×0,5) = 0,5.
+  const qs = serie(15, { x: (i) => (i < 5 ? 'a' : 'c') });
+  const r = B.calculer(qs, lecteur(qs, (i) => ({ option: 'a', importance: i < 5 ? 'normal' : 'peu' })), [cand('x')]);
+  proche(r.compares[0].proximite, 0.5);
+  egal(r.compares[0].details.map((d) => d.poids).slice(4, 6), [1, 0.5]);
+});
+
+test('poids : « Très important » (et l’ancien « important pour moi ») compte double', () => {
   // 15 questions : le lecteur répond « a » partout et marque les 5 premières comme importantes.
   // x est d'accord sur les 5 importantes (accord 1) et opposé sur les 10 autres (accord 0) : 5×2 / (5×2 + 10) = 0,5.
   const qs = serie(15, { x: (i) => (i < 5 ? 'a' : 'c'), y: tout('a'), z: tout('c') });
@@ -166,6 +190,8 @@ test('poids : « C’est important pour moi » compte double', () => {
   const x = r.compares.find((c) => c.candidat.id === 'x');
   proche(x.proximite, 0.5, 'avec les poids');
   egal(x.pourcent, 50);
+  const neuf = B.calculer(qs, lecteur(qs, (i) => ({ option: 'a', importance: i < 5 ? 'tres' : 'normal' })), [cand('x')]).compares[0];
+  proche(neuf.proximite, 0.5, '« Très important » = ancien « important »');
   const sansPoids = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), [cand('x')]).compares[0];
   proche(sansPoids.proximite, 1 / 3, 'sans les poids');
 });
@@ -177,15 +203,15 @@ test('proximité arrondie à l’unité', () => {
   egal(r.compares[0].pourcent, 97);
 });
 
-test('comparés : au moins 7 questions communes ; de 7 à 9, « peu de questions »', () => {
-  // 14 réponses : 7 communes font juste la moitié.
-  const qs = serie(14, { six: (i) => (i < 6 ? 'a' : null), sept: (i) => (i < 7 ? 'a' : 'sans'), neuf: (i) => (i < 9 ? 'a' : null),
-    dix: (i) => (i < 10 ? 'a' : null), rien: () => 'sans', y: tout('b') });
-  const cs = ['six', 'sept', 'neuf', 'dix', 'rien', 'y'].map((id) => cand(id));
+test('comparés : au moins 10 questions communes ; 10 ou 11, « peu de questions »', () => {
+  // 20 réponses : 10 communes font juste la moitié.
+  const qs = serie(20, { neuf: (i) => (i < 9 ? 'a' : null), dix: (i) => (i < 10 ? 'a' : 'sans'), onze: (i) => (i < 11 ? 'a' : null),
+    douze: (i) => (i < 12 ? 'a' : null), rien: () => 'sans', y: tout('b') });
+  const cs = ['neuf', 'dix', 'onze', 'douze', 'rien', 'y'].map((id) => cand(id));
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs);
   egal(r.compares.map((c) => [c.candidat.id, c.communes, c.peu]).sort(),
-    [['dix', 10, false], ['neuf', 9, true], ['sept', 7, true], ['y', 14, false]], '`sans_position` ne compte pas');
-  egal(r.exclus.map((c) => [c.candidat.id, c.communes, c.raison]), [['six', 6, 'peu'], ['rien', 0, 'aucune']]);
+    [['dix', 10, true], ['douze', 12, false], ['onze', 11, true], ['y', 20, false]], '`sans_position` ne compte pas');
+  egal(r.exclus.map((c) => [c.candidat.id, c.communes, c.raison]), [['neuf', 9, 'peu'], ['rien', 0, 'aucune']]);
   egal(r.nbSuivis, 6, 'candidats non retirés');
   egal(B.calculer(qs, {}, [...cs, cand('parti', 'retire')]).nbSuivis, 6, 'un retiré ne compte pas');
 });
@@ -216,7 +242,7 @@ test('candidats retirés exclus du calcul et de la liste à part', () => {
 // ---------- Classement ----------
 
 test('4 résultats, du plus proche au moins proche ; le classement complet a tout le monde', () => {
-  const qs = serie(15, { u: tout('c'), v: (i) => (i < 3 ? 'b' : 'c'), w: tout('a'), x: (i) => (i < 5 ? 'a' : 'b'), y: tout('b') });
+  const qs = serie(20, { u: tout('c'), v: (i) => (i < 3 ? 'b' : 'c'), w: tout('a'), x: (i) => (i < 5 ? 'a' : 'b'), y: tout('b') });
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), ['u', 'v', 'w', 'x', 'y'].map((id) => cand(id)));
   egal(r.resultats.map((c) => c.candidat.id), ['w', 'x', 'y', 'v']);
   egal(r.compares.map((c) => c.candidat.id), ['w', 'x', 'y', 'v', 'u'], 'liste complète');
@@ -224,37 +250,37 @@ test('4 résultats, du plus proche au moins proche ; le classement complet a tou
 });
 
 test('égalité au 4e rang : les 5 sont montrés', () => {
-  const qs = serie(15, { a1: tout('a'), a2: (i) => (i < 10 ? 'a' : 'b'), a3: (i) => (i < 5 ? 'a' : 'b'), t1: tout('b'), t2: tout('b'), loin: tout('c') });
+  const qs = serie(20, { a1: tout('a'), a2: (i) => (i < 10 ? 'a' : 'b'), a3: (i) => (i < 5 ? 'a' : 'b'), t1: tout('b'), t2: tout('b'), loin: tout('c') });
   const cs = ['loin', 't2', 't1', 'a3', 'a2', 'a1'].map((id) => cand(id));
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs);
   egal(r.resultats.map((c) => c.candidat.id), ['a1', 'a2', 'a3', 't1', 't2'], 'à égalité : ordre alphabétique');
 });
 
 test('égalité : d’abord le plus de questions communes, puis l’alphabet', () => {
-  // m et n : 100 % ; m sur 12 questions, n sur 15 → n d'abord. b et c : 50 % sur 15 → ordre alphabétique.
-  const qs = serie(15, { m: (i) => (i < 12 ? 'a' : null), n: tout('a'), c: tout('b'), b: tout('b'), d: tout('b') });
+  // m et n : 100 % ; m sur 12 questions, n sur 20 → n d'abord. b et c : 50 % sur 20 → ordre alphabétique.
+  const qs = serie(20, { m: (i) => (i < 12 ? 'a' : null), n: tout('a'), c: tout('b'), b: tout('b'), d: tout('b') });
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), [cand('m'), cand('c'), cand('d'), cand('b'), cand('n')]);
   egal(r.compares.map((x) => x.candidat.id), ['n', 'm', 'b', 'c', 'd']);
   egal(r.resultats.map((x) => x.candidat.id), ['n', 'm', 'b', 'c', 'd'], 'd, à égalité avec le 4e, est montré aussi');
 });
 
 test('même proximité que le 4e mais moins de questions communes : pas montré', () => {
-  // a, b, c, e : 100 % sur 15 questions ; d : 100 % sur 12 seulement → classé 5e, pas ex æquo.
-  const qs = serie(15, { a: tout('a'), b: tout('a'), c: tout('a'), e: tout('a'), d: (i) => (i < 12 ? 'a' : null) });
+  // a, b, c, e : 100 % sur 20 questions ; d : 100 % sur 12 seulement → classé 5e, pas ex æquo.
+  const qs = serie(20, { a: tout('a'), b: tout('a'), c: tout('a'), e: tout('a'), d: (i) => (i < 12 ? 'a' : null) });
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), [cand('d'), cand('e'), cand('c'), cand('b'), cand('a')]);
   egal(r.compares.map((x) => x.candidat.id), ['a', 'b', 'c', 'e', 'd']);
   egal(r.resultats.map((x) => x.candidat.id), ['a', 'b', 'c', 'e'], 'd n’est pas à égalité avec e');
 });
 
 test('ordre alphabétique : nom sans accents ni majuscules', () => {
-  const qs = serie(15, { x1: tout('a'), x2: tout('a'), x3: tout('a'), x4: tout('a') });
+  const qs = serie(20, { x1: tout('a'), x2: tout('a'), x3: tout('a'), x4: tout('a') });
   const cs = [{ id: 'x1', nom: 'Éva Zed', statut: 'declare' }, { id: 'x2', nom: 'eric Zed', statut: 'declare' }, { id: 'x3', nom: 'Emma Zed', statut: 'declare' }, { id: 'x4', nom: 'Zoé Abel', statut: 'declare' }];
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs);
   egal(r.resultats.map((x) => x.candidat.nom), ['Emma Zed', 'eric Zed', 'Éva Zed', 'Zoé Abel']);
 });
 
 test('moins de 4 candidats comparables : aucun classement', () => {
-  const qs = serie(15, { x: tout('a'), y: tout('b'), z: tout('c'), peu: (i) => (i < 3 ? 'a' : null) });
+  const qs = serie(20, { x: tout('a'), y: tout('b'), z: tout('c'), peu: (i) => (i < 3 ? 'a' : null) });
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), [cand('x'), cand('y'), cand('z'), cand('peu')]);
   egal([r.pret, r.compares.length, r.resultats.length], [true, 3, 0]);
 });
@@ -272,7 +298,7 @@ test('approfondi : questions `boussole_approfondi` sans `boussole`, sans doublon
   egal(B.questionsApprofondi(null), []);
 });
 
-test('approfondi : au moins 12 questions communes et le tiers des réponses (rapide : 7 et la moitié)', () => {
+test('approfondi : au moins 12 questions communes et le tiers des réponses (rapide : 10 et la moitié)', () => {
   // 36 réponses : 11 communes → pas assez ; 12 communes → comparé au test approfondi (12 × 3 = 36), pas au rapide (moitié = 18).
   const qs = serie(36, { onze: (i) => (i < 11 ? 'a' : null), douze: (i) => (i < 12 ? 'a' : null), y: tout('b'), z: tout('c'), w: tout('a') });
   const cs = ['onze', 'douze', 'y', 'z', 'w'].map((id) => cand(id));
@@ -370,12 +396,12 @@ function casDetail() {
     q('q9', 'ecologie', ABC, true, pos('a')), // lecteur « Sans avis » : absente du détail
     q('q10', 'autres', ABC, true, pos('zzz')), // option inconnue : pas encore vérifié
     q('q11', 'ecologie', ABC, true, pos('b')), // lecteur a, important : 0,5
-    q('q12', 'international', ABC, true, pos('a')), // lecteur a : 1
+    q('q12', 'international', ABC, true, pos('a')), // lecteur a, « Compte peu » : 1
   ];
   const reponses = {
     q1: { option: 'a' }, q2: { option: 'a' }, q3: { option: 'a' }, q4: { option: 'a' }, q5: { option: 'b', important: true },
     q6: { option: 'a' }, q7: { option: 'b', important: true }, q8: { option: 'c' }, q9: { option: null }, q10: { option: 'a' },
-    q11: { option: 'a', important: true }, q12: { option: 'a' },
+    q11: { option: 'a', importance: 'tres' }, q12: { option: 'a', importance: 'peu' },
   };
   return { questions, reponses };
 }
@@ -388,7 +414,9 @@ test('détail : trois groupes, étiquettes et accords sur un cas chiffré', () =
   egal(d.divergences.map((l) => [l.q.id, l.etiquette]), [['q5', 'oppose'], ['q4', 'oppose'], ['q3', 'eloigne']]);
   egal(d.sansPosition.map((l) => [l.q.id, l.etat, l.raison]), [['q7', 'ambigu', 'Avis partagé'], ['q6', 'sans_position', 'Pas encore de programme'], ['q8', 'non_verifie', null], ['q10', 'non_verifie', null]]);
   proche(d.divergences[2].accord, 0.25, 'q3');
-  egal(d.convergences[0].important, true, '« important pour moi » gardé');
+  egal(d.convergences[0].important, true, '« Très important » gardé');
+  egal(d.sansPosition[0].important, true, 'ancien « important » = « Très important »');
+  egal(d.convergences.map((l) => l.poids), [2, 1, 0.5, 1], 'poids de chaque réponse');
   egal([d.convergences[0].optionLecteur, d.convergences[0].optionCandidat], ['a', 'b'], 'réponse du lecteur et du candidat');
   egal(d.convergences[0].reponse.source.url, 'https://exemple.org/q11', 'source de la position');
 });
@@ -405,15 +433,19 @@ test('détail : tri = « importantes », puis ordre des grands thèmes, puis ord
 });
 
 test('détail : même accord que la proximité (convergences + divergences = questions communes)', () => {
-  const { questions, reponses } = casDetail();
+  const cas = casDetail();
+  // 3 questions de plus où x est d'accord, pour atteindre 10 questions communes (12 sur 14 réponses).
+  const plus = serie(3, { x: tout('a') }).map((q) => ({ ...q, id: `plus-${q.id}` }));
+  const questions = [...cas.questions, ...plus];
+  const reponses = { ...cas.reponses, ...lecteur(plus, () => ({ option: 'a' })) };
   const r = B.calculer(questions, reponses, [cand('x')]);
   const x = r.compares.find((c) => c.candidat.id === 'x');
-  if (!x) throw new Error('x devrait être comparé (7 questions communes sur 11)');
+  if (!x) throw new Error('x devrait être comparé (12 questions communes sur 14)');
   const d = B.detail(questions, reponses, cand('x'));
   egal(d.convergences.length + d.divergences.length, x.communes);
-  // (1 + 0,5 + 0,25 + 0 + 0×2 + 0,5×2 + 1) / 9 = 0,41666…
-  proche(x.proximite, 3.75 / 9);
-  egal(x.pourcent, 42);
+  // (1 + 0,5 + 0,25 + 0 + 0×2 + 0,5×2 + 1×0,5 + 3) / (1 + 1 + 1 + 1 + 2 + 2 + 0,5 + 3) = 6,25 / 11,5
+  proche(x.proximite, 6.25 / 11.5);
+  egal(x.pourcent, 54);
   const parQ = new Map([...d.convergences, ...d.divergences].map((l) => [l.q.id, l.accord]));
   for (const dd of x.details) proche(parQ.get(dd.q.id), dd.accord, dd.q.id);
 });
@@ -613,7 +645,7 @@ test('liées : groupe ignoré s’il a moins de 2 membres non retirés (ou des i
 
 test('liées : une seule ligne, celle du titulaire comparé ; top 4 sans doublon ; compte M une fois', () => {
   // rem est le plus proche de tous, tit 2e : le groupe est classé à la place de tit (proximité du titulaire).
-  const qs = serie(15, { rem: tout('a'), tit: (i) => (i < 10 ? 'a' : 'b'), x: (i) => (i < 5 ? 'a' : 'b'), y: tout('b'), z: tout('c'), w: (i) => (i < 5 ? 'b' : 'c') });
+  const qs = serie(20, { rem: tout('a'), tit: (i) => (i < 10 ? 'a' : 'b'), x: (i) => (i < 5 ? 'a' : 'b'), y: tout('b'), z: tout('c'), w: (i) => (i < 5 ? 'b' : 'c') });
   const cs = ['tit', 'rem', 'x', 'y', 'z', 'w'].map((id) => cand(id));
   const sans = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs);
   egal(sans.resultats.map((x) => x.candidat.id), ['rem', 'tit', 'x', 'y'], 'sans groupe : les deux dans le top 4');
@@ -622,7 +654,7 @@ test('liées : une seule ligne, celle du titulaire comparé ; top 4 sans doublon
   egal(r.compares.map((x) => x.candidat.id), ['tit', 'x', 'y', 'w', 'z'], 'classement complet sans rem');
   egal([r.compares.length, r.nbSuivis], [5, 5], '« 5 candidats comparés sur 5 »');
   const g = r.compares[0];
-  egal([g.groupe.libelle, g.pourcent, g.membresCompares.map((x) => [x.candidat.id, x.pourcent])], ['Tit ou Rem (P)', 83, [['tit', 83], ['rem', 100]]]);
+  egal([g.groupe.libelle, g.pourcent, g.membresCompares.map((x) => [x.candidat.id, x.pourcent])], ['Tit ou Rem (P)', 75, [['tit', 75], ['rem', 100]]]);
   egal(new Set(r.resultats.map((x) => x.candidat.id)).size, r.resultats.length);
   egal(P.ligneImage({ ...g, candidat: { ...g.groupe.titulaire, nom: g.groupe.libelle } }).nom, 'Tit ou Rem (P)', 'partage : le libellé');
 });
@@ -651,8 +683,8 @@ test('liées : titulaire non comparé → le premier membre comparé ; aucun com
 });
 
 test('liées : à égalité parfaite, le groupe se range par son libellé (le nom affiché), comme dans l’app', () => {
-  // Tous à 100 % sur 15 questions : ordre alphabétique ; le groupe (membre retenu « zz ») se range à « Bb ou Zz ».
-  const qs = serie(15, { zz: tout('a'), yy: tout('a'), a: tout('a'), c: tout('a'), d: tout('a') });
+  // Tous à 100 % sur 20 questions : ordre alphabétique ; le groupe (membre retenu « zz ») se range à « Bb ou Zz ».
+  const qs = serie(20, { zz: tout('a'), yy: tout('a'), a: tout('a'), c: tout('a'), d: tout('a') });
   const cs = [{ id: 'zz', nom: 'Zz', statut: 'declare' }, { id: 'yy', nom: 'Yy', statut: 'pressenti' }, ...['a', 'c', 'd'].map((id) => ({ id, nom: id.toUpperCase(), statut: 'declare' }))];
   const g = L.lireLiees(indexLie(cs, [{ id: 'g', candidats: ['zz', 'yy'], titulaire: 'zz', libelle: 'Bb ou Zz' }]));
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: g });
@@ -661,7 +693,7 @@ test('liées : à égalité parfaite, le groupe se range par son libellé (le no
 });
 
 test('liées : le regroupement peut faire tomber sous 4 comparés (aucun classement)', () => {
-  const qs = serie(15, { tit: tout('a'), rem: tout('a'), x: tout('b'), y: tout('c') });
+  const qs = serie(20, { tit: tout('a'), rem: tout('a'), x: tout('b'), y: tout('c') });
   const cs = ['tit', 'rem', 'x', 'y'].map((id) => cand(id));
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees(indexLie(cs, [groupeRN()])) });
   egal([r.compares.length, r.resultats.length, r.nbSuivis], [3, 0, 3]);
@@ -677,6 +709,115 @@ test('liées : liste des candidats, le remplaçant juste sous le titulaire (tous
   egal(L.placerRemplacants(cs, []).map((x) => x.c.id), ['rem', 'a', 'b', 'tit', 'c'], 'sans groupe : rien ne bouge');
   egal(L.groupeDe(g, 'rem').id, 'rn');
   egal(L.groupeDe(g, 'a'), null);
+});
+
+// ---------- Résultat serré, candidats retirés du top, histoire du parti (contrat, 21/12/2026) ----------
+
+/** Un résultat fabriqué : `pcts` = pourcentages des comparés, dans l'ordre. */
+const resultatFabrique = (pcts, pret = true) => {
+  const compares = pcts.map((p, i) => ({ candidat: cand(`c${i}`), proximite: p / 100, pourcent: p, communes: 20 }));
+  return { pret, nbReponses: 20, compares, resultats: pret && compares.length >= 4 ? compares.slice(0, 4) : [] };
+};
+
+test('résultat serré : 1er sous 60 % et au plus 10 points avec le 8e', () => {
+  egal(B.resultatSerre(resultatFabrique([59, 58, 55, 54, 53, 52, 50, 49, 30])), { de: 49, a: 59 });
+  egal(B.resultatSerre(resultatFabrique([60, 58, 55, 54, 53, 52, 50, 50, 30])), null, '1er à 60 % : pas serré');
+  egal(B.resultatSerre(resultatFabrique([59, 58, 55, 54, 53, 52, 50, 48, 30])), null, '11 points d’écart');
+  egal(B.resultatSerre(resultatFabrique([59, 58, 55, 54, 53, 30])), null, 'moins de 8 : le dernier (29 points)');
+  egal(B.resultatSerre(resultatFabrique([45, 44, 40, 38, 35])), { de: 35, a: 45 }, 'moins de 8 : le dernier (10 points)');
+  egal(B.resultatSerre(resultatFabrique([45, 44, 40], true)), null, 'pas de top : rien');
+  egal(B.resultatSerre(resultatFabrique([45, 44, 40, 38], false)), null, 'pas prêt : rien');
+});
+
+test('résultat serré : sur le calcul réel (lecteur au milieu)', () => {
+  // Lecteur « b » partout : chaque candidat d'un bout est à 50 %.
+  const qs = serie(20, { x: tout('a'), y: tout('c'), z: (i) => (i % 2 ? 'a' : 'c'), w: tout('a'), v: (i) => (i < 2 ? 'b' : 'c') });
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'b' })), ['x', 'y', 'z', 'w', 'v'].map((id) => cand(id)));
+  egal(B.resultatSerre(r), { de: 50, a: 55 });
+});
+
+test('retirés du top : les suivants prennent leur place, même règle d’égalité', () => {
+  const r = resultatFabrique([90, 80, 70, 60, 50, 50, 40]);
+  egal(B.premiersSansRetires(r).map((x) => x.candidat.id), ['c0', 'c1', 'c2', 'c3'], 'aucun retiré : le top du calcul');
+  egal(B.premiersSansRetires(r, new Set()).map((x) => x.candidat.id), ['c0', 'c1', 'c2', 'c3']);
+  egal(B.premiersSansRetires(r, new Set(['c1'])).map((x) => x.candidat.id), ['c0', 'c2', 'c3', 'c4', 'c5'], 'c4 et c5 ex æquo au 4e rang');
+  egal(B.premiersSansRetires(r, new Set(['c0', 'c1', 'c2', 'inconnu'])).map((x) => x.candidat.id), ['c3', 'c4', 'c5', 'c6']);
+  egal(B.premiersSansRetires(r, new Set(['c0', 'c1', 'c2', 'c3'])).map((x) => x.candidat.id), [], 'moins de 4 restants : personne mis en avant seul');
+  egal(r.compares.length, 7, 'le classement complet ne change pas');
+  egal(B.premiersSansRetires(resultatFabrique([90, 80, 70, 60], false), new Set(['c0'])), [], 'pas prêt');
+});
+
+test('retirés du top : une ligne de candidatures liées est retirée si un de ses membres l’est', () => {
+  const qs = serie(20, { tit: tout('a'), rem: tout('a'), x: tout('b'), y: tout('c'), z: tout('b'), w: tout('c') });
+  const cs = ['tit', 'rem', 'x', 'y', 'z', 'w'].map((id) => cand(id));
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees(indexLie(cs, [groupeRN()])) });
+  egal(B.idsLigne(r.compares[0]), ['tit', 'rem']);
+  egal(B.premiersSansRetires(r, new Set(['rem'])).map((x) => x.candidat.id), ['x', 'z', 'w', 'y']);
+  egal(B.estRetire(r.compares[1], new Set(['rem'])), false);
+});
+
+test('retirer : liste par parti, partis dans l’ordre alphabétique, « Sans parti » à la fin', () => {
+  const l = (id, nom, parti) => ({ candidat: { id, nom, parti } });
+  const g = BV.parParti([l('a', 'Zoé', 'Parti B'), l('b', 'Ali', 'Parti A'), l('c', 'Bob', null), l('d', 'Ana', 'Parti B')]);
+  egal(g.map((x) => [x.parti, x.lignes.map((y) => y.candidat.id)]), [['Parti A', ['b']], ['Parti B', ['d', 'a']], ['', ['c']]]);
+  const g2 = BV.parParti([l('e', 'Eve', 'Sans étiquette'), l('f', 'Fred', 'Sans étiquette (« Le Peuple français »)'), l('h', 'Hugo', 'SANS PARTI'),
+    l('i', 'Ines', 'Sans-culottes unis'), l('j', 'Jo', '')]);
+  egal(g2.map((x) => [x.parti, x.lignes.map((y) => y.candidat.id)]), [['Sans-culottes unis', ['i']], ['', ['e', 'f', 'h', 'j']]],
+    '« Sans étiquette » et « Sans parti » ne sont pas des partis à cocher');
+  egal([BV.sansParti('Sans Etiquette'), BV.sansParti(null), BV.sansParti('Sansétiquette'), BV.sansParti('Renaissance')], [true, true, false, false]);
+  egal(BV.TEXTE_RETIRER, 'Il y a des candidats ou des partis pour lesquels vous ne voteriez jamais, quelle qu’en soit la raison ? Retirez-les de votre top. Le calcul ne change pas.');
+});
+
+test('retirer : une case par parti de plusieurs candidats (mixte si un seul est retiré), une seule ligne sinon', () => {
+  const l = (id, parti) => ({ candidat: { id, nom: id.toUpperCase(), parti } });
+  const r = { compares: [l('a', 'Parti A'), l('b', 'Parti A'), l('c', 'Parti C'), l('d', null)] };
+  let redessine = 0;
+  const bloc = BV.blocRetirer(r, new Set(['a']), () => { redessine += 1; });
+  const tetes = [...bloc.querySelectorAll('.bouss-retirer-tete')];
+  egal(tetes.map((t) => t.textContent.replace(/\s+/g, ' ').trim()), ['Parti A · tout le parti (2 candidats)']);
+  const caseA = tetes[0].querySelector('input');
+  egal([caseA.checked, caseA.indeterminate], [false, true], 'un des deux retiré');
+  egal(bloc.querySelectorAll('.bouss-retirer-ligne').length, 4, 'une case par candidat');
+  egal(bloc.querySelector('.bouss-retirer-remettre').textContent, 'Tout remettre');
+  egal(bloc.querySelector('.bouss-retirer').hidden, true, 'replié tant qu’on n’a pas touché le bouton');
+  caseA.checked = true; caseA.dispatchEvent(new Event('change'));
+  egal(redessine, 1);
+  egal(JSON.parse(localStorage.getItem('actu.boussole.retires')).sort(), ['a', 'b'], 'cocher le parti retire ses deux candidats');
+  egal([...BV.lireRetires()].sort(), ['a', 'b']);
+  localStorage.removeItem('actu.boussole.retires');
+});
+
+test('« Comment marche le test ? » : les 5 parties du contrat, sans nombre de questions écrit en dur', () => {
+  egal(BV.COMMENT_MARCHE.map((p) => p.titre), ['Les questions', 'Les positions des candidats', 'Le calcul', 'Les limites', 'Ce que le test ne fait pas']);
+  const tout_ = BV.COMMENT_MARCHE.flatMap((p) => p.textes).join(' ');
+  if (/\b(20|30|50)\b/.test(tout_)) throw new Error('un nombre de questions écrit en dur');
+  const page = BV.vueCommentTest();
+  egal(page.querySelectorAll('.bouss-comment-partie').length, 5);
+});
+
+test('profil : l’importance pondère les jauges (0,5, 1, 2)', () => {
+  // e1..e4 : 2 × « g » (−2, Compte peu) et 2 × « d » (+2, Normal) → (−2×0,5×2 + 2×1×2) / (0,5×2 + 2) / 2 = 2 / 3 / 2 = 1/3.
+  const rep = { e1: { option: 'g', importance: 'peu' }, e2: { option: 'g', importance: 'peu' }, e3: { option: 'd' }, e4: { option: 'd' } };
+  const p = PR.calculerProfil(qsEco, rep, PROFILS);
+  proche(p.axes.economie.valeur, 1 / 3);
+  const ancien = PR.calculerProfil(qsEco, { ...rep, e3: { option: 'd', important: true }, e4: { option: 'd', important: true } }, PROFILS);
+  proche(ancien.axes.economie.valeur, (-2 + 8) / 5 / 2, 'ancien « important » = 2');
+});
+
+test('fiche : « Histoire du parti » repliée, texte, dates et sources ; absente sans `histoire_parti`', () => {
+  egal(CA.blocHistoireParti({ id: 'x' }), null);
+  egal(CA.blocHistoireParti({ id: 'x', histoire_parti: { parti: 'P', texte: '  ' } }), null, 'sans texte');
+  const b = CA.blocHistoireParti({ id: 'x', histoire_parti: { parti: 'Parti d’essai', texte: 'Premier paragraphe.\n\nSecond paragraphe.',
+    dates: [{ date: '1972', fait: 'Fondation.' }, { date: '2018', fait: 'Changement de nom.' }],
+    sources: [{ nom: 'Vie publique', url: 'https://www.vie-publique.fr/', date: '2026-12-21' }, { nom: 'Le Monde', url: 'https://www.lemonde.fr/', date: '2026-12-20' }],
+    mis_a_jour: '2026-12-21' } });
+  const d = b.querySelector('details.histoire-parti');
+  egal(d.open, false, 'repliée par défaut');
+  egal(d.querySelector('.histoire-parti-titre').textContent, 'Histoire du parti');
+  egal(d.querySelector('.histoire-parti-nom').textContent, 'Parti d’essai');
+  egal(d.querySelectorAll('.histoire-parti-texte p').length, 2);
+  egal([...d.querySelectorAll('.histoire-parti-dates li')].map((li) => li.firstChild.textContent), ['1972', '2018']);
+  egal(d.querySelectorAll('.sources li').length, 2);
 });
 
 // ---------- Affichage ----------

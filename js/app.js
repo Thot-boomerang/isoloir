@@ -10,7 +10,7 @@ import { vueArticle } from './article.js';
 import { vueGeopolitique, vueDossier } from './geopolitique.js';
 import { vueEchiquier } from './echiquier.js';
 import { vueComparateur, vueDuel } from './comparateur.js';
-import { vueBoussole, vueDetailBoussole, vueAutreCandidat } from './boussole.js';
+import { vueBoussole, vueDetailBoussole, vueAutreCandidat, vueCommentTest } from './boussole.js';
 import { vueCasseroles } from './casseroles.js';
 import { vueQuiz, vuePartie } from './quiz.js';
 import { vueNotifications, prolongerNotifications } from './notifications.js';
@@ -50,6 +50,7 @@ const VUES = {
   'comparateur-theme': (slug) => vueComparateur({ slug }),
   boussole: () => vueBoussole(),
   'boussole-autre': () => vueAutreCandidat(),
+  'boussole-comment': () => vueCommentTest(),
   'boussole-detail': (id) => vueDetailBoussole(id),
   echiquier: () => vueEchiquier(),
   casseroles: () => vueCasseroles(),

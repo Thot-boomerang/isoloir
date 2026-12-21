@@ -239,6 +239,7 @@ function ongletResume(c, programme, base, ed, dossiers, presentation, verifs) {
         h('p', { class: 'aide' }, 'Touchez un thème : chaque promesse expliquée simplement, et si elle a déjà été votée au Parlement.'),
         h('div', { class: 'themes' }, AXES.map((a) => carteTheme(a, programme.get(a.id), resumes.get(a.id), c, base))),
       ] : vide('Programme pas encore renseigné : aucune proposition relevée pour l’instant.')),
+    blocHistoireParti(c),
     verifs,
     articles.length ? h('section', { class: 'bloc-fiche' }, h('h2', { class: 'titre-fiche' }, 'Dans l’actu'),
       h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId })))) : null,
@@ -307,11 +308,40 @@ function carteTheme(a, items, resume, c, base) {
     })));
 }
 
+/**
+ * « Histoire du parti » (contrat, 21/12/2026) : repliée par défaut, après le programme. Le texte, les dates clés (du plus
+ * ancien au plus récent, dans l'ordre du fichier), puis les sources. Absente sans `histoire_parti` ou sans texte.
+ */
+export function blocHistoireParti(c) {
+  const hp = c && c.histoire_parti;
+  if (!hp || typeof hp !== 'object' || typeof hp.texte !== 'string' || !hp.texte.trim()) return null;
+  const parti = typeof hp.parti === 'string' && hp.parti.trim() ? hp.parti.trim() : null;
+  const dates = liste(hp.dates).filter((d) => d && typeof d.fait === 'string' && d.fait.trim());
+  const sources = liste(hp.sources).filter((s) => s && typeof s === 'object' && typeof s.url === 'string');
+  return h('section', { class: 'bloc-fiche' },
+    h('details', { class: 'histoire-parti' },
+      h('summary', null,
+        h('span', { class: 'histoire-parti-tete' },
+          h('span', { class: 'theme-icone', 'aria-hidden': 'true' }, icone('livre', 20)),
+          h('span', { class: 'histoire-parti-titres' },
+            h('span', { class: 'histoire-parti-titre' }, 'Histoire du parti'),
+            parti ? h('span', { class: 'histoire-parti-nom' }, parti) : null)),
+        icone('suite', 18)),
+      h('div', { class: 'histoire-parti-corps' },
+        md(hp.texte, 'md histoire-parti-texte'),
+        dates.length ? [h('h3', { class: 'histoire-parti-sous' }, 'Dates clés'),
+          h('ol', { class: 'histoire-parti-dates' }, dates.map((d) => h('li', null,
+            h('span', { class: 'histoire-parti-date' }, typeof d.date === 'string' ? d.date : ''), h('span', null, d.fait))))] : null,
+        sources.length ? [h('h3', { class: 'histoire-parti-sous' }, 'Sources'), listeSources(sources)] : null,
+        typeof hp.mis_a_jour === 'string' && hp.mis_a_jour ? h('p', { class: 'histoire-parti-maj' }, `Mis à jour le ${dateCourte(hp.mis_a_jour, true)}`) : null)));
+}
+
 /** Toutes les sources citées dans la fiche, sans doublon (même adresse). */
 function toutesLesSources(c) {
   const vues = new Map();
   const ajouter = (s) => { if (s && typeof s === 'object' && typeof s.url === 'string' && !vues.has(s.url)) vues.set(s.url, s); };
   liste(c.sources).forEach(ajouter);
+  if (c.histoire_parti && typeof c.histoire_parti === 'object') liste(c.histoire_parti.sources).forEach(ajouter);
   for (const t of liste(c.programme)) {
     for (const p of liste(t && t.propositions)) {
       ajouter(p && p.source);

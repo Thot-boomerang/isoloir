@@ -1,8 +1,10 @@
 // Test « Quel candidat est le plus proche de vous ? » (#/boussole ; contrat, « Boussole des programmes », refaite le 19/12/2026 ;
 // le mot « boussole » ne s'affiche plus, l'adresse et l'onglet des statistiques restent `boussole`).
-// Test rapide (questions `boussole`), puis « Affiner avec 30 questions de plus » (questions `boussole_approfondi`, réponses
-// du test rapide gardées). Une question par écran, sans aucun candidat visible, avec un bouton « ? » (aide et glossaire).
-// Résultat : les 4 plus proches, « Voir tous les candidats », « Partager mes résultats », la proposition des notifications.
+// Test rapide (questions `boussole`), puis « Affiner avec N questions de plus » (questions `boussole_approfondi`, réponses
+// du test rapide gardées) ; le nombre de questions est toujours lu dans les données. Une question par écran, sans aucun
+// candidat visible, avec un bouton « ? » (aide et glossaire) et l'importance en 3 niveaux (21/12/2026).
+// Résultat : les 4 plus proches (sans ceux que le lecteur a retirés de son top), l'encadré « résultat serré »,
+// « Voir tous les candidats », « Partager mes résultats », la proposition des notifications, « Comment marche le test ? ».
 // Le calcul est dans boussole-calcul.js (testé dans web/tests/boussole.html). Les réponses et les résultats restent
 // dans le navigateur (localStorage) : « Revoir mes résultats » les rouvre, « Refaire le test » les efface.
 import { h, icone, liste, couleurSure, sourceMini, idValide } from './outils.js';
@@ -25,11 +27,30 @@ export const MENTION = 'Ce résultat compare des positions, pas des personnes ni
 // { ordre: [id], pos, fini,                      test rapide (ordre mélangé, question en cours, fini ?)
 //   ordreApp: [id], posApp, finiApp,             test approfondi (absent tant qu'il n'est pas commencé)
 //   niveau: 'rapide' | 'approfondi',             niveau en cours de questions
-//   reponses: { id: { option, important } },     réponses des deux niveaux (option null = « Sans avis »)
+//   reponses: { id: { option, importance } },    réponses des deux niveaux (option null = « Sans avis ») ; importance :
+//                                                 `peu` | `normal` | `tres` (avant le 21/12/2026 : `important: true`)
 //   vu: 'rapide' | 'approfondi',                 dernier résultat regardé
 //   plusTard: { rapide, approfondi },            carte des notifications masquée pour ce résultat
-//   resultat: { niveau, le, top: [id] } }        dernier résultat montré (pour l'accueil)
+//   resultat: { niveau, le, top: [id] },         dernier résultat montré (pour l'accueil)
+//   ajoutees: [id] }                             questions entrées dans le test depuis le début de la partie (21/12/2026)
 const CLE = 'actu.boussole';
+// Candidats retirés du top par le lecteur (contrat, « Pour qui je ne voterai jamais », 21/12/2026) : liste d'id, à part
+// des réponses (vaut pour les deux niveaux ; « Refaire le test » ne l'efface pas, « Tout remettre » si).
+const CLE_RETIRES = 'actu.boussole.retires';
+
+export function lireRetires() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_RETIRES));
+    if (Array.isArray(v)) return new Set(v.filter((id) => typeof id === 'string' && idValide(id)));
+  } catch { /* illisible : aucun retiré */ }
+  return new Set();
+}
+function ecrireRetires(ids) {
+  try {
+    if (ids.size) localStorage.setItem(CLE_RETIRES, JSON.stringify([...ids]));
+    else localStorage.removeItem(CLE_RETIRES);
+  } catch { /* stockage bloqué : le choix vaut pour cette visite */ }
+}
 
 function lire() {
   try {
@@ -62,9 +83,12 @@ const vu = (x) => (x.groupe ? { ...x.groupe.titulaire, nom: x.groupe.libelle, no
  */
 export function etatTest() {
   const p = lire();
-  const n = p ? Object.values(p.reponses).filter((r) => r && typeof r.option === 'string').length : 0;
+  // Seulement les questions du test (les réponses à des questions retirées depuis sont gardées mais ignorées).
+  const ids = p ? [...p.ordre, ...(Array.isArray(p.ordreApp) ? p.ordreApp : [])] : [];
+  const n = p ? ids.filter((id) => p.reponses[id] && typeof p.reponses[id].option === 'string').length : 0;
   if (p && (p.fini || p.finiApp)) return { etat: 'fait', n, top: p.resultat && Array.isArray(p.resultat.top) ? p.resultat.top : [], niveau: p.finiApp ? 'approfondi' : 'rapide' };
-  if (p && Object.keys(p.reponses).length) return { etat: 'en-cours', n, repondues: Object.keys(p.reponses).length, total: p.ordre.length };
+  const repondues = p ? p.ordre.filter((id) => p.reponses[id]).length : 0;
+  if (p && repondues) return { etat: 'en-cours', n, repondues, total: p.ordre.length };
   return { etat: 'nouveau', n: 0 };
 }
 
@@ -112,7 +136,7 @@ export function carteTestAccueil(parId = new Map(), groupes = []) {
       ? h('p', { class: 'carte-test-texte' }, noms.length ? ['Vos candidats les plus proches : ', h('strong', null, noms.join(', ')), '.'] : 'Votre résultat est gardé sur cet appareil.')
       : e.etat === 'en-cours'
         ? h('p', { class: 'carte-test-texte' }, `Vous avez répondu à ${e.repondues} question${e.repondues > 1 ? 's' : ''} sur ${e.total}. Vos réponses sont gardées.`)
-        : h('p', { class: 'carte-test-texte' }, '20 questions sur des sujets de la campagne, sans voir les candidats. À la fin, les 4 dont les positions sont les plus proches des vôtres.'),
+        : h('p', { class: 'carte-test-texte' }, 'Des questions sur les sujets de la campagne, sans voir les candidats. À la fin, les 4 dont les positions sont les plus proches des vôtres.'),
     fait ? null : ligneCompteur(),
     h('div', { class: 'carte-test-actions' },
       fait ? [h('a', { class: 'btn-quiz', href: '#/boussole' }, 'Revoir mes résultats'), boutonRefaire(() => { location.hash = '#/boussole'; })]
@@ -169,29 +193,54 @@ function synchroniser(ordre, questions) {
   const ids = new Set(questions.map((q) => q.id));
   const gardes = liste(ordre).filter((id) => ids.has(id));
   const nouvelles = B.melanger(questions.map((q) => q.id).filter((id) => !gardes.includes(id)));
-  return { ordre: [...gardes, ...nouvelles], nouvelles: nouvelles.length > 0 && gardes.length > 0 };
+  return { ordre: [...gardes, ...nouvelles], nouvelles: nouvelles.length > 0 && gardes.length > 0, ajoutees: gardes.length ? nouvelles : [] };
 }
 
+/**
+ * Partie gardée, remise à jour si les questions du test ont changé (contrat, 21/12/2026) : les réponses aux questions qui
+ * ne sont plus dans le test sont ignorées (le calcul ne lit que les questions du test) ; les nouvelles questions vont à la
+ * fin de l'ordre et « Reprendre le test » part de la première sans réponse. Le résultat reste visible s'il y a encore assez
+ * de réponses ; sinon le niveau repasse « pas fini ».
+ */
 function charger(rapides, approf) {
   const p = lire();
   if (!p) return null;
   const r = synchroniser(p.ordre, rapides);
-  if (r.nouvelles) p.fini = false; // une question nouvelle : on la pose avant de remontrer le résultat
   p.ordre = r.ordre;
+  const ajoutees = new Set(liste(p.ajoutees).filter((id) => typeof id === 'string'));
+  r.ajoutees.forEach((id) => ajoutees.add(id));
   p.pos = Math.min(Math.max(0, p.pos), p.ordre.length - 1);
+  if (r.nouvelles) {
+    const premiere = p.ordre.findIndex((id) => !p.reponses[id]);
+    if (premiere >= 0) p.pos = premiere;
+    if (B.nbReponses(rapides, p.reponses) < B.MIN_REPONSES) p.fini = false;
+  }
   if (Array.isArray(p.ordreApp)) {
     const a = synchroniser(p.ordreApp, approf);
-    if (a.nouvelles) p.finiApp = false;
     p.ordreApp = a.ordre;
+    a.ajoutees.forEach((id) => ajoutees.add(id));
     if (!p.ordreApp.length) { delete p.ordreApp; p.finiApp = false; if (p.niveau === 'approfondi') p.niveau = 'rapide'; }
-    else p.posApp = Math.min(Math.max(0, Number.isInteger(p.posApp) ? p.posApp : 0), p.ordreApp.length - 1);
+    else {
+      p.posApp = Math.min(Math.max(0, Number.isInteger(p.posApp) ? p.posApp : 0), p.ordreApp.length - 1);
+      if (a.nouvelles) {
+        const premiere = p.ordreApp.findIndex((id) => !p.reponses[id]);
+        if (premiere >= 0) p.posApp = premiere;
+        if (B.nbReponses([...rapides, ...approf], p.reponses) < B.MIN_REPONSES) p.finiApp = false;
+      }
+    }
   } else { p.finiApp = false; if (p.niveau === 'approfondi') p.niveau = 'rapide'; }
-  const ids = new Set([...rapides, ...approf].map((q) => q.id));
-  for (const id of Object.keys(p.reponses)) if (!ids.has(id)) delete p.reponses[id];
+  // Questions ajoutées au test et encore sans réponse : le reste est oublié.
+  const ordres = new Set([...p.ordre, ...liste(p.ordreApp)]);
+  p.ajoutees = [...ajoutees].filter((id) => ordres.has(id) && !p.reponses[id]);
+  if (!p.ajoutees.length) delete p.ajoutees;
   if (!p.niveau) p.niveau = 'rapide';
   ecrire(p);
   return p;
 }
+
+/** Questions d'un niveau ajoutées au test depuis le début de la partie et encore sans réponse. */
+const sansReponse = (p, niveau) => (niveau === 'approfondi' ? liste(p.ordreApp) : p.ordre)
+  .filter((id) => !p.reponses[id] && liste(p.ajoutees).includes(id));
 
 function nouvellePartie(ctx) {
   // Ordre aléatoire à chaque partie ; les options d'une question gardent leur ordre.
@@ -214,11 +263,17 @@ function mention() {
   return h('p', { class: 'bouss-mention' }, icone('info', 18), h('span', null, MENTION));
 }
 
+/** Lien vers « Comment marche le test ? » (accueil du test et bas du résultat). */
+function lienComment() {
+  return h('a', { class: 'lien-suite bouss-lien-comment', href: '#/boussole/comment' }, icone('info', 18), h('span', null, 'Comment marche le test ?'), icone('suite', 18));
+}
+
 // ---------- Accueil du test ----------
 
 function ecranAccueil(ctx) {
   const p = ctx.partie;
-  const repondues = p ? Object.keys(p.reponses).length : 0;
+  const repondues = p ? p.ordre.filter((id) => p.reponses[id]).length : 0;
+  const manquantes = p ? sansReponse(p, estApp(p) ? 'approfondi' : 'rapide').length : 0;
   const titre = h('h2', { class: 'bouss-titre', tabindex: '-1' }, NOM_TEST);
   remplir(ctx.zone,
     h('div', { class: 'bouss-intro' },
@@ -229,10 +284,14 @@ function ecranAccueil(ctx) {
       h('li', null, icone('coche', 18), h('span', null, 'Pendant les questions, aucun candidat n’est montré : seulement la question et les réponses possibles.')),
       h('li', null, icone('coche', 18), h('span', null, 'Un mot difficile ? Touchez « ? » à côté de la question.')),
       h('li', null, icone('coche', 18), h('span', null, 'Vous ne savez pas ? Répondez « Sans avis » : la question ne compte pas.')),
+      h('li', null, icone('coche', 18), h('span', null, 'Un sujet compte beaucoup, ou peu, pour vous ? Dites-le sous chaque réponse.')),
       ctx.approf.length ? h('li', null, icone('coche', 18), h('span', null, `À la fin, vous pourrez affiner avec ${ctx.approf.length} questions de plus.`)) : null,
       h('li', null, icone('coche', 18), h('span', null, 'Vos réponses restent sur cet appareil : rien n’est envoyé.'))),
     mention(),
+    lienComment(),
     ligneCompteur(),
+    manquantes ? h('p', { class: 'bouss-change' }, icone('info', 18),
+      h('span', null, `Le test a changé depuis votre dernière visite : ${pluriel(manquantes, 'nouvelle question', 'nouvelles questions')}. Vos autres réponses sont gardées.`)) : null,
     h('div', { class: 'quiz-actions' },
       repondues
         ? [h('button', { class: 'btn-quiz', type: 'button', onclick: () => ecranQuestion(ctx, true) },
@@ -296,16 +355,24 @@ function ecranQuestion(ctx, focus) {
   const aide = blocAide(q, ctx.glossaire);
   const boutons = new Map();
   const sansAvis = h('button', { class: 'bouss-sans-avis', type: 'button', 'aria-pressed': 'false', onclick: () => choisir(null) }, 'Sans avis');
-  const interrupteur = h('button', { class: 'bouss-important', type: 'button', role: 'switch', 'aria-checked': 'false',
-    onclick: () => {
-      const r = p.reponses[q.id];
-      if (!r || typeof r.option !== 'string') return;
-      r.important = !r.important;
-      ecrire(p);
-      maj();
-    } },
-  h('span', { class: 'bouss-important-texte' }, h('strong', null, 'C’est important pour moi'), h('span', null, 'Cette question comptera double')),
-  h('span', { class: 'bouss-interrupteur', 'aria-hidden': 'true' }));
+  // Importance en 3 niveaux (contrat, 21/12/2026) : « Normal » d'office ; sans réponse ou « Sans avis », grisée.
+  const niveaux = new Map();
+  const importance = h('div', { class: 'bouss-importance', role: 'radiogroup', 'aria-labelledby': 'bouss-importance-titre' },
+    h('p', { class: 'bouss-importance-titre', id: 'bouss-importance-titre' }, 'Ce sujet, pour vous'),
+    h('div', { class: 'bouss-importance-choix' }, B.IMPORTANCES.map((n) => {
+      const b = h('button', { class: `bouss-importance-btn niveau-${n.id}`, type: 'button', role: 'radio', 'aria-checked': 'false',
+        onclick: () => {
+          const r = p.reponses[q.id];
+          if (!r || typeof r.option !== 'string') return;
+          r.importance = n.id;
+          delete r.important;
+          ecrire(p);
+          maj();
+        } }, n.libelle);
+      niveaux.set(n.id, b);
+      return b;
+    })),
+    h('p', { class: 'bouss-importance-aide' }));
   const suite = h('button', { class: 'btn-quiz', type: 'button' }, derniere ? 'Voir le résultat' : 'Question suivante');
   const avant = h('button', { class: 'btn-quiz secondaire bouss-avant', type: 'button', 'aria-label': 'Question précédente', disabled: pos === 0 }, icone('retour', 22));
   const compteur = h('p', { class: 'bouss-rappel', 'aria-live': 'polite' });
@@ -323,7 +390,7 @@ function ecranQuestion(ctx, focus) {
 
   function choisir(option) {
     const avantR = p.reponses[q.id];
-    p.reponses[q.id] = { option, important: option !== null && !!(avantR && avantR.important) };
+    p.reponses[q.id] = { option, importance: option !== null && avantR ? B.importanceDe(avantR) : 'normal' };
     ecrire(p);
     maj();
   }
@@ -332,8 +399,15 @@ function ecranQuestion(ctx, focus) {
     for (const [id, b] of boutons) b.setAttribute('aria-pressed', String(!!r && r.option === id));
     sansAvis.setAttribute('aria-pressed', String(!!r && r.option === null));
     const opt = !!r && typeof r.option === 'string';
-    interrupteur.disabled = !opt;
-    interrupteur.setAttribute('aria-checked', String(opt && r.important === true));
+    const choix = opt ? B.importanceDe(r) : null;
+    importance.classList.toggle('inactive', !opt);
+    for (const [id, b] of niveaux) {
+      b.disabled = !opt;
+      b.setAttribute('aria-checked', String(choix === id));
+    }
+    importance.querySelector('.bouss-importance-aide').textContent = !opt
+      ? (r ? 'Sans avis : la question ne compte pas.' : 'Choisissez d’abord une réponse.')
+      : choix === 'tres' ? 'Cette question comptera double.' : choix === 'peu' ? 'Cette question comptera pour moitié.' : 'Cette question compte normalement.';
     suite.disabled = !r;
     if (app) {
       compteur.textContent = 'Vos réponses du test rapide sont gardées';
@@ -381,11 +455,10 @@ function ecranQuestion(ctx, focus) {
     aide.panneau,
     typeof q.contexte === 'string' && q.contexte.trim() ? h('div', { class: 'bouss-contexte' }, h('p', null, q.contexte), sourceMini(q.source_contexte)) : null,
     h('div', { class: 'bouss-options' + (ordonnee ? ' ordonnee' : ''), role: 'group', 'aria-labelledby': 'bouss-question' },
-      ordonnee && echelle.length > 2 ? h('p', { class: 'bouss-echelle-aide' }, 'Réponses rangées d’un bout à l’autre') : null,
       h('div', { class: 'bouss-echelle' }, echelle.map(bouton)),
       horsEchelle.map(bouton),
       sansAvis),
-    interrupteur,
+    importance,
     h('div', { class: 'quiz-suite bouss-suite' }, h('div', { class: 'bouss-suite-rang' }, avant, suite)));
   maj();
   if (focus) enHaut(titreQ);
@@ -436,16 +509,25 @@ const RAISONS = {
   tiers: (x) => `${pluriel(x.communes, 'question')} en commun, moins du tiers de vos réponses`,
 };
 
-function ecranResultat(ctx, niveau, r, focus) {
+function ecranResultat(ctx, niveau, r, focus, garderDefilement = false) {
   const p = ctx.partie;
   const app = niveau === 'approfondi';
   const questions = questionsCalcul(ctx, niveau);
   const sansAvis = questions.filter((q) => p.reponses[q.id] && p.reponses[q.id].option === null).length;
+  const retires = lireRetires();
+  const top = B.premiersSansRetires(r, retires); // les candidats retirés par le lecteur sortent du top et du partage
+  const serre = B.resultatSerre(r);
   p.vu = niveau;
-  if (r.resultats.length) p.resultat = { niveau, le: new Date().toISOString(), top: r.resultats.map((x) => x.candidat.id) };
+  if (r.resultats.length) p.resultat = { niveau, le: new Date().toISOString(), top: top.map((x) => x.candidat.id) };
   ecrire(p);
+  const redessiner = () => {
+    const y = window.scrollY;
+    ecranResultat(ctx, niveau, r, false, true);
+    window.scrollTo(0, y);
+  };
 
-  const titre = h('h2', { class: 'bouss-titre-resultat', tabindex: '-1' }, 'Les candidats les plus proches de vos réponses');
+  const titre = h('h2', { class: 'bouss-titre-resultat', tabindex: '-1' },
+    serre ? 'Les candidats les plus proches de vos réponses, de peu' : 'Les candidats les plus proches de vos réponses');
   const prof = calculerProfil(questions, p.reponses, ctx.profils);
   const profil = prof ? blocProfil(prof, niveau) : null;
   const min = app ? B.MIN_COMMUNES_APPROFONDI : B.MIN_COMMUNES;
@@ -472,20 +554,40 @@ function ecranResultat(ctx, niveau, r, focus) {
       h('p', { class: 'vide' }, `Moins de ${B.NB_RESULTATS} candidats ont pris position sur assez de vos questions : le test ne montre pas de résultat, pour ne mettre personne en avant seul. Répondez à plus de questions, ou revenez quand d’autres positions auront été relevées.`),
       blocExclus,
     ];
+  } else if (!top.length) {
+    // Le lecteur a retiré presque tous les comparés : jamais un seul candidat mis en avant.
+    corps = [
+      h('p', { class: 'vide' }, `Vous avez retiré de votre top presque tous les candidats comparés : il en reste moins de ${B.NB_RESULTATS}. Le test ne met personne en avant seul. Le classement complet reste visible ci-dessous.`),
+      blocRetirer(r, retires, redessiner),
+      blocTous(r, niveau, top, retires),
+      blocExclus,
+    ];
   } else {
     corps = [
+      serre ? encadreSerre(serre) : null,
       notePourcentage(),
-      h('ol', { class: 'bouss-resultats' }, r.resultats.map((x, i) => h('li', null, carteResultat(x, i + 1, r.nbReponses)))),
-      r.resultats.length > B.NB_RESULTATS ? h('p', { class: 'aide bouss-egalite' }, 'Égalité au 4e rang : les candidats à égalité sont tous montrés.') : null,
-      blocPartage(r, niveau, prof && prof.profil ? prof.profil.nom : null),
-      blocTous(r, niveau),
+      h('ol', { class: 'bouss-resultats' }, top.map((x, i) => h('li', null, carteResultat(x, i + 1, r.nbReponses)))),
+      top.length > B.NB_RESULTATS ? h('p', { class: 'aide bouss-egalite' }, 'Égalité au 4e rang : les candidats à égalité sont tous montrés.') : null,
+      r.compares.some((x) => B.estRetire(x, retires)) ? h('p', { class: 'aide bouss-egalite' }, 'Les candidats que vous avez retirés ne sont pas dans ce top : leur rang reste visible dans le classement complet.') : null,
+      blocPartage(top, niveau, prof && prof.profil ? prof.profil.nom : null),
+      blocRetirer(r, retires, redessiner),
+      blocTous(r, niveau, top, retires),
       blocExclus,
     ];
   }
+  const manquantes = sansReponse(p, niveau);
+  const change = manquantes.length
+    ? h('div', { class: 'bouss-change' }, icone('info', 18), h('div', null,
+      h('p', null, `Le test a changé : ${pluriel(manquantes.length, 'nouvelle question', 'nouvelles questions')}. Ce résultat est calculé sur vos réponses aux questions du test d’aujourd’hui.`),
+      h('button', { class: 'btn-quiz', type: 'button', onclick: () => {
+        if (app) { p.niveau = 'approfondi'; p.posApp = p.ordreApp.indexOf(manquantes[0]); } else { p.niveau = 'rapide'; p.pos = p.ordre.indexOf(manquantes[0]); }
+        ecrire(p); ecranQuestion(ctx, true);
+      } }, 'Reprendre le test'))) : null;
 
   remplir(ctx.zone,
     h('p', { class: 'bouss-niveau' }, app ? `Test approfondi · ${questions.length} questions` : `Test rapide · ${questions.length} questions`),
     bascule,
+    change,
     profil,
     titre,
     mention(),
@@ -499,8 +601,16 @@ function ecranResultat(ctx, niveau, r, focus) {
         ecrire(p); ecranQuestion(ctx, true);
       } }, 'Modifier mes réponses'),
       boutonRefaire(() => { nouvellePartie(ctx); ecranAccueil(ctx); })),
+    lienComment(),
     h('p', { class: 'quiz-note' }, 'Vos réponses et vos résultats restent sur cet appareil : rien n’est envoyé.'));
-  if (focus) enHaut(profil ? profil.querySelector('h2') : titre); else window.scrollTo(0, 0);
+  if (focus) enHaut(profil ? profil.querySelector('h2') : titre); else if (!garderDefilement) window.scrollTo(0, 0);
+}
+
+/** Résultat serré (contrat, 21/12/2026) : avant les 4 premiers. */
+function encadreSerre(serre) {
+  return h('div', { class: 'bouss-serre', role: 'note' },
+    h('p', { class: 'bouss-serre-titre' }, icone('egal', 18), 'Un résultat serré'),
+    h('p', null, `Vos réponses ne départagent pas nettement les candidats : les plus proches sont tous entre ${serre.de} % et ${serre.a} %. Cela arrive quand on choisit souvent les réponses du milieu, ou qu’on mêle des idées de plusieurs camps. Regardez le détail de chacun : c’est sur les sujets qui comptent pour vous que les différences se font.`));
 }
 
 // ---------- Profil politique du lecteur ----------
@@ -607,8 +717,8 @@ function carteNotifications(p, niveau) {
 
 // ---------- Partager mes résultats ----------
 
-function blocPartage(r, niveau, nomProfil = null) {
-  const lignes = r.resultats.map((x) => ligneImage({ ...x, candidat: vu(x) }));
+function blocPartage(top, niveau, nomProfil = null) {
+  const lignes = top.map((x) => ligneImage({ ...x, candidat: vu(x) }));
   const texte = texteTop(lignes.map((l) => l.nom), undefined, nomProfil);
   // L'image est préparée dès l'affichage : au toucher, la feuille de partage s'ouvre tout de suite (Safari l'exige).
   let image = null;
@@ -647,7 +757,7 @@ function carteResultat(x, rang, n) {
     const dit = rep && typeof rep.formulation === 'string' && rep.formulation.trim() ? rep.formulation : libelle(d.optionCandidat);
     return h('li', { class: 'bouss-point' },
       h('p', { class: 'bouss-point-question' }, q.question),
-      h('p', { class: 'bouss-point-ligne' }, h('span', { class: 'bouss-point-qui' }, 'Vous'), h('span', null, libelle(d.optionLecteur), d.poids > 1 ? h('span', { class: 'bouss-point-important' }, ' · important pour vous') : null)),
+      h('p', { class: 'bouss-point-ligne' }, h('span', { class: 'bouss-point-qui' }, 'Vous'), h('span', null, libelle(d.optionLecteur), d.poids > 1 ? h('span', { class: 'bouss-point-important' }, ' · très important pour vous') : null)),
       h('p', { class: 'bouss-point-ligne' }, h('span', { class: 'bouss-point-qui' }, nomCourt(c)), h('span', null, dit)));
   };
   return h('article', { class: 'bouss-resultat', style: { '--c': couleurSure(v.couleur) } },
@@ -695,16 +805,106 @@ function surLesPositions(x, membre = x.candidat) {
       x.groupe.membres.length > 1 ? ` · ${x.groupe.membres.length === 2 ? 'un seul des deux' : `un seul des ${x.groupe.membres.length}`} sera candidat` : null));
 }
 
-/** « Voir tous les candidats » : le classement complet, chaque ligne vers le même détail. */
-function blocTous(r, niveau) {
-  if (r.compares.length <= r.resultats.length) return null;
+// ---------- Retirer des candidats de mon top (contrat, « Pour qui je ne voterai jamais », 21/12/2026) ----------
+
+export const TEXTE_RETIRER = 'Il y a des candidats ou des partis pour lesquels vous ne voteriez jamais, quelle qu’en soit la raison ? Retirez-les de votre top. Le calcul ne change pas.';
+
+/** Vrai si `parti` n'est pas un parti à cocher : vide, « Sans étiquette… » ou « Sans parti… » (accents et majuscules ignorés). */
+export function sansParti(parti) {
+  if (typeof parti !== 'string' || !parti.trim()) return true;
+  return /^sans (etiquette|parti)\b/.test(parti.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+}
+export const GROUPE_SANS_PARTI = 'Sans parti ou sans étiquette';
+
+/**
+ * Les lignes comparées regroupées par parti (ordre alphabétique des partis ; noms dans l'ordre). Les candidats sans parti
+ * ou « Sans étiquette » (même avec un nom de mouvement entre parenthèses) vont dans un groupe final, `parti` vide, sans
+ * case de parti (même règle que l'app 1.24).
+ */
+export function parParti(compares) {
+  const groupes = new Map();
+  for (const x of compares) {
+    const parti = sansParti(vu(x).parti) ? '' : vu(x).parti.trim();
+    if (!groupes.has(parti)) groupes.set(parti, []);
+    groupes.get(parti).push(x);
+  }
+  const nom = (x) => String(vu(x).nom || x.candidat.id);
+  return [...groupes.entries()]
+    .sort(([a], [b]) => (!a ? 1 : !b ? -1 : a.localeCompare(b, 'fr')))
+    .map(([parti, lignes]) => ({ parti, lignes: lignes.sort((a, b) => nom(a).localeCompare(nom(b), 'fr')) }));
+}
+
+/**
+ * Bouton « Retirer des candidats de mon top », puis la liste des comparés par parti : une case par candidat, une par parti.
+ * Aucun candidat n'est coché d'office. Chaque changement est gardé dans le navigateur et redessine le résultat.
+ */
+export function blocRetirer(r, retires, redessiner) {
+  const cle = 'retirer';
+  const ouvert = ouverts.has(cle);
+  const id = 'bouss-retirer-liste';
+  const bouton = h('button', { class: 'btn-quiz secondaire bouss-retirer-btn', type: 'button', 'aria-expanded': String(ouvert), 'aria-controls': id },
+    icone('different', 18), h('span', null, retires.size ? `Retirer des candidats de mon top (${retires.size} retiré${retires.size > 1 ? 's' : ''})` : 'Retirer des candidats de mon top'));
+  const changer = (lignes, coche) => {
+    for (const x of lignes) for (const i of B.idsLigne(x)) { if (coche) retires.add(i); else retires.delete(i); }
+    ecrireRetires(retires);
+    redessiner();
+  };
+  const groupes = parParti(r.compares);
+  const panneau = h('div', { class: 'bouss-retirer', id, hidden: !ouvert },
+    h('p', { class: 'bouss-retirer-texte' }, TEXTE_RETIRER),
+    groupes.map((g) => {
+      const ligne = (x, avecParti) => {
+        const c = h('input', { type: 'checkbox', class: 'bouss-retirer-case' });
+        c.checked = B.estRetire(x, retires);
+        c.addEventListener('change', () => changer([x], c.checked));
+        return h('label', { class: 'bouss-retirer-ligne' }, c,
+          bulle(vu(x), { taille: 'tete', lien: false }),
+          h('span', { class: 'bouss-retirer-qui' }, h('span', { class: 'bouss-retirer-nom' }, vu(x).nom || nomCourt(x.candidat)),
+            avecParti ? h('span', { class: 'bouss-retirer-sur' }, typeof vu(x).parti === 'string' && vu(x).parti.trim() ? vu(x).parti.trim() : 'Sans parti') : null));
+      };
+      // Un parti d'un seul candidat comparé : une seule case (le candidat, avec son parti dessous) ; sans parti : pas de case de parti.
+      if (!g.parti) {
+        return h('div', { class: 'bouss-retirer-parti' }, h('p', { class: 'bouss-retirer-groupe' }, GROUPE_SANS_PARTI),
+          h('ul', { class: 'bouss-retirer-liste seul' }, g.lignes.map((x) => h('li', null, ligne(x, true)))));
+      }
+      if (g.lignes.length === 1) {
+        return h('div', { class: 'bouss-retirer-parti' }, h('ul', { class: 'bouss-retirer-liste seul' }, g.lignes.map((x) => h('li', null, ligne(x, true)))));
+      }
+      const n = g.lignes.filter((x) => B.estRetire(x, retires)).length;
+      const caseParti = h('input', { type: 'checkbox', class: 'bouss-retirer-case' });
+      caseParti.checked = n === g.lignes.length;
+      caseParti.indeterminate = n > 0 && n < g.lignes.length;
+      caseParti.addEventListener('change', () => changer(g.lignes, caseParti.checked));
+      return h('fieldset', { class: 'bouss-retirer-parti' },
+        h('legend', { class: 'cache-visuel' }, g.parti),
+        h('label', { class: 'bouss-retirer-tete' }, caseParti,
+          h('span', null, h('strong', null, g.parti), h('span', { class: 'gris' }, ` · tout le parti (${pluriel(g.lignes.length, 'candidat')})`))),
+        h('ul', { class: 'bouss-retirer-liste' }, g.lignes.map((x) => h('li', null, ligne(x, false)))));
+    }),
+    retires.size ? h('button', { class: 'btn-quiz secondaire bouss-retirer-remettre', type: 'button', onclick: () => { retires.clear(); ecrireRetires(retires); redessiner(); } }, 'Tout remettre') : null,
+    h('p', { class: 'aide' }, 'Votre choix reste sur cet appareil et vaut pour le test rapide comme pour le test approfondi.'));
+  bouton.addEventListener('click', () => {
+    panneau.hidden = !panneau.hidden;
+    if (panneau.hidden) ouverts.delete(cle); else ouverts.add(cle);
+    bouton.setAttribute('aria-expanded', String(!panneau.hidden));
+  });
+  return h('section', { class: 'bouss-retirer-bloc' }, bouton, panneau);
+}
+
+/**
+ * « Voir tous les candidats » : le classement complet, chaque ligne vers le même détail. Les candidats retirés du top par
+ * le lecteur restent à leur rang, grisés, avec « Retiré par vous ».
+ */
+function blocTous(r, niveau, top = r.resultats, retires = new Set()) {
+  if (r.compares.length <= top.length) return null;
   const cle = `tous:${niveau}`;
   const liste_ = h('ol', { class: 'bouss-tous', id: `bouss-tous-${niveau}`, hidden: !ouverts.has(cle) }, r.compares.map((x, i) => h('li', null,
-    h('a', { class: 'bouss-tous-ligne', href: `#/boussole/detail/${x.candidat.id}` },
+    h('a', { class: 'bouss-tous-ligne' + (B.estRetire(x, retires) ? ' retire' : ''), href: `#/boussole/detail/${x.candidat.id}` },
       h('span', { class: 'bouss-tous-rang' }, String(i + 1)),
       bulle(vu(x), { taille: 'tete', lien: false }),
       h('span', { class: 'bouss-tous-qui' },
         h('span', { class: 'bouss-tous-nom' }, vu(x).nom || nomCourt(x.candidat)),
+        B.estRetire(x, retires) ? h('span', { class: 'bouss-tous-retire' }, 'Retiré par vous') : null,
         h('span', { class: 'bouss-tous-nb' + (x.peu ? ' peu' : '') }, `d’accord sur ${x.nbAccords} des ${x.communes} comparée${x.communes > 1 ? 's' : ''}`, x.peu ? ' · comparé sur peu de questions' : null),
         x.communes < r.nbReponses ? h('span', { class: 'bouss-tous-base' }, `position connue sur ${partConnue(x.communes, r.nbReponses)} % de vos réponses`) : null),
       h('span', { class: 'bouss-tous-pct' }, `${x.pourcent} %`),
@@ -802,7 +1002,7 @@ export async function vueDetailBoussole(id) {
       m.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
       h('p', { class: 'bouss-detail-resume' }, `Vos ${d.total} réponses, une par une : ${d.convergences.length} en convergence, ${d.divergences.length} en divergence, ${d.sansPosition.length} sans position connue.`),
       mention(),
-      h('p', { class: 'aide bouss-detail-ordre' }, 'Dans chaque groupe, vos questions « importantes » d’abord, puis l’ordre des thèmes.'),
+      h('p', { class: 'aide bouss-detail-ordre' }, 'Dans chaque groupe, vos questions « très importantes » d’abord, puis l’ordre des thèmes.'),
       GROUPES.map(groupe),
       h('div', { class: 'quiz-actions' },
         h('a', { class: 'btn-quiz', href: '#/boussole' }, 'Retour au résultat'),
@@ -810,7 +1010,7 @@ export async function vueDetailBoussole(id) {
       h('p', { class: 'quiz-note' }, 'Vos réponses restent sur cet appareil : rien n’est envoyé.')));
 }
 
-/** Une question du détail : étiquette, « important pour moi », sujet, question, les deux réponses, source de sa position. */
+/** Une question du détail : étiquette, importance (« Très important » ou « Compte peu »), sujet, question, les deux réponses, source de sa position. */
 function ligneDetail(l, nom) {
   const q = l.q;
   const libelle = (id) => (B.optionsDe(q).find((o) => o.id === id) || {}).libelle || id;
@@ -825,7 +1025,8 @@ function ligneDetail(l, nom) {
     : h('span', { class: 'pastille-accord accord-sans' }, icone('tiret', 14), 'Sans position connue');
   return h('li', { class: 'bouss-ligne' },
     h('div', { class: 'bouss-ligne-tete' }, etiquette,
-      l.important ? h('span', { class: 'bouss-ligne-important' }, icone('etoile', 13), 'Important pour moi') : null),
+      l.important ? h('span', { class: 'bouss-ligne-important' }, icone('etoile', 13), 'Très important pour moi') : null,
+      l.poids < 1 ? h('span', { class: 'bouss-ligne-peu' }, 'Compte peu pour moi') : null),
     h('p', { class: `bouss-ligne-sujet axe-${a.id}` }, [a.court, typeof q.sujet === 'string' && q.sujet.trim() ? q.sujet : null].filter(Boolean).join(' · ')),
     h('p', { class: 'bouss-ligne-question' }, q.question),
     h('dl', { class: 'bouss-ligne-reponses' },
@@ -853,4 +1054,47 @@ export async function vueAutreCandidat() {
             vu(x).parti ? h('span', null, vu(x).parti) : null),
           icone('suite', 20))))),
       mention()));
+}
+
+// ---------- « Comment marche le test ? » (#/boussole/comment ; contrat, 21/12/2026) ----------
+
+/** Les 5 parties de la page, écrites en clair (contrat : questions, positions, calcul, limites, ce que le test ne fait pas). */
+export const COMMENT_MARCHE = [
+  { titre: 'Les questions', textes: [
+    'Les questions portent sur des sujets qui font débat dans la campagne. Elles sont posées de la même façon à tout le monde, sans nom de candidat ni de parti.',
+    'Le test rapide prend les sujets où l’on connaît la position du plus grand nombre de candidats. Le test approfondi en ajoute d’autres.',
+    'Quand une réponse coûte de l’argent (baisser un impôt, augmenter un budget…), elle dit comment c’est payé : en taxant, en réduisant d’autres dépenses ou en empruntant.',
+  ] },
+  { titre: 'Les positions des candidats', textes: [
+    'La position de chaque candidat vient de son programme, de ses discours ou de ses entretiens, toujours avec la source et la date.',
+    'Sans source, le candidat est « sans position connue » sur la question : on ne devine jamais ce qu’il pense.',
+  ] },
+  { titre: 'Le calcul', textes: [
+    'Pour chaque question, même réponse que le candidat : accord complet. Réponse voisine : accord partiel. Réponse opposée : désaccord.',
+    'Le pourcentage est la moyenne de ces accords. Une question « Très importante » pour vous compte double, une question qui « Compte peu » compte pour moitié.',
+    'Le calcul ne porte que sur les questions où la position du candidat est connue. « Sans avis » ne compte pas.',
+  ] },
+  { titre: 'Les limites', textes: [
+    'Un candidat dont on connaît peu de positions peut avoir un pourcentage élevé avec peu d’accords : regardez sur combien de questions il est comparé.',
+    'Les programmes ne sont pas encore tous publiés : le résultat peut changer d’ici l’élection.',
+    'Le test compare des idées. Il ne juge ni les personnes, ni leur bilan, ni l’histoire de leur parti : pour cela, ouvrez les fiches des candidats.',
+  ] },
+  { titre: 'Ce que le test ne fait pas', textes: [
+    'Il ne dit pas pour qui voter.',
+    'Il n’envoie aucune réponse : tout reste sur votre appareil.',
+    'Il ne sait pas qui vous êtes.',
+  ] },
+];
+
+export function vueCommentTest() {
+  return h('div', { class: 'page page-boussole page-bouss-comment' },
+    barreRetour('Comment marche le test ?', '#/boussole'),
+    h('div', { class: 'contenu' },
+      h('p', { class: 'etiquette bouss-detail-sur' }, NOM_TEST),
+      h('h1', { class: 'titre-page' }, 'Comment marche le test ?'),
+      h('ol', { class: 'bouss-comment' }, COMMENT_MARCHE.map((partie, i) => h('li', { class: 'bouss-comment-partie' },
+        h('h2', { class: 'bouss-comment-titre' }, h('span', { class: 'bouss-comment-num', 'aria-hidden': 'true' }, String(i + 1)), partie.titre),
+        partie.textes.map((t) => h('p', null, t))))),
+      mention(),
+      h('div', { class: 'quiz-actions' }, h('a', { class: 'btn-quiz', href: '#/boussole' }, 'Aller au test'))));
 }

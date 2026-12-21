@@ -1,5 +1,6 @@
 // Calcul du test « Quel candidat est le plus proche de vous ? » (contrat, « Boussole des programmes », règles du 16/12/2026,
-// refaites le 19/12/2026 : test rapide de 20 questions, test approfondi de 30 de plus, les 4 plus proches).
+// refaites le 19/12/2026 et le 21/12/2026 : test rapide et test approfondi, les 4 plus proches, importance en 3 niveaux,
+// résultat serré, candidats retirés du top par le lecteur).
 // Module pur : aucune dépendance, aucun accès au DOM ni au réseau, pour être testé seul (web/tests/boussole.html).
 // Le même calcul est fait dans l'app Android : toute modification doit y être reportée.
 //
@@ -16,12 +17,28 @@
 // - « d'accord sur N questions » (classement complet) : N = questions communes où l'accord est ≥ 0,5
 //   (les « Points de convergence » du détail : « D'accord » et « Proche ») ;
 // - test approfondi : questions `boussole_approfondi: true` sans `boussole: true` ; aucune question de repli ;
-//   le résultat porte sur les réponses aux questions des deux niveaux ; il faut aussi 15 réponses au moins.
+//   le résultat porte sur les réponses aux questions des deux niveaux ; il faut aussi 20 réponses au moins ;
+// - importance (21/12/2026) : `importance` = `peu` (0,5), `normal` (1) ou `tres` (2) ; sans `importance`, une ancienne
+//   réponse `important: true` vaut 2 ;
+// - résultat serré : sur les pourcentages affichés (arrondis) et sur tous les comparés (les retirés par le lecteur
+//   comptent : « le calcul ne change pas ») ;
+// - retirés du top : une ligne de candidatures liées est retirée si un de ses membres l'est ; s'il reste moins de 4
+//   comparés non retirés, pas de top (jamais un seul candidat mis en avant).
 
-export const MIN_REPONSES = 15; // réponses du lecteur (hors « Sans avis ») avant tout résultat
-export const MIN_COMMUNES = 7; // test rapide : questions communes au minimum pour comparer un candidat (et la moitié des réponses)
+export const MIN_REPONSES = 20; // réponses du lecteur (hors « Sans avis ») avant tout résultat (15 avant le 21/12/2026)
+export const MIN_COMMUNES = 10; // test rapide : questions communes au minimum pour comparer un candidat (et la moitié des réponses)
 export const MIN_COMMUNES_APPROFONDI = 12; // test approfondi : 12 questions communes au minimum (et le tiers des réponses)
-export const PEU_COMMUNES = 10; // de 7 à 9 questions communes : « Comparé sur peu de questions »
+export const PEU_COMMUNES = 12; // moins de 12 questions communes : « Comparé sur peu de questions »
+// Importance d'une réponse (contrat, 21/12/2026) : « Compte peu pour moi », « Normal » (d'office), « Très important ».
+export const IMPORTANCES = [
+  { id: 'peu', poids: 0.5, libelle: 'Compte peu pour moi' },
+  { id: 'normal', poids: 1, libelle: 'Normal' },
+  { id: 'tres', poids: 2, libelle: 'Très important' },
+];
+// Résultat serré : le 1er sous 60 % et au plus 10 points d'écart avec le 8e comparé (ou le dernier).
+export const SERRE_MAX = 60;
+export const SERRE_ECART = 10;
+export const SERRE_RANG = 8;
 export const MIN_CANDIDATS_REPLI = 10; // questions de repli : candidats non retirés qui ont une position
 // Familles par bord (questions de repli : au moins un candidat de gauche, un du centre, un de droite).
 export const BORDS = {
@@ -105,13 +122,30 @@ export function questionsApprofondi(comparateur, rapides = []) {
   });
 }
 
-/** Réponses utiles du lecteur : { qid: { option, important } } → [{ q, option, poids }] (sans « Sans avis »). */
+/**
+ * Poids d'une réponse du lecteur : `importance` (`peu` 0,5, `normal` 1, `tres` 2) ; sans `importance` (réponse gardée
+ * d'avant le 21/12/2026), `important: true` vaut « Très important » (2), sinon 1.
+ */
+export function poidsDe(x) {
+  if (!x) return 1;
+  const i = IMPORTANCES.find((y) => y.id === x.importance);
+  if (i) return i.poids;
+  return x.important === true ? 2 : 1;
+}
+
+/** Niveau d'importance d'une réponse (`peu`, `normal`, `tres`), anciennes réponses comprises. */
+export function importanceDe(x) {
+  const w = poidsDe(x);
+  return w > 1 ? 'tres' : w < 1 ? 'peu' : 'normal';
+}
+
+/** Réponses utiles du lecteur : { qid: { option, importance } } → [{ q, option, poids }] (sans « Sans avis »). */
 function reponsesUtiles(questions, reponses) {
   const r = reponses || {};
   return questions.map((q) => {
     const x = r[q.id];
     if (!x || typeof x.option !== 'string' || !optionsDe(q).some((o) => o.id === x.option)) return null;
-    return { q, option: x.option, poids: x.important === true ? 2 : 1 };
+    return { q, option: x.option, poids: poidsDe(x) };
   }).filter(Boolean);
 }
 
@@ -126,18 +160,18 @@ const nomTri = (c) => String((c && (c.nom || c.nom_court || c.id)) || '')
 
 /**
  * Résultat complet.
- * - `nbReponses` : réponses hors « Sans avis » ; `pret` : au moins 15 ;
+ * - `nbReponses` : réponses hors « Sans avis » ; `pret` : au moins 20 ;
  * - `compares` : candidats comparés, du plus proche au moins proche
- *   ({ candidat, proximite, pourcent, communes, peu (moins de 10 questions communes), details }) ;
+ *   ({ candidat, proximite, pourcent, communes, peu (moins de 12 questions communes), details }) ;
  * - `resultats` : les 4 premiers (plus en cas d'égalité avec le 4e), vide s'il y a moins de 4 comparés ou si pas `pret` ;
  * - `exclus` : candidats non retirés qui n'ont pas assez de positions connues ({ candidat, communes, raison }),
- *   raison : `aucune` (aucune question commune), `peu` (moins de 7, ou de 12 au test approfondi), `moitie` (moins de la
+ *   raison : `aucune` (aucune question commune), `peu` (moins de 10, ou de 12 au test approfondi), `moitie` (moins de la
  *   moitié des réponses, test rapide), `tiers` (moins du tiers, test approfondi) ;
  * - `nbSuivis` : candidats non retirés (« N candidats comparés sur M »), un groupe de candidatures liées compté une fois ;
  * - `groupes` (option) : candidatures liées (liees.js) ; chacune compte pour un seul candidat (voir `regrouper`).
  * `details` : [{ q, optionLecteur, optionCandidat, accord, poids }] dans l'ordre des questions ;
  * `nbAccords` : questions communes où l'accord est ≥ 0,5 (« d'accord sur N questions »).
- * `niveau` : `rapide` (au moins 7 questions communes et la moitié des réponses) ou `approfondi` (au moins 12 et le tiers ;
+ * `niveau` : `rapide` (au moins 10 questions communes et la moitié des réponses) ou `approfondi` (au moins 12 et le tiers ;
  * `questions` = celles des deux niveaux).
  */
 export function calculer(questions, reponses, candidats, { niveau = 'rapide', groupes = [] } = {}) {
@@ -171,12 +205,48 @@ export function calculer(questions, reponses, candidats, { niveau = 'rapide', gr
   return { nbReponses: n, pret: n >= MIN_REPONSES, compares: g.compares, resultats: premiers(g.compares, n), exclus: g.exclus, nbSuivis: g.nbSuivis, niveau: approfondi ? 'approfondi' : 'rapide' };
 }
 
-/** Les 4 premiers (plus en cas d'égalité avec le 4e), rien s'il y a moins de 4 comparés ou moins de 15 réponses. */
-function premiers(compares, n) {
+/** Les 4 premiers (plus en cas d'égalité avec le 4e), rien s'il y a moins de 4 comparés ou moins de 20 réponses. */
+export function premiers(compares, n) {
   if (n < MIN_REPONSES || compares.length < NB_RESULTATS) return [];
   const dernier = compares[NB_RESULTATS - 1];
   return compares.filter((x, i) => i < NB_RESULTATS
     || (Math.abs(x.proximite - dernier.proximite) < EPS && x.communes === dernier.communes));
+}
+
+/**
+ * Résultat serré (contrat, 21/12/2026) : le 1er comparé est à moins de 60 % et l'écart entre le 1er et le 8e comparé (le
+ * dernier s'il y en a moins de 8) est de 10 points ou moins. Sur les pourcentages affichés, et sur tous les comparés
+ * (retirés par le lecteur compris : le calcul ne change pas). Rien sans top (moins de 4 comparés ou pas `pret`).
+ * Renvoie { de, a } (« tous entre de % et a % ») ou null.
+ */
+export function resultatSerre(r) {
+  if (!r || !r.pret || !r.resultats || !r.resultats.length || !r.compares.length) return null;
+  const premier = r.compares[0];
+  const ref = r.compares[Math.min(SERRE_RANG, r.compares.length) - 1];
+  if (premier.pourcent >= SERRE_MAX || premier.pourcent - ref.pourcent > SERRE_ECART) return null;
+  return { de: ref.pourcent, a: premier.pourcent };
+}
+
+/** Ids d'une ligne de résultat : le candidat, ou tous les membres de candidatures liées. */
+export function idsLigne(x) {
+  const ids = new Set([x.candidat.id]);
+  if (x.groupe) for (const m of liste(x.groupe.membres)) if (m && m.id) ids.add(m.id);
+  return [...ids];
+}
+
+/** Vrai si le lecteur a retiré cette ligne de son top (un des membres suffit, pour des candidatures liées). */
+export const estRetire = (x, retires) => idsLigne(x).some((id) => retires.has(id));
+
+/**
+ * Top 4 sans les candidats retirés par le lecteur (contrat, « Pour qui je ne voterai jamais », 21/12/2026) : les suivants
+ * prennent leur place, même règle d'égalité avec le 4e. `retires` : Set d'id de candidats. Moins de 4 comparés non retirés :
+ * aucun (jamais un seul candidat mis en avant).
+ */
+export function premiersSansRetires(r, retires = new Set()) {
+  if (!r || !r.pret) return [];
+  if (!retires.size) return r.resultats;
+  if (r.compares.length < NB_RESULTATS) return [];
+  return premiers(r.compares.filter((x) => !estRetire(x, retires)), r.nbReponses);
 }
 
 /**
@@ -290,7 +360,7 @@ export function etatCandidat(q, id) {
 /**
  * Toutes les questions répondues par le lecteur (hors « Sans avis »), pour un candidat, en trois groupes :
  * `convergences` (accord ≥ 0,5), `divergences` (accord < 0,5), `sansPosition` (pas de `position` connue).
- * Chaque ligne : { q, optionLecteur, important, reponse, etat, optionCandidat, accord, etiquette, raison, rang }
+ * Chaque ligne : { q, optionLecteur, important (« Très important »), poids, reponse, etat, optionCandidat, accord, etiquette, raison, rang }
  * (`raison` : `precision` d'un `sans_position` ou d'un `ambigu`). Dans chaque groupe : les questions « importantes »
  * d'abord, puis l'ordre des grands thèmes, puis l'ordre des questions. L'accord est celui de la proximité.
  */
@@ -307,7 +377,7 @@ export function detail(questions, reponses, candidat) {
     const a = optionCandidat != null ? accord(q, x.option, optionCandidat) : null;
     const precision = reponse && (etat === 'sans_position' || etat === 'ambigu') && typeof reponse.precision === 'string' ? reponse.precision.trim() : '';
     lignes.push({
-      q, optionLecteur: x.option, important: x.important === true, reponse, etat, optionCandidat,
+      q, optionLecteur: x.option, important: poidsDe(x) > 1, poids: poidsDe(x), reponse, etat, optionCandidat,
       accord: a, etiquette: a == null ? null : etiquetteAccord(a), raison: precision || null, rang,
     });
   });

@@ -54,6 +54,7 @@ export const ROUTES = Object.freeze([
   // Test « Quel candidat est le plus proche de vous ? » (adresse et statistique `boussole` inchangées) : le retour depuis
   // le détail d'un candidat retrouve le résultat à la même hauteur (`garderPosition`).
   { re: /^\/boussole$/, nom: 'boussole', onglet: 'candidats', stat: 'boussole', garderPosition: true, titre: 'Le test' },
+  { re: /^\/boussole\/comment$/, nom: 'boussole-comment', onglet: 'candidats', stat: 'boussole', titre: 'Comment marche le test ?' },
   { re: /^\/boussole\/autre$/, nom: 'boussole-autre', onglet: 'candidats', stat: 'boussole', garderPosition: true, titre: 'Voir un autre candidat' },
   { re: /^\/boussole\/detail\/([^/]+)$/, nom: 'boussole-detail', onglet: 'candidats', stat: 'boussole', titre: 'Détail de vos réponses' },
   { re: /^\/echiquier$/, nom: 'echiquier', onglet: 'candidats', stat: 'echiquier', titre: 'Échiquier politique' },
