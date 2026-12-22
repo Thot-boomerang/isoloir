@@ -260,7 +260,7 @@ function listeCandidats(candidats, recents, groupes = []) {
   const grille = h('div', { class: 'grille-bulles' });
   const compte = h('p', { class: 'compte', 'aria-live': 'polite' });
   const puces = {};
-  const statuts = ['tous', 'declare', 'pressenti', 'retire'];
+  const statuts = ['tous', 'declare', 'pressenti'];
   const nb = (s) => (s === 'tous' ? candidats.length : candidats.filter((c) => c.statut === s).length);
 
   const maj = () => {

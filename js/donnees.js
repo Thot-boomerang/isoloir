@@ -145,7 +145,9 @@ export async function editionsRecentes(n) {
   const eds = await Promise.all(chemins.map((c) => json(c).catch(() => null)));
   return eds.filter(Boolean);
 }
-export const indexCandidats = () => json('candidats/index.json');
+// 22/12/2026 : les candidats qui ont retiré leur candidature ne sont plus montrés.
+export const indexCandidats = () => json('candidats/index.json')
+  .then((i) => ({ ...i, candidats: (Array.isArray(i && i.candidats) ? i.candidats : []).filter((c) => !c || c.statut !== 'retire') }));
 
 // Quiz « Qui propose quoi ? » (contrat, « Quiz présidentiel »). Tout est facultatif : sans `quiz/index.json`, le quiz arrive bientôt.
 export const quizIndex = () => json('quiz/index.json');

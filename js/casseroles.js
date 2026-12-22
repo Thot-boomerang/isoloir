@@ -108,7 +108,7 @@ function etatVide(cle, titre, texte) {
 // ---------- Vue « Casseroles » : tous les candidats ----------
 
 const filtre = { statut: 'tous', tri: 'alpha' };
-const STATUTS_CANDIDAT = ['tous', 'declare', 'pressenti', 'retire'];
+const STATUTS_CANDIDAT = ['tous', 'declare', 'pressenti'];
 const TRIS = [['alpha', 'Ordre alphabétique'], ['nombre', 'Nombre d’affaires']];
 const LOTS = 6; // fiches lues en même temps
 const nomTri = (c) => c.nom_court || deduireNomCourt(c.nom);

@@ -291,7 +291,7 @@ function noteExperts(p) {
 // ---------- Vue Échiquier ----------
 
 const filtre = { statut: 'tous' };
-const STATUTS = ['tous', 'declare', 'pressenti', 'retire'];
+const STATUTS = ['tous', 'declare', 'pressenti'];
 
 export async function vueEchiquier() {
   const index = await D.indexCandidats();
