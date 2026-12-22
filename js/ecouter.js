@@ -1,5 +1,5 @@
 // Écouter (contrat, « Écouter ») : la voix française du téléphone lit le titre puis le texte, sans les sources ni les liens.
-// Rien n'est téléchargé ni envoyé : c'est la synthèse vocale du navigateur (speechSynthesis).
+// C'est la synthèse vocale du navigateur (speechSynthesis) ; la voix la plus naturelle est choisie d'office (22/12/2026).
 // Le bouton reste caché tant que le navigateur n'a pas de voix française. Une seule lecture à la fois ;
 // elle s'arrête quand on quitte la page. Sur iPhone, la lecture part du toucher sur « Écouter » (geste exigé par Safari).
 // Réglages (voix parmi les voix françaises, vitesse) gardés dans le navigateur : clé `actu.ecoute`.
@@ -60,10 +60,24 @@ export function decouper(texte, max = 220) {
   return morceaux;
 }
 
-/** Les voix françaises (fr, fr-FR, fr-CA…), celles de France d'abord. */
+/**
+ * Note de naturel d'une voix, d'après son nom (22/12/2026) : voix neuronales (« Natural », « Neural », « Online » de
+ * Microsoft), puis « Premium » et « améliorée » / « Enhanced » (Apple), puis les voix Google de Chrome.
+ */
+export function noteVoix(v) {
+  const n = String((v && v.name) || '');
+  if (/natural|neural|online/i.test(n)) return 5;
+  if (/premium/i.test(n)) return 4;
+  if (/enhanced|am[ée]lior[ée]e/i.test(n)) return 3;
+  if (/google/i.test(n)) return 2;
+  return 0;
+}
+
+/** Les voix françaises (fr, fr-FR, fr-CA…), la plus naturelle d'abord, puis celles de France, puis celles de l'appareil. */
 export function voixFrancaises(voix) {
+  const france = (v) => Number(/^fr-FR$/i.test(v.lang.replace('_', '-')));
   return (Array.isArray(voix) ? voix : []).filter((v) => v && typeof v.lang === 'string' && /^fr\b/i.test(v.lang.replace('_', '-')))
-    .sort((a, b) => Number(/^fr-FR$/i.test(b.lang.replace('_', '-'))) - Number(/^fr-FR$/i.test(a.lang.replace('_', '-'))) || Number(!!b.localService) - Number(!!a.localService));
+    .sort((a, b) => noteVoix(b) - noteVoix(a) || france(b) - france(a) || Number(!!b.localService) - Number(!!a.localService));
 }
 
 // ---------- Navigateur ----------
@@ -165,7 +179,7 @@ export function boutonEcouter(texte, { sombre = false } = {}) {
   });
   const remplirReglages = () => {
     const r = lireReglages();
-    const choixVoix = h('select', { class: 'ecouter-voix', 'aria-label': 'Voix' }, voix.map((v) => h('option', { value: v.voiceURI }, `${v.name} (${v.lang})`)));
+    const choixVoix = h('select', { class: 'ecouter-voix', 'aria-label': 'Voix' }, voix.map((v, i) => h('option', { value: v.voiceURI }, `${v.name} (${v.lang})${i === 0 ? ' · la plus naturelle' : ''}`)));
     choixVoix.value = (voix.find((x) => x.voiceURI === r.voix) || voix[0] || {}).voiceURI || '';
     choixVoix.addEventListener('change', () => ecrireReglages({ ...lireReglages(), voix: choixVoix.value }));
     const puces = VITESSES.map((x) => {
@@ -176,10 +190,13 @@ export function boutonEcouter(texte, { sombre = false } = {}) {
       });
       return b;
     });
-    panneau.replaceChildren(
+    panneau.replaceChildren(...[
       h('label', { class: 'ecouter-ligne' }, h('span', null, 'Voix'), choixVoix),
       h('div', { class: 'ecouter-ligne' }, h('span', null, 'Vitesse'), h('div', { class: 'ecouter-vitesses', role: 'group', 'aria-label': 'Vitesse de lecture' }, puces)),
-      h('p', { class: 'ecouter-note' }, 'La lecture se fait sur cet appareil : rien n’est envoyé. Les réglages valent pour la prochaine lecture.'));
+      h('p', { class: 'ecouter-note' }, 'Isoloir prend la voix la plus naturelle de l’appareil. Avec une voix « en ligne » (Google, Microsoft), le texte de l’article est envoyé à ce service pour être lu ; rien d’autre. Les réglages valent pour la prochaine lecture.'),
+      /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+        ? h('p', { class: 'ecouter-note' }, 'Voix plus naturelle sur iPhone : Réglages › Accessibilité › Contenu énoncé › Voix › Français, puis téléchargez une voix « Premium » ou « améliorée ». Rechargez ensuite la page.')
+        : null].filter(Boolean));
   };
 
   dessiner();

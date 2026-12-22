@@ -10,7 +10,7 @@
 //   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // - Statistiques anonymes (js/stats.js) : le service worker ne s'en mêle pas (POST vers le Worker, jamais mis en cache).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v34'; // même valeur que VERSION_SITE dans js/config.js
+const VERSION = 'v35'; // même valeur que VERSION_SITE dans js/config.js
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';

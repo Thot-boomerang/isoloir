@@ -339,6 +339,11 @@ await test('écouter : texte sans Markdown ni adresses, découpé aux fins de ph
   egal(m, ['Phrase une.', 'Le 49.3 ne coupe pas ici.', 'Fin !']);
   egal(E.decouper('a, '.repeat(200), 100).every((x) => x.length <= 100), true, 'morceaux bornés');
   egal(E.voixFrancaises([{ lang: 'en-US' }, { lang: 'fr-CA', name: 'Amélie' }, { lang: 'fr_FR', name: 'Thomas' }]).map((v) => v.name), ['Thomas', 'Amélie']);
+  // La voix la plus naturelle passe devant, même canadienne ou en ligne.
+  egal(E.voixFrancaises([{ lang: 'fr-FR', name: 'Thomas', localService: true }, { lang: 'fr-FR', name: 'Google français', localService: false },
+    { lang: 'fr-CA', name: 'Amélie (Premium)', localService: true }, { lang: 'fr-FR', name: 'Microsoft Denise Online (Natural) - French (France)' },
+    { lang: 'fr-FR', name: 'Audrey (Améliorée)', localService: true }]).map((v) => v.name),
+  ['Microsoft Denise Online (Natural) - French (France)', 'Amélie (Premium)', 'Audrey (Améliorée)', 'Google français', 'Thomas']);
 });
 await test('écouter : l’article lu = titre puis texte, sans sources', () => {
   const t = texteAEcouter(ED.presidentielle[0]);
