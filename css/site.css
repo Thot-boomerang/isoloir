@@ -1185,8 +1185,11 @@ a.puce { text-decoration: none; color: inherit; }
   }
 }
 
-/* Alinéa au début de chaque paragraphe du corps des articles (22/12/2026). */
-.texte-article p:not(.md-titre) { text-indent: 1.5em; }
+/* Corps des articles (22/12/2026) : alinéa et grande première lettre au premier paragraphe seulement. */
+.texte-article > p:first-child { text-indent: 1.5em; }
+.texte-article > p:first-child::first-letter {
+  font-family: var(--titre); font-size: 2.3em; line-height: 1; font-weight: 800; color: var(--primaire);
+}
 
 /* ---------- Chargement ---------- */
 .chargement { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--gris); padding: calc(80px + var(--sat)) 16px; font-weight: 500; }
