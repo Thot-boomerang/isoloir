@@ -1,5 +1,5 @@
 // Tests des statistiques anonymes (docs/contrat-editions.md, « Statistiques anonymes »). Sans dépendance.
-import { compteurStats, jourParis, lundi, ecartJours, moisPrecedent, ONGLETS_STATS, noterAncienVisiteur, regleConnexions, DELAI_CONNEXION } from '../js/stats.js';
+import { compteurStats, articlesDuBilan, jourParis, lundi, ecartJours, moisPrecedent, ONGLETS_STATS, noterAncienVisiteur, regleConnexions, DELAI_CONNEXION } from '../js/stats.js';
 import { VERSION_SITE } from '../js/config.js';
 
 const tests = [];
@@ -139,6 +139,26 @@ test('Bilan conforme : exactement les champs du contrat, sans identifiant, moins
   egal(appel.url, `${BASE}/stat`);
   egal([appel.opts.method, appel.opts.credentials, appel.opts.referrerPolicy, appel.opts.headers['Content-Type']],
     ['POST', 'omit', 'no-referrer', 'application/json'], 'requête :');
+});
+
+test('Articles lus : comptés par id, 10 au plus dans le bilan du lendemain', async () => {
+  const { c, h, s, stockage } = nouveau();
+  c.compter('article', '2026-12-21-macron-liban-noel');
+  c.compter('article', '2026-12-21-macron-liban-noel');
+  c.compter('article', '2026-12-20-soudan-nyala-drones');
+  c.compter('fiche', '2026-12-21-x'); // pas un article : ignoré
+  c.compter('article', '../secret'); // id mal formé : ignoré
+  for (let i = 1; i <= 12; i++) c.compter('article', `2026-12-19-a${i}`);
+  h.a('2026-12-19T08:00:00+01:00');
+  c.compter('accueil');
+  await c.envoyer();
+  const b = s.recus[0];
+  egal(Object.keys(b.articles).length, 10, 'dix au plus :');
+  egal(b.articles['2026-12-21-macron-liban-noel'], 2);
+  vrai(!('2026-12-21-x' in b.articles) && !('../secret' in b.articles), 'ids filtrés');
+  vrai(new TextEncoder().encode(JSON.stringify(b)).length <= 2048, 'taille');
+  egal(etat(stockage).articles, {}, 'jour neuf vide :');
+  egal(articlesDuBilan({}), null);
 });
 
 test('premiere_fois : vrai au tout premier bilan seulement', async () => {

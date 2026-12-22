@@ -61,6 +61,20 @@ const estMois = (m) => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m);
  * `stockage` : localStorage ou équivalent ; `maintenant()` : Date ; `base` : adresse du serveur (vide : rien n'est compté
  * ni envoyé) ; `f` : fetch ; `version` : version du site ; `envoiPossible` : faux sur un test local (rien ne part).
  */
+// Articles lus (22/12/2026) : 10 ids au plus par bilan, 50 lectures au plus par id (limites du serveur).
+const MAX_ARTICLES = 10;
+const MAX_LECTURES = 50;
+const RE_ARTICLE = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]{1,48}$/;
+/** Les 10 articles les plus lus du jour, au format du serveur ; null s'il n'y en a pas. */
+export function articlesDuBilan(a) {
+  const liste = Object.entries(a || {})
+    .filter(([id, n]) => RE_ARTICLE.test(id) && Number.isInteger(n) && n > 0)
+    .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
+    .slice(0, MAX_ARTICLES)
+    .map(([id, n]) => [id, Math.min(n, MAX_LECTURES)]);
+  return liste.length ? Object.fromEntries(liste) : null;
+}
+
 export function compteurStats({ stockage, maintenant = () => new Date(), base = ADRESSE_NOTIFICATIONS, f = (...a) => fetch(...a),
   version = VERSION_SITE, envoiPossible = true }) {
   const lire = () => {
@@ -70,6 +84,8 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
     return {
       jour: estJour(e.jour) ? e.jour : null,
       onglets: e.onglets && typeof e.onglets === 'object' ? e.onglets : {},
+      // Articles ouverts ce jour (site v33) : id → nombre d'ouvertures.
+      articles: e.articles && typeof e.articles === 'object' && !Array.isArray(e.articles) ? e.articles : {},
       // Absent (jour commencé avant le site v21) : pas de champ `ouvertures` dans son bilan.
       ouvertures: Number.isInteger(e.ouvertures) ? e.ouvertures : null,
       jours_semaine: Number.isInteger(e.jours_semaine) ? e.jours_semaine : null,
@@ -100,6 +116,8 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
     if (e.jours_semaine >= 1 && e.jours_semaine <= 7) b.jours_semaine = e.jours_semaine;
     if (e.jours_mois >= 1 && e.jours_mois <= 31) b.jours_mois = e.jours_mois;
     b.premiere_fois = !deja;
+    const lus = articlesDuBilan(e.articles);
+    if (lus) b.articles = lus;
     return b;
   };
 
@@ -116,6 +134,7 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
     }
     e.jour = j;
     e.onglets = {};
+    e.articles = {};
     e.ouvertures = 0;
     e.jours_semaine = null;
     e.jours_mois = null;
@@ -124,8 +143,8 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
 
   const c = {
     actif,
-    /** Une ouverture d'écran. `onglet` : une clé de ONGLETS_STATS (sinon rien). */
-    compter(onglet) {
+    /** Une ouverture d'écran. `onglet` : une clé de ONGLETS_STATS (sinon rien) ; `article` : id de l'article ouvert. */
+    compter(onglet, article = null) {
       if (!actif() || !ONGLETS_STATS.includes(onglet)) return false;
       const j = jourParis(maintenant());
       const e = passerAuJour(lire(), j);
@@ -148,6 +167,10 @@ export function compteurStats({ stockage, maintenant = () => new Date(), base = 
         e.jours_du_mois += 1;
       }
       e.onglets[onglet] = Math.min(MAX_COMPTE, (Number(e.onglets[onglet]) || 0) + 1);
+      if (onglet === 'article' && typeof article === 'string' && RE_ARTICLE.test(article) &&
+        (article in e.articles || Object.keys(e.articles).length < 50)) {
+        e.articles[article] = Math.min(MAX_LECTURES, (Number(e.articles[article]) || 0) + 1);
+      }
       ecrire(e);
       return true;
     },
@@ -282,9 +305,9 @@ export function texteCompteur(n) {
 }
 
 /** Une ouverture d'écran ; le premier écran d'un nouveau jour fait partir le bilan de la veille. */
-export function compterEcran(onglet) {
+export function compterEcran(onglet, article = null) {
   const s = statsSite();
-  if (s.compter(onglet)) envoyerPlusTard();
+  if (s.compter(onglet, article)) envoyerPlusTard();
 }
 
 let prevu = false;

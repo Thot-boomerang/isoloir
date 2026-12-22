@@ -137,7 +137,7 @@ async function afficher() {
   }
   marquerOnglet(route.onglet);
   statCourante = statDe(route, params);
-  compterEcran(statCourante);
+  compterEcran(statCourante, route.nom === 'article' ? params[0] : null);
   const groupeQuitte = routeAvant;
   const groupe = route.sous ? (route.groupe ? route.groupe(...params) : route.onglet) : null;
   routeAvant = groupe;
