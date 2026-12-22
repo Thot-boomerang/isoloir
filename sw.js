@@ -10,7 +10,7 @@
 //   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // - Statistiques anonymes (js/stats.js) : le service worker ne s'en mêle pas (POST vers le Worker, jamais mis en cache).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v35'; // même valeur que VERSION_SITE dans js/config.js
+const VERSION = 'v36'; // même valeur que VERSION_SITE dans js/config.js
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
@@ -27,7 +27,7 @@ const SITE = [
   'js/plateforme.js', 'js/notifications.js', 'js/stats.js', 'js/qr.js', 'js/installer.js', 'installer/',
   'polices/inter_400.woff2', 'polices/inter_500.woff2', 'polices/inter_600.woff2', 'polices/inter_700.woff2',
   'polices/bricolage_grotesque_700.woff2', 'polices/bricolage_grotesque_800.woff2',
-  'icones/icone-192.png', 'icones/apple-touch-icon.png',
+  'icones/icone-192.png', 'icones/apple-touch-icon.png', 'icones/qr-installer.svg',
 ];
 const DELAI_RESEAU = 6000;
 

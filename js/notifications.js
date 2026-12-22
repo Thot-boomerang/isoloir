@@ -355,7 +355,7 @@ function blocEcranAccueil() {
  * (feuille de partage du téléphone, sinon copie du texte et du lien).
  */
 export function carteInviter() {
-  const bouton = h('button', { type: 'button', class: 'btn-inviter' }, icone('partager', 20), h('span', null, 'Inviter des amis'));
+  const bouton = h('button', { type: 'button', class: 'btn-inviter' }, icone('partager', 20), h('span', null, 'Partager'));
   bouton.addEventListener('click', async () => {
     const r = await partager(donneesInvitation());
     if (r === 'copie') annoncer('Texte et lien copiés');
@@ -367,7 +367,30 @@ export function carteInviter() {
       h('h2', { id: 'titre-inviter', class: 'carte-inviter-titre' }, 'Inviter des amis')),
     h('p', null, 'Envoyez-leur le lien d’Isoloir : chacun choisit sa version, ',
       h('strong', null, 'Android'), ', ', h('strong', null, 'iPhone'), ' ou ', h('strong', null, 'web'), ' (sur ordinateur aussi).'),
-    bouton);
+    h('div', { class: 'carte-inviter-boutons' }, bouton, boutonQr()));
+}
+
+/**
+ * Bouton « QR code » (22/12/2026) : une fenêtre montre le QR code de la page d'installation ; l'ami le scanne avec
+ * l'appareil photo de son téléphone.
+ */
+function boutonQr() {
+  const fermer = h('button', { type: 'button', class: 'btn-fermer-qr' }, 'Fermer');
+  const fenetre = h('dialog', { class: 'fenetre-qr', 'aria-labelledby': 'titre-qr' },
+    h('h2', { id: 'titre-qr', class: 'fenetre-qr-titre' }, 'Scannez pour installer Isoloir'),
+    h('p', null, 'Avec l’appareil photo du téléphone. La page dit ensuite quoi installer.'),
+    h('img', { src: 'icones/qr-installer.svg', width: '240', height: '240', alt: 'QR code de la page d’installation d’Isoloir' }),
+    h('p', { class: 'fenetre-qr-lien' }, 'thot-boomerang.github.io/isoloir/installer'),
+    fermer);
+  fermer.addEventListener('click', () => fenetre.close());
+  // Toucher hors de la carte : fermeture.
+  fenetre.addEventListener('click', (e) => { if (e.target === fenetre) fenetre.close(); });
+  const b = h('button', { type: 'button', class: 'btn-qr', 'aria-haspopup': 'dialog' }, 'QR code');
+  b.addEventListener('click', () => {
+    if (!fenetre.isConnected) document.body.appendChild(fenetre);
+    if (typeof fenetre.showModal === 'function') fenetre.showModal(); else fenetre.setAttribute('open', '');
+  });
+  return b;
 }
 
 // Texte du contrat (« Statistiques anonymes »).

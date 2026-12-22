@@ -1426,6 +1426,20 @@ body[data-onglet="monde"] .onglet[aria-current="page"] .onglet-icone { backgroun
 }
 .btn-inviter .icone { color: var(--or); }
 .btn-inviter:active { filter: brightness(1.15); }
+/* Bouton et fenêtre « QR code » (22/12/2026). */
+.carte-inviter-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.carte-inviter-boutons .btn-inviter { margin: 0; }
+.btn-qr {
+  min-height: 48px; border-radius: 999px; border: 2px solid var(--primaire); background: transparent; color: var(--primaire);
+  font: 700 15px/1 var(--corps); padding: 0 16px; cursor: pointer;
+}
+.fenetre-qr { border: 0; border-radius: 22px; padding: 22px 20px 14px; max-width: min(340px, calc(100vw - 32px)); text-align: center; }
+.fenetre-qr::backdrop { background: rgba(10, 18, 36, .55); }
+.fenetre-qr-titre { font: 800 21px/1.2 var(--titre); margin-bottom: 6px; }
+.fenetre-qr p { font-size: 14px; line-height: 1.4; color: var(--gris); }
+.fenetre-qr img { display: block; width: 240px; height: 240px; margin: 14px auto 8px; image-rendering: pixelated; }
+.fenetre-qr-lien { font-size: 12.5px !important; word-break: break-all; }
+.btn-fermer-qr { min-height: 48px; padding: 0 20px; border: 0; background: none; color: var(--primaire); font: 600 15px/1 var(--corps); cursor: pointer; }
 .mention-web { text-align: center; margin: 4px 0 18px; font-size: 12.5px; }
 .mention-web a { color: var(--gris); text-decoration: none; padding: 10px 8px; display: inline-block; }
 .mention-web a:hover { color: var(--primaire); text-decoration: underline; }
