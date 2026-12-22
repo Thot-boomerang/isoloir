@@ -1,6 +1,6 @@
 // Tests des articles gardés (fil.json), des dates des cartes et de l'en-tête, sans dépendance.
 // Les données sont servies par un faux `fetch` : rien ne part sur le réseau.
-import { dateCarte, dateDuJour, misAJour } from '../js/outils.js';
+import { dateCarte, dateTampon, dateDuJour, misAJour } from '../js/outils.js';
 
 const resultats = [];
 async function test(nom, f) {
@@ -87,6 +87,11 @@ await test('date de carte : plus ancien = jour de la semaine, sans heure', () =>
 });
 await test('date de carte : haut d’un article (avecHeure), date seule, illisible', () => {
   egal(espaces(dateCarte('2026-12-15T14:05:00+01:00', { maintenant: MAINTENANT, avecHeure: true })), 'Mar. 15 déc. · 14 h 05');
+  // Tampon de date des cartes (22/12/2026) : le jour seul.
+  egal(dateTampon('2026-12-18T19:40:00+01:00', { maintenant: MAINTENANT }), 'Aujourd’hui');
+  egal(dateTampon('2026-12-17T08:15:00+01:00', { maintenant: MAINTENANT }), 'Hier');
+  egal(dateTampon('2026-12-15T14:23:00+01:00', { maintenant: MAINTENANT }), 'Mar. 15 déc.');
+  egal(dateTampon('pas une date', { maintenant: MAINTENANT }), '');
   egal(dateCarte('2026-12-17', { maintenant: MAINTENANT }), 'Hier', 'date seule');
   egal(dateCarte('2026-12-15', { maintenant: MAINTENANT, avecHeure: true }), 'Mar. 15 déc.', 'date seule, pas d’heure');
   egal(dateCarte('n’importe quoi', { maintenant: MAINTENANT }), '');
@@ -153,7 +158,7 @@ await test('Géopolitique avec fil : compteurs des onglets, article ancien daté
   const cartes = [...page.querySelectorAll('.carte-article')];
   egal(cartes.map((c) => c.getAttribute('href')), ['#/article/m-europe-neuf', '#/article/m-europe-ancien']);
   egal(cartes.map((c) => !!c.querySelector('.badge-nouveau')), [true, false]);
-  const date = cartes[1].querySelector('.carte-date');
+  const date = cartes[1].querySelector('.tampon-date');
   egal(date.getAttribute('datetime'), ANCIEN.publie_le);
   if (!/^[A-Z][a-z]{2}\. \d/.test(espaces(date.textContent))) throw new Error('date de carte inattendue : ' + date.textContent);
 });

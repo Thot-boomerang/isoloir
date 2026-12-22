@@ -1,5 +1,5 @@
 // Briques d'interface partagées entre les écrans.
-import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCourte, dateCarte, dateDuJour, misAJour, liste, RUBRIQUES } from './outils.js';
+import { h, icone, couleurSure, texteSur, initiales, vignette, dateHeure, dateCourte, dateTampon, dateDuJour, misAJour, liste, RUBRIQUES } from './outils.js';
 import { imageArticle } from './image-article.js';
 import { lienReglages } from './notifications.js';
 
@@ -63,17 +63,16 @@ export function carteArticle(a, { candidatsParId, dossiersParId, image = false }
   const rub = RUBRIQUES[a.rubrique] ? a.rubrique : 'neutre';
   const nbSources = liste(a.sources).length;
   const dossiers = liste(a.dossiers).map((id) => dossiersParId && dossiersParId.get(id)).filter(Boolean);
-  const quand = dateCarte(a.publie_le);
+  const tampon = dateTampon(a.publie_le);
   return h('a', { class: `carte-article rub-${rub}` + (a.importance === 1 ? ' majeur' : ''), href: `#/article/${a.id}` },
-    h('p', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu', a.nouveau === true ? h('span', { class: 'badge-nouveau' }, 'Nouveau') : null),
+    h('p', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu', a.nouveau === true ? h('span', { class: 'badge-nouveau' }, 'Nouveau') : null,
+      // Tampon de date en haut à droite (22/12/2026) : on voit d'un coup d'œil de quand date l'article.
+      tampon ? h('time', { class: 'tampon-date', datetime: a.publie_le, 'aria-label': `Publié : ${tampon}` }, tampon) : null),
     h('h3', { class: 'carte-titre' }, a.titre || 'Sans titre'),
     image ? imageArticle(a, { dansCarte: true }) : null,
     a.chapo ? h('p', { class: 'carte-chapo' }, a.chapo) : null,
     dossiers.length ? h('p', { class: 'carte-fiches' }, 'Fiche : ', dossiers.map((d, i) => [i ? ', ' : '', d.titre])) : null,
-    h('p', { class: 'carte-meta' },
-      quand ? h('time', { class: 'carte-date', datetime: a.publie_le }, quand) : null,
-      quand && nbSources ? h('span', { class: 'carte-sep', 'aria-hidden': 'true' }, ' · ') : null,
-      nbSources ? `${nbSources} source${nbSources > 1 ? 's' : ''}` : null));
+    nbSources ? h('p', { class: 'carte-meta' }, `${nbSources} source${nbSources > 1 ? 's' : ''}`) : null);
 }
 
 export function chargement() {

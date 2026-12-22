@@ -51,7 +51,7 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
   const groupes = lireLiees({ ...index, candidats }); // candidatures liées (« un seul des deux sera candidat »)
   const dossiersParId = new Map(liste(dossiers.dossiers).map((d) => [d.id, d]));
   const articles = liste(ed.presidentielle).filter((a) => a && a.id);
-  // L'actu en détail : les articles gardés (fil.json, 10 par onglet sur 30 jours), sinon ceux de la dernière édition.
+  // L'actu en détail : les articles gardés (fil.json, les 10 plus récents par onglet), sinon ceux de la dernière édition.
   const onglet = (cle, garde) => D.articlesOnglet(fl, cle, { repli: articles.filter(garde), ed, garde: (a) => liste(ed.presidentielle).includes(a) && garde(a), genereLatest: l && l.genere_le });
   const toutes = onglet('presidentielle', () => true);
 
@@ -160,10 +160,10 @@ function sectionActu({ articles, depuisFil }, parRubrique, dossiersParId) {
   if (articles.length) maj();
   return h('section', { class: 'bloc', id: 'articles' },
     h('h2', { class: 'bloc-titre' }, 'L’actu en détail'),
-    articles.length ? h('p', { class: 'aide' }, depuisFil ? 'Les derniers articles de la présidentielle : les 10 plus récents de chaque rubrique, sur 30 jours.'
+    articles.length ? h('p', { class: 'aide' }, depuisFil ? 'Les derniers articles de la présidentielle : les 10 plus récents de chaque rubrique.'
       : 'Les articles de la présidentielle dans cette édition.') : null,
     articles.length ? [barre, compte, zone]
-      : vide(depuisFil ? 'Pas d’article présidentielle ces 30 derniers jours.' : 'Pas d’article présidentielle dans cette édition.'));
+      : vide(depuisFil ? 'Pas encore d’article présidentielle.' : 'Pas d’article présidentielle dans cette édition.'));
 }
 
 /** Candidats cités dans un article publié depuis la visite précédente (contour jaune). */

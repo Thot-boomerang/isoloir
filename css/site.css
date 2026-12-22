@@ -179,6 +179,8 @@ a.essentiel-lien:active { background: rgba(0, 0, 0, .06); }
 .carte-fiches { margin-top: 8px; font-size: 13px; font-weight: 600; }
 .carte-meta { color: var(--gris); font-size: 12.5px; margin-top: 10px; font-weight: 500; }
 .carte-date { white-space: nowrap; }
+/* Tampon de date en haut à droite des cartes d'articles (22/12/2026). */
+.tampon-date { margin-left: auto; white-space: nowrap; border: 1.5px solid currentColor; border-radius: 6px; padding: 2px 7px; letter-spacing: .6px; transform: rotate(-3deg); }
 .badge-nouveau { color: var(--rt); border: 1.5px solid currentColor; border-radius: 999px; padding: 1px 7px; letter-spacing: .5px; }
 .rub-sondage { --rf: #E8F1FF; --rt: #0B4FB3; }
 .rub-coulisses { --rf: #FFE9DE; --rt: #A3360B; }
@@ -1182,6 +1184,9 @@ a.puce { text-decoration: none; color: inherit; }
     text-align: justify; -webkit-hyphens: auto; hyphens: auto;
   }
 }
+
+/* Alinéa au début de chaque paragraphe du corps des articles (22/12/2026). */
+.texte-article p:not(.md-titre) { text-indent: 1.5em; }
 
 /* ---------- Chargement ---------- */
 .chargement { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--gris); padding: calc(80px + var(--sat)) 16px; font-weight: 500; }

@@ -259,6 +259,11 @@ export function dateCarte(s, { maintenant = new Date(), avecHeure = false } = {}
   return !p.seule && (ecart === 0 || ecart === 1 || avecHeure) ? `${jour} · ${heureCourte(p)}` : jour;
 }
 
+/** Tampon en haut à droite d'une carte (22/12/2026) : le jour seul, « Aujourd’hui », « Hier », « Mar. 15 déc. ». */
+export function dateTampon(s, options) {
+  return dateCarte(s, options).split(' · ')[0];
+}
+
 /** Date du jour pour l'en-tête : « Jeu. 18 déc. » (heure de Paris). */
 export function dateDuJour(maintenant = new Date()) {
   return jourCourt(partiesParis(maintenant.toISOString()));

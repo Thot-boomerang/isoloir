@@ -31,13 +31,13 @@ export async function vueGeopolitique(sous) {
   const dossiers = liste(index.dossiers).filter((d) => d && d.id);
   const dossiersParId = new Map(dossiers.map((d) => [d.id, d]));
   const articlesEd = liste(ed.monde).filter((a) => a && a.id);
-  // Les articles gardés (fil.json, 10 par onglet sur 30 jours), sinon ceux de la dernière édition.
+  // Les articles gardés (fil.json, les 10 plus récents par onglet), sinon ceux de la dernière édition.
   const onglet = (cle, garde) => D.articlesOnglet(fl, cle, {
     repli: articlesEd.filter(garde), ed, garde: (a) => liste(ed.monde).includes(a) && garde(a), genereLatest: l && l.genere_le,
   });
   const tout = onglet('monde', () => true);
   const parRegion = Object.fromEntries(REGIONS.map((r) => [r.id, onglet(`monde/${r.region}`, (a) => regionDe(a) === r.region)]));
-  const periode = tout.depuisFil ? 'ces 30 derniers jours' : 'dans cette édition';
+  const periode = tout.depuisFil ? 'publié jusqu’ici' : 'dans cette édition';
 
   const onglets = [
     { id: 'tout', libelle: 'Tout', href: '#/monde', nb: tout.articles.length },
@@ -83,7 +83,7 @@ export async function vueGeopolitique(sous) {
 function blocArticles(titre, { articles, depuisFil }, dossiersParId, texteVide) {
   return h('section', { class: 'bloc', id: 'articles-monde' },
     h('h2', { class: 'bloc-titre' }, titre),
-    depuisFil && articles.length ? h('p', { class: 'aide' }, 'Les 10 plus récents, sur 30 jours.') : null,
+    depuisFil && articles.length ? h('p', { class: 'aide' }, 'Les 10 plus récents.') : null,
     articles.length ? h('div', { class: 'liste-cartes' }, articles.map((a) => carteArticle(a, { dossiersParId, image: true })))
       : vide(texteVide));
 }
@@ -108,10 +108,10 @@ async function sectionPositif(fl, dossiersParId, ed, l) {
   }
   return h('section', { class: 'bloc', id: 'positif' },
     h('h2', { class: 'bloc-titre' }, 'Bonnes nouvelles'),
-    h('p', { class: 'aide' }, fl ? 'Actualités positives vérifiées et sourcées : les 10 plus récentes, sur 30 jours.'
+    h('p', { class: 'aide' }, fl ? 'Actualités positives vérifiées et sourcées : les 10 plus récentes.'
       : 'Actualités positives vérifiées et sourcées, dans les dernières éditions.'),
     arts.length ? h('div', { class: 'liste-cartes' }, arts.map((a) => carteArticle(a, { dossiersParId, image: true })))
-      : vide(fl ? 'Pas de bonne nouvelle vérifiée ces 30 derniers jours.' : 'Pas de bonne nouvelle vérifiée dans les dernières éditions.'));
+      : vide(fl ? 'Pas encore de bonne nouvelle vérifiée.' : 'Pas de bonne nouvelle vérifiée dans les dernières éditions.'));
 }
 
 function carteDossier(d) {

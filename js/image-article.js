@@ -46,6 +46,8 @@ export function lireImage(a, options) {
         return {
           type: 'photo', src, legende: texte(im.legende, 160), credit: texte(im.credit), licence: texte(im.licence, 40),
           page: typeof im.page === 'string' && /^https:\/\/\S+$/i.test(im.page) ? im.page : null, repli,
+          // Cadrage vertical (contrat, 22/12/2026) : 0 = en haut, 1 = en bas, 0,5 par défaut.
+          cadrage: nombre(im.cadrage) && im.cadrage >= 0 && im.cadrage <= 1 ? im.cadrage : 0.5,
         };
       }
     } else if (im.type === 'carte' && nombre(im.lat) && nombre(im.lon) && Math.abs(im.lat) <= 90 && Math.abs(im.lon) <= 180) {
@@ -69,6 +71,8 @@ export function imageArticle(a, { dansCarte = false, local } = {}) {
     const img = h('img', {
       src: choix.src, alt: choix.legende, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', width: '800', height: '450',
     });
+    // Recadrage en 16:9 autour du point utile : garde la tête d'un portrait au lieu de la couper.
+    img.style.objectPosition = `50% ${Math.round((choix.cadrage ?? 0.5) * 100)}%`;
     // « crédit · licence », la licence d'un seul tenant (« CC BY-SA 2.0 » ne se coupe pas).
     const credit = [choix.credit, choix.credit && choix.licence ? ' · ' : null, choix.licence ? h('span', { class: 'image-licence' }, choix.licence) : null].filter(Boolean);
     const legende = choix.legende || credit.length ? h('figcaption', { class: 'image-legende' },

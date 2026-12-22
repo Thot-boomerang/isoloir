@@ -107,7 +107,7 @@ export function articlesOnglet(fl, cle, { repli = [], ed = null, garde = null, g
 }
 
 /**
- * Cherche un article : la dernière édition, puis le fil (articles gardés 30 jours), puis les éditions récentes
+ * Cherche un article : la dernière édition, puis le fil (les 10 plus récents par onglet), puis les éditions récentes
  * (d'abord celles du même jour). `{ article, edition }` (`edition` null si l'article vient du fil), ou null.
  */
 export async function article(id) {
