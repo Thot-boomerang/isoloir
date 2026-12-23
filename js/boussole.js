@@ -81,12 +81,16 @@ const vu = (x) => (x.groupe ? { ...x.groupe.titulaire, nom: x.groupe.libelle, no
  * État du test, lu dans le navigateur seulement (accueil, onglet Candidats) :
  * `nouveau` (rien), `en-cours` (des réponses, pas de résultat), `fait` (un résultat existe). Avec le nombre de réponses.
  */
+/** Édition du test : à augmenter quand il a assez changé pour inviter tout le monde à le refaire (contrat, « Test renouvelé »). */
+export const EDITION_TEST = 2;
+
 export function etatTest() {
   const p = lire();
   // Seulement les questions du test (les réponses à des questions retirées depuis sont gardées mais ignorées).
   const ids = p ? [...p.ordre, ...(Array.isArray(p.ordreApp) ? p.ordreApp : [])] : [];
   const n = p ? ids.filter((id) => p.reponses[id] && typeof p.reponses[id].option === 'string').length : 0;
-  if (p && (p.fini || p.finiApp)) return { etat: 'fait', n, top: p.resultat && Array.isArray(p.resultat.top) ? p.resultat.top : [], niveau: p.finiApp ? 'approfondi' : 'rapide' };
+  if (p && (p.fini || p.finiApp)) return { etat: 'fait', n, top: p.resultat && Array.isArray(p.resultat.top) ? p.resultat.top : [], niveau: p.finiApp ? 'approfondi' : 'rapide',
+    aRefaire: (Number.isInteger(p.edition) ? p.edition : 1) < EDITION_TEST };
   const repondues = p ? p.ordre.filter((id) => p.reponses[id]).length : 0;
   if (p && repondues) return { etat: 'en-cours', n, repondues, total: p.ordre.length };
   return { etat: 'nouveau', n: 0 };
@@ -125,6 +129,7 @@ function ligneCompteur() {
 export function carteTestAccueil(parId = new Map(), groupes = []) {
   const e = etatTest();
   const fait = e.etat === 'fait';
+  if (fait && e.aRefaire) return carteTestRenouvele();
   // Candidatures liées : un seul nom pour le groupe (« Le Pen ou Bardella (RN) »), même pour un résultat gardé d'avant.
   const noms = fait ? [...new Set(e.top.map((id) => parId.get(id)).filter(Boolean)
     .map((c) => { const g = groupeDe(groupes, c.id); return g ? g.libelle : nomCourt(c); }))] : [];
@@ -142,6 +147,18 @@ export function carteTestAccueil(parId = new Map(), groupes = []) {
       fait ? [h('a', { class: 'btn-quiz', href: '#/boussole' }, 'Revoir mes résultats'), boutonRefaire(() => { location.hash = '#/boussole'; })]
         : h('a', { class: 'btn-quiz', href: '#/boussole' }, e.etat === 'en-cours' ? 'Reprendre le test' : 'Faites le test')));
   return carte;
+}
+
+/** Test fait, mais renouvelé depuis : en haut de l'accueil, « Refaire le test » d'abord. */
+function carteTestRenouvele() {
+  return h('section', { class: 'carte-test', 'aria-labelledby': 'titre-test' },
+    h('span', { class: 'carte-test-icone', 'aria-hidden': 'true' }, icone('boussole', 28)),
+    h('p', { class: 'carte-test-sur' }, 'Le test a changé'),
+    h('h2', { class: 'carte-test-titre', id: 'titre-test' }, NOM_TEST),
+    h('p', { class: 'carte-test-texte' }, 'Le test est plus précis : questions réécrites, plus de positions de candidats connues. Refaites-le, votre résultat peut changer.'),
+    h('div', { class: 'carte-test-actions' },
+      boutonRefaire(() => { location.hash = '#/boussole'; }, 'btn-quiz'),
+      h('a', { class: 'btn-quiz secondaire', href: '#/boussole' }, 'Revoir mes résultats')));
 }
 
 /** Carte d'entrée (page Comparer) : état lu dans le navigateur seulement (pas de téléchargement). */
@@ -428,6 +445,7 @@ function ecranQuestion(ctx, focus) {
     if (!p.reponses[q.id]) return;
     if (derniere) {
       if (app) { p.finiApp = true; p.niveau = 'rapide'; } else p.fini = true;
+      p.edition = EDITION_TEST;
       ecrire(p);
       ecranFin(ctx, app ? 'approfondi' : 'rapide', true);
       return;

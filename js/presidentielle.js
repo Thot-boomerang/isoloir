@@ -102,7 +102,9 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
   } else {
     // 1. Le test (en haut tant qu'il n'est pas fait), 2. les 3 infos du jour, 3. un Debunk ; le test fait passe en bas.
     // Sous le premier bloc, la carte « Grand format de la semaine » s'il y en a un de moins de 7 jours, pas encore ouvert.
-    const fait = etatTest().etat === 'fait';
+    // Test renouvelé depuis (contrat, « Test renouvelé ») : il remonte en haut jusqu'à ce qu'il soit refait.
+    const { etat: etatDuTest, aRefaire } = etatTest();
+    const fait = etatDuTest === 'fait' && !aRefaire;
     const test = carteTestAccueil(parId, groupes);
     corps = [
       aideInstallation(),

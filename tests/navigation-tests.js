@@ -159,11 +159,17 @@ await test('Accueil à 3 blocs : le test en haut (en bas une fois fait), 3 infos
   egal(page.querySelector('details.essentiel'), null, 'le brief est dans l’onglet L’essentiel');
   liensValides(page, 'Accueil');
   // Test fait : il passe en bas et devient « Revoir mes résultats / Refaire le test ».
-  localStorage.setItem('actu.boussole', JSON.stringify({ ordre: ['q'], reponses: { q: { option: 'a' } }, pos: 0, fini: true, resultat: { top: [] } }));
+  localStorage.setItem('actu.boussole', JSON.stringify({ ordre: ['q'], reponses: { q: { option: 'a' } }, pos: 0, fini: true, edition: 2, resultat: { top: [] } }));
   const apres = await P.vueAccueil(ctx);
   const enfants = [...apres.querySelectorAll(':scope > .carte-test, :scope > #infos-jour, :scope > .debunk-accueil')];
   egal(enfants[enfants.length - 1].classList.contains('carte-test'), true, 'le test en bas');
   egal([...apres.querySelectorAll('.carte-test .btn-quiz')].map((b) => b.textContent), ['Revoir mes résultats', 'Refaire le test']);
+  // Résultat d'avant le test renouvelé (sans « edition ») : la carte remonte et invite à le refaire.
+  localStorage.setItem('actu.boussole', JSON.stringify({ ordre: ['q'], reponses: { q: { option: 'a' } }, pos: 0, fini: true, resultat: { top: [] } }));
+  const vieux = await P.vueAccueil(ctx);
+  const ordre = [...vieux.querySelectorAll(':scope > .carte-test, :scope > #infos-jour')];
+  egal(ordre[0].classList.contains('carte-test'), true, 'le test renouvelé en haut');
+  egal([...vieux.querySelectorAll('.carte-test .btn-quiz')].map((b) => b.textContent), ['Refaire le test', 'Revoir mes résultats']);
   localStorage.removeItem('actu.boussole');
 });
 
