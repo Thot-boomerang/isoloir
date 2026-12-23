@@ -11,6 +11,26 @@ export const ONGLETS = Object.freeze([
 ]);
 
 /**
+ * Raccourcis de la barre de gauche (ordinateur seulement, 1000 px et plus) : les écrans qui, sur téléphone, s'ouvrent
+ * depuis les onglets. `routes` : les noms de ROUTES qui allument le raccourci.
+ */
+export const RACCOURCIS = Object.freeze([
+  { titre: 'Choisir', liens: [
+    { libelle: 'Faire le test', href: '#/boussole', icone: 'boussole', routes: ['boussole', 'boussole-comment', 'boussole-autre', 'boussole-detail'] },
+    { libelle: 'Comparer', href: '#/comparateur', icone: 'comparer', routes: ['comparateur', 'comparateur-theme', 'duel'] },
+    { libelle: 'Sondages', href: '#/sondages', icone: 'cases', routes: ['sondages', 'guide-sondages'] },
+    { libelle: 'Échiquier politique', href: '#/echiquier', icone: 'echiquier', routes: ['echiquier'] },
+    { libelle: 'Casseroles', href: '#/casseroles', icone: 'casserole', routes: ['casseroles'] },
+    { libelle: 'Mes candidats', href: '#/mes-candidats', icone: 'etoile', routes: ['mes-candidats'] },
+  ] },
+  { titre: 'Comprendre', liens: [
+    { libelle: 'Quiz', href: '#/quiz', icone: 'question', routes: ['quiz', 'quiz-semaine', 'quiz-libre'] },
+    { libelle: 'Calendrier', href: '#/agenda', icone: 'calendrier', routes: ['agenda'] },
+    { libelle: 'Lexique', href: '#/lexique', icone: 'livre', routes: ['lexique'] },
+  ] },
+]);
+
+/**
  * Anciennes adresses (site à 3 onglets, jusqu'à la v19) → nouvelle adresse. Liens partagés, favoris, QR code et
  * notifications du site continuent de marcher : l'adresse est remplacée sans ajouter d'entrée à l'historique.
  * `#/`, `#/candidats`, `#/actu`, `#/verifications` et les pages de détail n'ont pas changé d'adresse.

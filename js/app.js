@@ -3,7 +3,7 @@ import { h, icone, idValide } from './outils.js';
 import { etat, viderMemoire } from './donnees.js';
 import { chargement, messageErreur } from './composants.js';
 import { vueAccueil, vueCandidats, vueEssentiel } from './presidentielle.js';
-import { ONGLETS, redirection, trouverRoute, statDe, cheminDe, memeOnglet } from './navigation.js';
+import { ONGLETS, RACCOURCIS, redirection, trouverRoute, statDe, cheminDe, memeOnglet } from './navigation.js';
 import { vueSondages, vueGuideSondages } from './sondages.js';
 import { vueCandidat } from './candidat.js';
 import { vueArticle } from './article.js';
@@ -95,6 +95,24 @@ document.getElementById('onglets').replaceChildren(...ONGLETS.map((o) => {
   return liensOnglets[o.id];
 }));
 
+// Barre de gauche (ordinateur) : raccourcis vers les écrans ouverts depuis les onglets. Cachée sur téléphone (css/site.css).
+const liensRaccourcis = [];
+const zoneRaccourcis = document.getElementById('raccourcis');
+if (zoneRaccourcis) {
+  zoneRaccourcis.replaceChildren(...RACCOURCIS.map((g) => h('div', { class: 'raccourcis-groupe' },
+    h('p', { class: 'raccourcis-titre' }, g.titre),
+    g.liens.map((l) => {
+      const a = h('a', { class: 'raccourci', href: l.href }, icone(l.icone, 18), h('span', null, l.libelle));
+      liensRaccourcis.push([a, l.routes]);
+      return a;
+    }))));
+}
+function marquerRaccourci(nom) {
+  for (const [a, routes] of liensRaccourcis) {
+    if (routes.includes(nom)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+}
+
 // Pastille « Nouveau » de l'onglet Debunk : la dernière vérification n'a pas encore été vue (localStorage).
 async function majPastilleVraiFaux() {
   const verifs = await donnees.verificationsLues();
@@ -133,6 +151,7 @@ async function afficher() {
   const route = trouvee && trouvee.route;
   const params = trouvee ? trouvee.params : [];
   const n = ++jeton;
+  marquerRaccourci(route ? route.nom : '');
   if (!route || params.some((x) => x !== undefined && x !== null && !idValide(x))) {
     marquerOnglet('accueil');
     vue.replaceChildren(messageErreur(new Error('absent')));

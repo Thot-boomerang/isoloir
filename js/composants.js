@@ -23,7 +23,7 @@ export function barreRetour(titre, ongletParDefaut, sombre = false) {
 /** En-tête coloré des onglets. `edition` : la date du jour bien lisible, et en petit l'heure de la dernière édition. */
 export function enTete({ surtitre, titre, edition, sombre }) {
   return h('header', { class: 'entete' + (sombre ? ' sombre' : '') },
-    h('p', { class: 'entete-marque' }, h('span', { class: 'logo-point', 'aria-hidden': 'true' }), h('span', { class: 'entete-nom' }, 'Isoloir'), surtitre ? h('span', { class: 'entete-sur' }, ' · ', surtitre) : null, lienReglages()),
+    h('p', { class: 'entete-marque' }, h('span', { class: 'logo-point', 'aria-hidden': 'true' }), h('span', { class: 'entete-nom' }, 'Isoloir'), surtitre ? h('span', { class: 'entete-sur' }, h('span', null, ' · '), surtitre) : null, lienReglages()),
     h('h1', { class: 'entete-titre' }, titre),
     edition !== undefined ? dateEdition(edition) : null);
 }

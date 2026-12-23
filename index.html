@@ -38,13 +38,18 @@
   <link rel="stylesheet" href="css/site.css">
   <script type="module" src="js/app.js"></script>
 </head>
-<body>
+<body class="site">
   <p id="bandeau" class="bandeau" role="status" hidden></p>
   <p id="bandeau-integre" class="bandeau-integre" hidden></p>
   <main id="vue" tabindex="-1">
     <noscript><p class="vide">Ce site a besoin de JavaScript pour afficher les éditions.</p></noscript>
   </main>
-  <p id="mention-web" class="mention-web" hidden><a href="installer/">Version web · aussi sur Android et iPhone</a></p>
-  <nav id="onglets" class="onglets" aria-label="Onglets"></nav>
+  <!-- Téléphone : seule la barre du bas (#onglets) compte. Ordinateur (1000 px et plus) : tout ce bloc devient la barre de gauche. -->
+  <div id="lateral" class="lateral">
+    <a class="lat-marque" href="#/" aria-label="Isoloir, accueil"><img src="icones/icone-192.png" alt="" width="44" height="44"><span>Isoloir</span></a>
+    <nav id="onglets" class="onglets" aria-label="Onglets"></nav>
+    <nav id="raccourcis" class="raccourcis" aria-label="Raccourcis"></nav>
+    <p id="mention-web" class="mention-web" hidden><a href="installer/">Version web · aussi sur Android et iPhone</a></p>
+  </div>
 </body>
 </html>

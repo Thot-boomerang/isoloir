@@ -72,7 +72,7 @@ export async function vueGeopolitique(sous) {
     corps = await sectionPositif(fl, dossiersParId, ed, l);
   }
 
-  return h('div', { class: 'page' },
+  return h('div', { class: 'page page-monde' },
     enTete({ surtitre: 'Diplomatie et géopolitique', titre: 'Monde', edition: ed, sombre: true }),
     sousOnglets(onglets, choix, { sombre: true, label: 'Continents' }),
     choix === 'tout' ? aideInstallation() : null,

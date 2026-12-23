@@ -173,6 +173,15 @@ await test('Accueil à 3 blocs : le test en haut (en bas une fois fait), 3 infos
   localStorage.removeItem('actu.boussole');
 });
 
+await test('À la une (ordinateur) : le plus important des dernières 24 h, puis le plus récent ; la photo passe devant pour le monde', async () => {
+  const { choisirUne } = await import('../js/presidentielle.js');
+  const a = (id, publie_le, importance, image) => ({ id, titre: id, publie_le, importance, rubrique: 'monde', image });
+  const photo = { type: 'photo', url: 'https://raw.githubusercontent.com/x/y/main/images/z.jpg' };
+  const l = [a('recent', '2026-12-23T10:00:00+01:00', 2), a('majeur', '2026-12-22T17:00:00+01:00', 1), a('majeur-vieux', '2026-12-20T10:00:00+01:00', 1),
+    a('photo', '2026-12-23T08:00:00+01:00', 3, photo)];
+  egal([choisirUne(l).id, choisirUne(l, { avecPhoto: true }).id, choisirUne([])], ['majeur', 'photo', null]);
+});
+
 await test('Rien ne disparaît : ce qui a quitté l’accueil est dans un autre onglet', async () => {
   const cand = await P.vueCandidats(ctx);
   vrai(cand.querySelector('a.gros-bouton[href="#/comparateur"]'), 'Comparer (Candidats)');

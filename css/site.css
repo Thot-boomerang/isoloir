@@ -23,6 +23,7 @@
   --corps: 'Inter', system-ui, -apple-system, sans-serif;
   --nav-h: 64px;
   --largeur: 720px;
+  --vue: 100vw; /* largeur laissée au contenu : moins la barre de gauche sur ordinateur */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
@@ -1440,6 +1441,9 @@ body[data-onglet="monde"] .onglet[aria-current="page"] .onglet-icone { backgroun
 .fenetre-qr img { display: block; width: 240px; height: 240px; margin: 14px auto 8px; image-rendering: pixelated; }
 .fenetre-qr-lien { font-size: 12.5px !important; word-break: break-all; }
 .btn-fermer-qr { min-height: 48px; padding: 0 20px; border: 0; background: none; color: var(--primaire); font: 600 15px/1 var(--corps); cursor: pointer; }
+/* La barre de gauche n'existe que sur ordinateur (fin de ce fichier). */
+.lateral { display: contents; }
+.lat-marque, .raccourcis, .a-la-une { display: none; }
 .mention-web { text-align: center; margin: 4px 0 18px; font-size: 12.5px; }
 .mention-web a { color: var(--gris); text-decoration: none; padding: 10px 8px; display: inline-block; }
 .mention-web a:hover { color: var(--primaire); text-decoration: underline; }
@@ -1644,11 +1648,11 @@ body[data-onglet="monde"] .onglet[aria-current="page"] .onglet-icone { backgroun
   /* Grand écran : les en-têtes et la barre du haut occupent toute la largeur, le texte reste centré. */
   html { overflow-x: clip; }
   .entete, .entete-fiche, .entete-article, .entete-dossier, .entete-verif, .barre-retour, .sous-onglets, .segments {
-    margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw);
-    padding-left: calc(50vw - (var(--largeur) / 2) + 20px); padding-right: calc(50vw - (var(--largeur) / 2) + 20px);
+    margin-left: calc(50% - var(--vue) / 2); margin-right: calc(50% - var(--vue) / 2);
+    padding-left: calc(var(--vue) / 2 - (var(--largeur) / 2) + 20px); padding-right: calc(var(--vue) / 2 - (var(--largeur) / 2) + 20px);
   }
-  .barre-retour { padding-left: calc(50vw - (var(--largeur) / 2) + 4px); }
-  .sous-onglets { padding-left: calc(50vw - (var(--largeur) / 2) + 6px); padding-right: calc(50vw - (var(--largeur) / 2) + 6px); }
+  .barre-retour { padding-left: calc(var(--vue) / 2 - (var(--largeur) / 2) + 4px); }
+  .sous-onglets { padding-left: calc(var(--vue) / 2 - (var(--largeur) / 2) + 6px); padding-right: calc(var(--vue) / 2 - (var(--largeur) / 2) + 6px); }
   .entete, .entete-fiche, .entete-article, .entete-dossier, .entete-verif { border-radius: 0 0 32px 32px; }
   .entete-titre { font-size: 38px; }
   .titre-article { font-size: 32px; }
@@ -2175,4 +2179,188 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
   .story[open] { flex-direction: row; align-items: center; }
   .story-zone { height: 100%; padding: 12px 0 12px calc(16px + var(--sal)); }
   .story-bas { flex: 1.4; padding-right: calc(66px + var(--sar)); }
+}
+
+/* ==========================================================================================================
+   Version ordinateur (23/12/2026) : barre d'onglets à gauche, pages sur toute la largeur, plusieurs colonnes.
+   Seulement sur le site (`body.site`), à partir de 1000 px : le téléphone et la tablette ne changent pas.
+   ========================================================================================================== */
+@media (min-width: 1000px) {
+  .site {
+    --barre: 244px; --nav-h: 0px; --vue: calc(100vw - var(--barre)); --marge: 36px;
+    --largeur: min(calc(var(--vue) - 2 * var(--marge)), 1760px);
+    padding-left: var(--barre); padding-bottom: 32px; background: #F4F6FA; font-size: 16px;
+  }
+  .site .contenu { padding-left: 0; padding-right: 0; }
+  .site .page > .bloc, .site .page > .puces-ancres, .site .page > .essentiel, .site .page > .aide-installation, .site .page > .carte-quiz,
+  .site .page > .carte-entree, .site .page > .carte-notif, .site .page > .carte-compte, .site .page > .lien-mes-candidats, .site .page > .carte-vraifaux { margin-left: 0; margin-right: 0; }
+
+  html:has(> .site) { background: #F4F6FA; }
+
+  /* Barre de gauche */
+  .lateral {
+    position: fixed; z-index: 35; left: 0; top: 0; bottom: 0; width: var(--barre); display: flex; flex-direction: column; gap: 4px;
+    padding: 20px 14px 14px; background: var(--primaire); color: #fff; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #45587F transparent;
+  }
+  .lat-marque { display: flex; align-items: center; gap: 12px; padding: 4px 8px 18px; color: #fff; text-decoration: none; font: 800 27px/1 var(--titre); letter-spacing: -.6px; }
+  .lat-marque img { width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+  .site .onglets { position: static; flex: none; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .site .onglet { flex: none; max-width: none; min-height: 46px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px; border-radius: 12px; color: #DCE3F2; font: 600 16px/1.2 var(--corps); }
+  .site .onglet-icone { width: 24px; height: 24px; border-radius: 0; background: none; position: static; }
+  .site .onglet:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+  .site .onglet[aria-current="page"], .site[data-onglet="monde"] .onglet[aria-current="page"] { background: var(--or); color: var(--primaire); }
+  .site .onglet[aria-current="page"] .onglet-icone, .site[data-onglet="monde"] .onglet[aria-current="page"] .onglet-icone { background: none; color: inherit; }
+  .site .onglet { position: relative; }
+  .site .onglet-nouveau { top: 50%; left: auto; right: 10px; transform: translateY(-50%); border: 0; padding: 3px 7px; font-size: 10px; }
+  .raccourcis { display: grid; gap: 14px; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .14); }
+  .raccourcis-groupe { display: grid; gap: 1px; }
+  .raccourcis-titre { padding: 0 12px 5px; font: 700 11.5px/1.3 var(--corps); letter-spacing: 1px; text-transform: uppercase; color: #A9B6D3; }
+  .raccourci { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px 0 15px; border-radius: 10px; color: #DCE3F2; text-decoration: none; font: 500 14.5px/1.2 var(--corps); }
+  .raccourci:hover { background: rgba(255, 255, 255, .09); color: #fff; }
+  .raccourci[aria-current="page"] { background: rgba(255, 255, 255, .15); color: #fff; font-weight: 700; }
+  .lateral :focus-visible { box-shadow: none; outline-offset: -3px; }
+  .lateral .mention-web { margin: auto 0 0; padding-top: 14px; text-align: left; font-size: 12.5px; line-height: 1.4; }
+  .lateral .mention-web a { color: #A9B6D3; padding: 8px 12px; }
+  .lateral .mention-web a:hover { color: #fff; }
+
+  /* En-têtes : une bande basse sur toute la largeur, titre à gauche et date à droite */
+  .site .entete, .site .entete-fiche, .site .entete-article, .site .entete-dossier, .site .entete-verif, .site .barre-retour, .site .sous-onglets, .site .segments {
+    padding-left: calc((var(--vue) - var(--largeur)) / 2); padding-right: calc((var(--vue) - var(--largeur)) / 2);
+  }
+  .site .entete, .site .entete-fiche, .site .entete-article, .site .entete-dossier, .site .entete-verif { border-radius: 0; }
+  .site .entete { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 24px; padding-top: 24px; padding-bottom: 24px; margin-bottom: 28px; }
+  .site .entete-marque { grid-column: 1 / -1; }
+  .site .entete-marque .logo-point, .site .entete-marque .entete-nom, .site .entete-sur > span { display: none; } /* le nom est déjà dans la barre de gauche */
+  .site .entete-titre { margin: 6px 0 0; font-size: 44px; }
+  .site .entete-date { text-align: right; }
+  .site .entete + .sous-onglets { margin-top: -28px; margin-bottom: 28px; }
+  .site .sous-onglets-rail { padding: 0; gap: 8px; }
+  .site .sous-onglet { min-height: 54px; font-size: 16px; }
+  .site .sous-onglet:first-child { margin-left: -10px; }
+  .site .sous-onglet:hover { color: var(--primaire); }
+  .site .sous-onglets.sombre .sous-onglet:hover { color: #fff; }
+  .site .bloc { margin-top: 36px; }
+  .site .page > .entete + .bloc, .site .page > .sous-onglets + .bloc { margin-top: 0; }
+  .site .bloc-titre { font-size: 27px; margin-bottom: 16px; }
+
+  /* Listes d'articles : autant de colonnes que la place le permet */
+  .site .liste-cartes { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+  .site .carte-article { padding: 20px; transition: transform .15s, box-shadow .15s; }
+  .site .carte-article:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(20, 30, 60, .16); }
+  .site .grille-fiches { gap: 14px; }
+  .site .carte-chapo { font-size: 15px; }
+
+  /* Accueil : le test en bandeau, puis les infos du jour à gauche et le Debunk à droite */
+  .site .page-accueil { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-auto-flow: row dense; column-gap: 32px; align-items: start; }
+  .site .page-accueil > * { grid-column: 1 / -1; }
+  .site .page-accueil > .infos-jour { grid-column: 1; margin-top: 0; }
+  .site .page-accueil > .debunk-accueil { grid-column: 2; margin-top: 0; }
+  .site .page-accueil .liste-cartes { grid-template-columns: minmax(0, 1fr); }
+  .site .carte-test { margin: 0 0 32px; padding: 30px 34px; grid-template-columns: 72px minmax(0, 1fr) minmax(220px, 300px); column-gap: 26px; align-items: center; gap: 6px 26px; }
+  .site .page-accueil > .carte-test.fait { margin-top: 32px; }
+  .site .carte-test > * { grid-column: 2; }
+  .site .carte-test > .carte-test-icone { grid-column: 1; grid-row: 1 / span 6; width: 72px; height: 72px; }
+  .site .carte-test > .carte-test-icone .icone { width: 38px; height: 38px; }
+  .site .carte-test > .carte-test-actions { grid-column: 3; grid-row: 1 / span 6; margin: 0; }
+  .site .carte-test-titre { font-size: 34px; }
+  .site .carte-test-texte { font-size: 16px; }
+  /* À la une : l'article monde avec sa photo, l'article politique à côté */
+  .site .a-la-une { display: block; margin: 0 0 36px; }
+  .une-grille { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+  .a-la-une.seule .une-grille { grid-template-columns: minmax(0, 1fr); }
+  .une-carte { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; text-decoration: none; color: var(--rt); background: var(--rf); transition: transform .15s, box-shadow .15s; }
+  .une-carte:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(20, 30, 60, .16); }
+  .une-carte .image-article { margin: 0; }
+  .une-monde { flex-direction: row; }
+  .une-monde .image-article { flex: 0 0 54%; display: flex; flex-direction: column; }
+  .une-carte .image-cadre { flex: 1; aspect-ratio: auto; min-height: 270px; border-radius: 0; }
+  .une-carte .image-legende { padding: 8px 14px 12px; }
+  .une-texte { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 18px 24px 20px; }
+  .une-politique .une-texte { padding-top: 24px; }
+  .une-date { font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 13px; }
+  .une-titre { font: 800 27px/1.18 var(--titre); letter-spacing: -.4px; color: #111; text-wrap: balance; }
+  .une-carte.rub-monde .une-titre { color: #fff; }
+  .une-chapo { font-size: 16px; line-height: 1.5; color: #222; }
+  .une-carte.rub-monde .une-chapo { color: #d6d6d6; }
+  .une-lire { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 6px; font-weight: 700; font-size: 15px; }
+  .site .info-jour { min-height: 68px; }
+  .site .info-jour-texte { font-size: 18px; }
+
+  /* Candidats : raccourcis côte à côte, puis les visages en grand */
+  .site .candidats-reste:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 0 16px; }
+  .site .candidats-reste > * { grid-column: 1 / -1; }
+  .site .candidats-reste > .lien-echiquier { grid-column: span 1; }
+  .site .recherche-haut { margin-bottom: 20px; }
+  .site .gros-boutons { gap: 16px; }
+  .site .gros-bouton { padding: 22px; }
+  .site .grille-bulles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 22px 8px; }
+  .site .grille-bulles .bulle:not(.mini):not(.petite) .bulle-rond { width: 78px; height: 78px; }
+  .site .grille-bulles .bulle:not(.mini):not(.petite) .bulle-nom { font-size: 14px; max-width: 112px; }
+  .site .carte-alerte-texte { flex: 1; }
+
+  /* Listes et fiches en deux colonnes */
+  .site .casseroles-liste, .site .hemi-liste, .site .lexique-liste, .site .themes, .site .lignes-cand, .site .casseroles { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; align-items: start; }
+  .site .themes, .site .lexique-liste, .site .casseroles { column-gap: 16px; row-gap: 16px; align-items: stretch; }
+  .site .hemi-liste { display: grid; }
+  .site .casseroles-liste li, .site .hemi-liste li { border-top: 0; border-bottom: 1px solid var(--sep); }
+  .site .lexique-terme, .site .evenement { background: #fff; }
+  .site .lexique-terme, .site .theme-carte { align-content: start; }
+  .site .btn-comparer { max-width: 420px; }
+  .site .hemi-grand { max-width: 940px; }
+
+  .site .page-large { --largeur: min(calc(var(--vue) - 2 * var(--marge)), 1760px); }
+  .site .comp-barre { background: rgba(244, 246, 250, .97); }
+  .site .page-large .comp-theme-questions, .site .comp-theme-questions { gap: 20px; }
+
+  /* Écrans à lire ou à remplir : une colonne confortable, centrée */
+  .site .page-boussole, .site .page-quiz, .site .page-notifs { --largeur: min(calc(var(--vue) - 2 * var(--marge)), 900px); }
+  .site .fiche-dossier, .site .page-agenda, .site .page-verif { --largeur: min(calc(var(--vue) - 2 * var(--marge)), 980px); }
+  .site .page-gf { --largeur: min(calc(var(--vue) - 2 * var(--marge)), 712px); }
+  .site .fiche-candidat { --largeur: min(calc(var(--vue) - 2 * var(--marge)), 1180px); }
+  .site .bouss-question { font-size: 32px; }
+  .site .bouss-options { gap: 12px; margin-top: 22px; }
+  .site .bouss-option { font-size: 17px; }
+  .site .bouss-option:not([aria-pressed="true"]):hover { border-color: #4A2BB8; }
+  .site .quiz-suite { left: var(--barre); }
+  .site .bandeau { left: calc(var(--barre) + 16px); }
+  .site .entete-fiche { padding-top: 28px; padding-bottom: 28px; }
+  .site .btn-plein, .site .contenu > .btn-quiz { max-width: 420px; }
+
+  /* Article : le texte à gauche, les candidats et les sources à droite */
+  .site .page-article { --largeur: min(calc(var(--vue) - 2 * var(--marge)), 1180px); }
+  .site .page-article .titre-article { font-size: 40px; text-wrap: balance; }
+  .site .page-article .entete-article .image-cadre { aspect-ratio: 5 / 2; }
+  .site .page-article .chapo { font-size: 19px; }
+  .site .page-article .contenu { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 56px; align-items: start; }
+  .site .page-article .contenu > * { grid-column: 1; }
+  .site .page-article .article-cote { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 76px; }
+  .site .page-article .article-cote > .bloc:first-child { margin-top: 20px; }
+  .site .page-article .article-texte { font-size: 17.5px; line-height: 1.65; }
+}
+/* Petite fenêtre d'ordinateur : le bouton du test passe sous le texte, les sous-onglets se serrent */
+@media (min-width: 1000px) and (max-width: 1239px) {
+  .site .carte-test { grid-template-columns: 72px minmax(0, 1fr); }
+  .une-grille { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  .une-monde { flex-direction: column; }
+  .une-monde .image-article { flex: none; }
+  .une-carte .image-cadre { flex: none; min-height: 0; aspect-ratio: 16 / 9; }
+  .site .carte-test > .carte-test-actions { grid-column: 2; grid-row: auto; max-width: 320px; margin-top: 8px; }
+  .site .sous-onglets-rail { gap: 0; }
+  .site .sous-onglet { font-size: 14px; gap: 5px; padding-left: 6px; padding-right: 6px; }
+  .site .sous-onglet:first-child { margin-left: -6px; }
+}
+/* Grand écran : trois colonnes pour les listes les plus longues, raccourcis des candidats sur une ligne */
+@media (min-width: 1360px) {
+  .site .candidats-reste:not([hidden]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1700px) {
+  .site .casseroles-liste, .site .hemi-liste, .site .lexique-liste { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Écran d'ordinateur peu haut : la barre de gauche se resserre pour tenir sans défiler */
+@media (min-width: 1000px) and (max-height: 820px) {
+  .lateral { padding-top: 12px; }
+  .lat-marque { padding-bottom: 8px; }
+  .site .onglet { min-height: 40px; }
+  .raccourcis { gap: 8px; margin-top: 8px; padding-top: 10px; }
+  .raccourci { min-height: 31px; }
 }

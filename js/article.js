@@ -55,7 +55,7 @@ export async function vueArticle({ id }) {
 
   return {
     onglet: monde ? 'monde' : 'accueil',
-    noeud: h('div', { class: 'page' },
+    noeud: h('div', { class: 'page page-article' + (monde ? ' page-article-monde' : '') },
       barreRetour(monde ? 'Monde' : 'Présidentielle', monde ? 'monde' : 'accueil', monde),
       h('header', { class: `entete-article rub-${rub}` },
         h('p', { class: 'etiquette' }, RUBRIQUES[a.rubrique] || 'Actu'),
@@ -67,12 +67,13 @@ export async function vueArticle({ id }) {
         h('div', { class: 'actions-page' }, boutonEcouter(() => texteAEcouter(a)), boutonPartager('article', a.id, a.titre,
           { story: storyDe('article', a.id, a, { genre: monde ? 'monde' : 'presidentielle', index }) })),
         liensFiches(a, dossiers),
-        texte,
+        h('div', { class: 'article-texte' }, texte,
         comprendre,
         citations.length ? h('div', { class: 'citations' }, citations.map((c) => h('figure', { class: 'citation' },
           h('blockquote', null, '« ', c.texte, ' »'),
-          h('figcaption', null, c.auteur ? `— ${c.auteur}` : null, c.source ? source(c.source) : null)))) : null,
-        candidatsCites(a, index),
-        liste(a.sources).length ? h('section', { class: 'bloc' }, h('h2', { class: 'bloc-titre' }, 'Sources'), listeSources(a.sources)) : null)),
+          h('figcaption', null, c.auteur ? `— ${c.auteur}` : null, c.source ? source(c.source) : null)))) : null),
+        // Sur ordinateur : colonne de droite, à côté du texte.
+        h('div', { class: 'article-cote' }, candidatsCites(a, index),
+          liste(a.sources).length ? h('section', { class: 'bloc' }, h('h2', { class: 'bloc-titre' }, 'Sources'), listeSources(a.sources)) : null))),
   };
 }

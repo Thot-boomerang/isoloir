@@ -19,6 +19,9 @@ Test local avec les exemples du dépôt : depuis la racine du dépôt de code,
 
 ## Navigation
 
+**Ordinateur (v40, 1000 px et plus)** : `#lateral` (index.html) devient une barre à gauche avec les onglets et les raccourcis
+(`RACCOURCIS`, js/navigation.js) ; styles à la fin de `css/site.css`, sous `body.site`. Règles : docs/design.md.
+
 Barre du bas à 5 onglets, comme l'app 1.12 (lot 44) : **Accueil** `#/`, **Candidats** `#/candidats`, **Monde** `#/monde`,
 **L'essentiel** `#/essentiel`, **Debunk** `#/verifications` (« Vrai/Faux » jusqu'au lot 47 ; la statistique garde l'id `verifications`). Onglets, routes et anciennes adresses : `js/navigation.js`
 (sans dépendance ; `js/app.js` n'y ajoute que la vue de chaque route). Icônes au trait de l'app (`accueil`, `candidats`,

@@ -16,6 +16,7 @@ import { lienMesCandidats, celluleBulle } from './suivi.js';
 import { soulignerPage } from './glossaire.js';
 import { boutonEcouter, texteLisible } from './ecouter.js';
 import { lireLiees, placerRemplacants } from './liees.js';
+import { imageArticle, lireImage } from './image-article.js';
 import { carteGrandFormatAccueil, ongletsEssentiel } from './grand-format.js';
 
 // Filtres gardés pendant la visite.
@@ -106,9 +107,11 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     const { etat: etatDuTest, aRefaire } = etatTest();
     const fait = etatDuTest === 'fait' && !aRefaire;
     const test = carteTestAccueil(parId, groupes);
+    const monde = D.articlesOnglet(fl, 'monde', { repli: liste(ed.monde), ed, garde: (a) => liste(ed.monde).includes(a), genereLatest: l && l.genere_le });
+    const une = blocALaUne(choisirUne(monde.articles, { avecPhoto: true }), choisirUne(toutes.articles));
     corps = [
       aideInstallation(),
-      ...(fait ? [blocInfosDuJour(ed, articles), grandFormat] : [test, grandFormat, blocInfosDuJour(ed, articles)]),
+      ...(fait ? [une, blocInfosDuJour(ed, articles), grandFormat] : [test, une, grandFormat, blocInfosDuJour(ed, articles)]),
       vraiFaux,
       fait ? test : null,
     ];
@@ -119,6 +122,43 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     enTete({ surtitre: sous === 'essentiel' ? 'La dernière édition' : 'Présidentielle 2027', titre: titres[sous], edition: ed }),
     sous === 'essentiel' ? ongletsEssentiel(grandsFormats, 'essentiel') : null,
     corps);
+}
+
+const JOUR_MS = 24 * 3600 * 1000;
+
+/**
+ * L'article à la une d'une liste : parmi ceux des 24 dernières heures (comptées depuis le plus récent), le plus important
+ * (`importance` du contrat, 1 = majeur), puis le plus récent. Même règle pour tous les candidats. `avecPhoto` : un article
+ * avec photo passe avant un article sans. Null si la liste est vide.
+ */
+export function choisirUne(articles, { avecPhoto = false } = {}) {
+  const date = (a) => Date.parse(a.publie_le) || 0;
+  const l = liste(articles).filter((a) => a && a.id && a.titre);
+  const dernier = Math.max(0, ...l.map(date));
+  const photo = (a) => { const im = avecPhoto ? lireImage(a) : null; return im && im.type === 'photo' ? 0 : 1; };
+  const rang = (a) => (Number.isInteger(a.importance) ? a.importance : 3);
+  return l.filter((a) => date(a) >= dernier - JOUR_MS)
+    .sort((x, y) => photo(x) - photo(y) || rang(x) - rang(y) || date(y) - date(x))[0] || null;
+}
+
+/**
+ * « À la une » : un article monde avec sa photo, un article de la présidentielle à côté. Ordinateur seulement
+ * (cachée sous 1000 px par css/site.css : l'accueil du téléphone reste à 3 blocs, et la photo n'y est pas chargée).
+ */
+function blocALaUne(monde, politique) {
+  if (!monde && !politique) return null;
+  const carte = (a, nom, image) => h('a', { class: `une-carte ${image ? 'une-monde' : 'une-politique'} rub-${RUBRIQUES[a.rubrique] ? a.rubrique : 'neutre'}`, href: `#/article/${a.id}` },
+    image,
+    h('div', { class: 'une-texte' },
+      h('p', { class: 'etiquette' }, nom, dateRelative(a.publie_le) ? h('time', { class: 'une-date', datetime: a.publie_le }, dateRelative(a.publie_le)) : null),
+      h('h3', { class: 'une-titre' }, a.titre),
+      a.chapo ? h('p', { class: 'une-chapo' }, a.chapo) : null,
+      h('span', { class: 'une-lire', 'aria-hidden': 'true' }, 'Lire l’article', icone('suite', 18))));
+  return h('section', { class: 'bloc a-la-une' + (monde && politique ? '' : ' seule'), 'aria-labelledby': 'titre-une' },
+    h('h2', { class: 'bloc-titre', id: 'titre-une' }, 'À la une'),
+    h('div', { class: 'une-grille' },
+      monde ? carte(monde, 'Monde', imageArticle(monde, { dansCarte: true })) : null,
+      politique ? carte(politique, 'Présidentielle', null) : null));
 }
 
 /**
