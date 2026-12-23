@@ -173,6 +173,31 @@ export async function siPossible(p, defaut = null) {
   try { return await p; } catch { return defaut; }
 }
 
+// ---------- Grand format (contrat, 22/12/2026) : facultatif ; sans index, ni sous-onglet ni carte d'accueil ----------
+
+/** Id d'un grand format : `AAAA-MM-JJ-gf-<slug>`, 59 caractères au plus. Vérifié avant de construire une adresse. */
+export const idGrandFormat = (id) => typeof id === 'string' && id.length <= 59 && /^\d{4}-\d{2}-\d{2}-gf-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id);
+
+const MAX_GRANDS_FORMATS = 10;
+
+/** grands-formats/index.json vérifié : les 10 derniers au plus, plus récent d'abord ; liste vide s'il est absent ou illisible. */
+export function lireGrandsFormats(i) {
+  if (!i || typeof i !== 'object' || i.schema_version !== 1) return [];
+  const vus = new Set();
+  return liste(i.articles)
+    .filter((a) => typeof a === 'object' && idGrandFormat(a.id) && texteNonVide(a.titre) && !vus.has(a.id) && vus.add(a.id))
+    .sort((x, y) => dateDe(y) - dateDe(x))
+    .slice(0, MAX_GRANDS_FORMATS);
+}
+
+/** Les grands formats de l'index (jamais d'erreur). Le champ `chemin` n'est pas suivi : l'adresse vient de l'id vérifié. */
+export const grandsFormatsLus = async () => lireGrandsFormats(await siPossible(json('grands-formats/index.json')));
+
+export function grandFormat(id) {
+  if (!idGrandFormat(id)) return Promise.reject(new Error('absent'));
+  return json(`grands-formats/${id}.json`);
+}
+
 // ---------- Calendrier, mots expliqués, « Vrai ou faux ? » (contrat, 18/12/2026) ----------
 // Trois fichiers facultatifs : absents ou illisibles, les écrans et cartes qui en dépendent sont cachés.
 

@@ -16,6 +16,7 @@ import { lienMesCandidats, celluleBulle } from './suivi.js';
 import { soulignerPage } from './glossaire.js';
 import { boutonEcouter, texteLisible } from './ecouter.js';
 import { lireLiees, placerRemplacants } from './liees.js';
+import { carteGrandFormatAccueil, ongletsEssentiel } from './grand-format.js';
 
 // Filtres gardés pendant la visite.
 const filtre = { statut: 'tous', texte: '' };
@@ -35,7 +36,7 @@ export const vueEssentiel = (ctx) => vuePresidentielle(ctx, 'essentiel');
  */
 export async function vuePresidentielle(ctx, sous = 'accueil') {
   if (sous === 'actu') sous = 'essentiel';
-  const [ed, fl, l, index, sond, dossiers, quiz, ag, vraiFaux] = await Promise.all([
+  const [ed, fl, l, index, sond, dossiers, quiz, ag, vraiFaux, grandFormat, grandsFormats] = await Promise.all([
     D.derniereEdition(),
     sous === 'accueil' || sous === 'essentiel' ? D.filLu() : null,
     D.siPossible(D.latest()),
@@ -45,6 +46,8 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     sous === 'candidats' ? lienQuizCandidats() : null,
     sous === 'essentiel' ? D.agendaLu() : null,
     sous === 'accueil' ? carteDebunkAccueil() : null,
+    sous === 'accueil' ? carteGrandFormatAccueil() : null,
+    sous === 'essentiel' ? D.grandsFormatsLus() : null,
   ]);
   const candidats = liste(index.candidats).filter((c) => c && c.id);
   const parId = new Map(candidats.map((c) => [c.id, c]));
@@ -98,12 +101,12 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
     ];
   } else {
     // 1. Le test (en haut tant qu'il n'est pas fait), 2. les 3 infos du jour, 3. un Debunk ; le test fait passe en bas.
+    // Sous le premier bloc, la carte « Grand format de la semaine » s'il y en a un de moins de 7 jours, pas encore ouvert.
     const fait = etatTest().etat === 'fait';
     const test = carteTestAccueil(parId, groupes);
     corps = [
       aideInstallation(),
-      fait ? null : test,
-      blocInfosDuJour(ed, articles),
+      ...(fait ? [blocInfosDuJour(ed, articles), grandFormat] : [test, grandFormat, blocInfosDuJour(ed, articles)]),
       vraiFaux,
       fait ? test : null,
     ];
@@ -112,6 +115,7 @@ export async function vuePresidentielle(ctx, sous = 'accueil') {
   const titres = { accueil: 'Présidentielle', candidats: 'Candidats', essentiel: 'L’essentiel' };
   return h('div', { class: 'page page-' + sous },
     enTete({ surtitre: sous === 'essentiel' ? 'La dernière édition' : 'Présidentielle 2027', titre: titres[sous], edition: ed }),
+    sous === 'essentiel' ? ongletsEssentiel(grandsFormats, 'essentiel') : null,
     corps);
 }
 

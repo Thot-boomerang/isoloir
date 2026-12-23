@@ -29,6 +29,46 @@ export function urlPhotoSure(url, { local = D.etat.exemples } = {}) {
   return null;
 }
 
+const URL_VISUEL = /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[\w.-]+\/images\/[\w.-]+\.png$/i;
+/** Adresse d'une carte ou d'un graphique du Grand format : même dossier `images/` que les photos, en PNG (ou en JPEG). */
+export const urlVisuelSure = (url, options) => (typeof url === 'string' && URL_VISUEL.test(url) ? url : urlPhotoSure(url, options));
+
+/**
+ * Une photo du contrat vérifiée : `{ type, src, legende, credit, licence, page, cadrage }`, ou null (adresse refusée).
+ * Sert aux articles monde et au Grand format (`legendeMax` : 220 caractères).
+ */
+export function lirePhoto(im, { local, legendeMax = 160 } = {}) {
+  if (!im || typeof im !== 'object' || im.type !== 'photo') return null;
+  const src = urlPhotoSure(im.url, local === undefined ? undefined : { local });
+  if (!src) return null;
+  return {
+    type: 'photo', src, legende: texte(im.legende, legendeMax), credit: texte(im.credit), licence: texte(im.licence, 40),
+    page: typeof im.page === 'string' && /^https:\/\/\S+$/i.test(im.page) ? im.page : null,
+    // Cadrage vertical (contrat, 22/12/2026) : 0 = en haut, 1 = en bas, 0,5 par défaut.
+    cadrage: nombre(im.cadrage) && im.cadrage >= 0 && im.cadrage <= 1 ? im.cadrage : 0.5,
+  };
+}
+
+/** L'<img> d'une photo vérifiée, à poser dans un cadre 16:9 (`.image-cadre`), recadrée autour du point utile. */
+export function imgPhoto(photo, { alt = photo.legende, chargement = 'lazy' } = {}) {
+  const img = h('img', {
+    src: photo.src, alt, loading: chargement, decoding: 'async', referrerpolicy: 'no-referrer', width: '800', height: '450',
+  });
+  // Recadrage en 16:9 autour du point utile : garde la tête d'un portrait au lieu de la couper.
+  img.style.objectPosition = `50% ${Math.round(photo.cadrage * 100)}%`;
+  return img;
+}
+
+/** Légende puis « crédit · licence » d'une photo, ou null. `lien` : le crédit mène à la page de la photo. */
+export function legendePhoto(photo, { lien = true } = {}) {
+  // La licence d'un seul tenant (« CC BY-SA 2.0 » ne se coupe pas).
+  const credit = [photo.credit, photo.credit && photo.licence ? ' · ' : null, photo.licence ? h('span', { class: 'image-licence' }, photo.licence) : null].filter(Boolean);
+  if (!photo.legende && !credit.length) return null;
+  return h('figcaption', { class: 'image-legende' },
+    photo.legende ? h('span', { class: 'image-legende-texte' }, photo.legende) : null,
+    credit.length ? h('span', { class: 'image-credit' }, lien && photo.page ? lienExterne(photo.page, ...credit) : credit) : null);
+}
+
 /**
  * Ce qu'il faut afficher sous le titre d'un article (sans rien dessiner) :
  * `{ type: 'photo', src, legende, credit, licence, page, repli }`, `{ type: 'carte', lieu, centre, zoom }`,
@@ -41,15 +81,8 @@ export function lireImage(a, options) {
   const im = a.image;
   if (im && typeof im === 'object') {
     if (im.type === 'photo') {
-      const src = urlPhotoSure(im.url, options);
-      if (src) {
-        return {
-          type: 'photo', src, legende: texte(im.legende, 160), credit: texte(im.credit), licence: texte(im.licence, 40),
-          page: typeof im.page === 'string' && /^https:\/\/\S+$/i.test(im.page) ? im.page : null, repli,
-          // Cadrage vertical (contrat, 22/12/2026) : 0 = en haut, 1 = en bas, 0,5 par défaut.
-          cadrage: nombre(im.cadrage) && im.cadrage >= 0 && im.cadrage <= 1 ? im.cadrage : 0.5,
-        };
-      }
+      const photo = lirePhoto(im, options);
+      if (photo) return { ...photo, repli };
     } else if (im.type === 'carte' && nombre(im.lat) && nombre(im.lon) && Math.abs(im.lat) <= 90 && Math.abs(im.lon) <= 180) {
       const zoom = nombre(im.zoom) ? Math.min(10, Math.max(2, Math.round(im.zoom))) : ZOOM_DEFAUT;
       return { type: 'carte', lieu: texte(im.lieu, 80), centre: [im.lat, im.lon], zoom };
@@ -68,16 +101,8 @@ export function imageArticle(a, { dansCarte = false, local } = {}) {
   const cadre = h('div', { class: 'image-cadre' });
   const fig = h('figure', { class: 'image-article' + (dansCarte ? ' dans-carte' : '') }, cadre);
   if (choix.type === 'photo') {
-    const img = h('img', {
-      src: choix.src, alt: choix.legende, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', width: '800', height: '450',
-    });
-    // Recadrage en 16:9 autour du point utile : garde la tête d'un portrait au lieu de la couper.
-    img.style.objectPosition = `50% ${Math.round((choix.cadrage ?? 0.5) * 100)}%`;
-    // « crédit · licence », la licence d'un seul tenant (« CC BY-SA 2.0 » ne se coupe pas).
-    const credit = [choix.credit, choix.credit && choix.licence ? ' · ' : null, choix.licence ? h('span', { class: 'image-licence' }, choix.licence) : null].filter(Boolean);
-    const legende = choix.legende || credit.length ? h('figcaption', { class: 'image-legende' },
-      choix.legende ? h('span', { class: 'image-legende-texte' }, choix.legende) : null,
-      credit.length ? h('span', { class: 'image-credit' }, dansCarte || !choix.page ? credit : lienExterne(choix.page, ...credit)) : null) : null;
+    const img = imgPhoto(choix);
+    const legende = legendePhoto(choix, { lien: !dansCarte });
     img.addEventListener('error', () => {
       if (legende) legende.remove();
       if (choix.repli) carteDossier(fig, cadre, choix.repli.id, dansCarte);

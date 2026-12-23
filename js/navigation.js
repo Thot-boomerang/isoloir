@@ -41,6 +41,10 @@ export const ROUTES = Object.freeze([
   { re: /^\/essentiel$/, nom: 'essentiel', onglet: 'essentiel', sous: true, stat: 'essentiel', titre: 'L’essentiel' },
   // L'actu en détail : dans l'onglet L'essentiel, sous le brief (lien « Toute l'actu en détail » de l'accueil).
   { re: /^\/actu$/, nom: 'essentiel', onglet: 'essentiel', stat: 'actu', ancre: 'articles', titre: 'L’actu en détail' },
+  // Grand format (contrat, 22/12/2026) : la liste est un sous-onglet de L'essentiel ; la lecture garde sa position au
+  // retour d'une fiche ou d'un dossier.
+  { re: /^\/grand-format$/, nom: 'grands-formats', onglet: 'essentiel', sous: true, stat: 'essentiel', titre: 'Grand format' },
+  { re: /^\/grand-format\/([^/]+)$/, nom: 'grand-format', onglet: 'essentiel', stat: 'article', garderPosition: true, titre: 'Grand format' },
   // Onglet Debunk (contrat, 18 et 19/12/2026) : la liste ; le détail garde son adresse (liens partagés).
   { re: /^\/verifications$/, nom: 'verifications', onglet: 'vraifaux', sous: true, stat: 'verifications', titre: 'Debunk' },
   { re: /^\/verification\/([^/]+)$/, nom: 'verification', onglet: 'vraifaux', stat: 'verifications', titre: 'Debunk' },

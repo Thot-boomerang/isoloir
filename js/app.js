@@ -7,6 +7,7 @@ import { ONGLETS, redirection, trouverRoute, statDe, cheminDe, memeOnglet } from
 import { vueSondages, vueGuideSondages } from './sondages.js';
 import { vueCandidat } from './candidat.js';
 import { vueArticle } from './article.js';
+import { vueGrandsFormats, vueGrandFormat } from './grand-format.js';
 import { vueGeopolitique, vueDossier } from './geopolitique.js';
 import { vueEchiquier } from './echiquier.js';
 import { vueComparateur, vueDuel } from './comparateur.js';
@@ -63,6 +64,8 @@ const VUES = {
   lexique: () => vueLexique(),
   notifications: () => vueNotifications(),
   article: (id) => vueArticle({ id }),
+  'grands-formats': () => vueGrandsFormats(),
+  'grand-format': (id) => vueGrandFormat({ id }),
   dossier: (id) => vueDossier({ id }),
 };
 // Titres d'onglet : la page garde le nom du site devant (« Isoloir · Monde »).
@@ -137,7 +140,7 @@ async function afficher() {
   }
   marquerOnglet(route.onglet);
   statCourante = statDe(route, params);
-  compterEcran(statCourante, route.nom === 'article' ? params[0] : null);
+  compterEcran(statCourante, statCourante === 'article' ? params[0] : null); // article ou grand format : son id aussi
   const groupeQuitte = routeAvant;
   const groupe = route.sous ? (route.groupe ? route.groupe(...params) : route.onglet) : null;
   routeAvant = groupe;
@@ -165,7 +168,8 @@ async function afficher() {
     else if (route.ancre) {
       // L'actu en détail : on arrive sur la section, juste sous l'en-tête (la position gardée gagne au retour d'un article).
       const cible = noeud.querySelector('#' + route.ancre);
-      y = positions.get(chemin) || (cible ? Math.max(0, cible.getBoundingClientRect().top + window.scrollY - 8) : 0);
+      const barre = noeud.querySelector('.sous-onglets'); // barre collante : la section arrive dessous
+      y = positions.get(chemin) || (cible ? Math.max(0, cible.getBoundingClientRect().top + window.scrollY - 8 - (barre ? barre.offsetHeight : 0)) : 0);
     }
     window.scrollTo(0, y);
   } catch (err) {

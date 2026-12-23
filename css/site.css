@@ -2042,3 +2042,137 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
 .histoire-parti-dates li { display: grid; grid-template-columns: 54px 1fr; gap: 10px; font-size: 14.5px; line-height: 1.4; }
 .histoire-parti-date { font: 800 15px/1.4 var(--titre); color: var(--primaire); }
 .histoire-parti-maj { font-size: 12.5px; color: var(--gris); }
+
+/* ---------- Grand format (docs/design.md, « Grand format », 22/12/2026) ---------- */
+.gf-duree { display: block; color: var(--gris); font: 500 13px/1.3 var(--corps); }
+
+/* Accueil : carte bleu nuit, photo en haut */
+.gf-accueil { display: block; margin: 26px calc(16px + var(--sar)) 0 calc(16px + var(--sal)); border-radius: 22px; overflow: hidden; background: var(--primaire); color: #fff; text-decoration: none; }
+.gf-accueil:active { filter: brightness(1.1); }
+.gf-accueil .image-cadre { display: block; border-radius: 0; background: #0F1A30; }
+.gf-accueil-corps { display: grid; gap: 8px; padding: 14px 16px 16px; }
+.gf-accueil .etiquette { color: var(--or); }
+.gf-accueil-titre { font: 800 22px/1.18 var(--titre); letter-spacing: -.3px; }
+.gf-accueil .gf-duree { color: #D3DAE8; }
+
+/* L'essentiel : le premier bloc respire sous les sous-onglets */
+.page-essentiel > .sous-onglets + * { margin-top: 16px; }
+
+/* Liste : grandes cartes, tampon de date sur la photo */
+.gf-liste { display: grid; gap: 30px; }
+.gf-carte { display: block; color: var(--texte); text-decoration: none; }
+.gf-carte:active { opacity: .85; }
+.gf-carte .image-cadre { display: block; border-radius: 18px; background: #E8ECF4; }
+.gf-carte .tampon-date { background: #fff; color: var(--primaire); font: 700 11px/1.3 var(--corps); text-transform: uppercase; }
+.gf-carte .image-cadre .tampon-date { position: absolute; top: 12px; right: 12px; }
+.gf-carte-date { display: flex; }
+.gf-carte-titre { font: 800 22px/1.18 var(--titre); letter-spacing: -.3px; margin-top: 12px; }
+.gf-carte-chapo { margin-top: 6px; font-size: 15px; color: #333; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.gf-carte .gf-duree { margin-top: 8px; }
+
+/* Lecture : colonne de 680 px au plus (712 px moins les marges) */
+.page-gf { --largeur: 712px; }
+.gf-progression { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--or); transform: scaleX(0); transform-origin: 0 50%; }
+.gf-entete { padding-top: 20px; }
+.gf-entete .etiquette { color: #7A5A10; }
+.page-gf .titre-article { font-size: 29px; }
+.page-gf .chapo { font-size: 18px; line-height: 1.45; font-weight: 600; }
+.gf-corps { margin-top: 24px; }
+.gf-texte, .gf-texte.texte-article { margin: 0; font-size: 17px; line-height: 1.6; }
+.gf-texte + .gf-texte { margin-top: 16px; }
+.gf-intertitre { font: 800 21px/1.22 var(--titre); letter-spacing: -.3px; margin: 32px 0 10px; }
+.gf-corps > :first-child { margin-top: 0; }
+.gf-corps .gf-figure { margin: 26px 0; }
+.gf-corps .gf-intertitre + .gf-figure { margin-top: 14px; }
+.gf-corps > .gf-figure:last-child { margin-bottom: 0; }
+.gf-ouverture { margin: 0; }
+.gf-ouverture .image-cadre { border-radius: 0; }
+.gf-ouverture .image-legende { margin-left: calc(16px + var(--sal)); margin-right: calc(16px + var(--sar)); }
+.gf-figure .image-cadre { background: #E8ECF4; }
+.gf-visuel { position: relative; background: #fff; border: 1px solid #DADDE5; border-radius: 14px; overflow: hidden; }
+.gf-visuel img { display: block; width: 100%; height: auto; }
+.gf-figure .image-legende { margin-top: 9px; padding-left: 11px; border-left: 3px solid var(--or); gap: 3px; text-align: left; }
+.gf-figure .image-legende-texte { font-size: 14px; line-height: 1.42; color: #444; }
+.gf-figure .image-credit { font-size: 12px; line-height: 1.4; color: #6B6B6B; }
+.gf-agrandir { display: block; position: relative; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.image-cadre > .gf-agrandir { position: absolute; inset: 0; height: 100%; }
+.image-cadre > .gf-agrandir > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gf-agrandir:focus-visible { outline-offset: -4px; box-shadow: none; }
+.gf-agrandir-signe { position: absolute; right: 10px; bottom: 10px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(15, 26, 48, .72); color: #fff; pointer-events: none; }
+/* Carte ou graphique : le signe est sous l'image, jamais sur une donnée. */
+.gf-visuel .gf-agrandir-signe { position: static; width: auto; height: 34px; border-radius: 0; display: flex; justify-content: flex-end; gap: 6px; padding: 0 12px; background: #F3F5FA; color: var(--primaire); font: 600 12.5px/1 var(--corps); }
+.gf-indisponible { display: grid; gap: 4px; align-content: center; justify-items: center; min-height: 100%; padding: 20px 16px; background: var(--sur-gris); color: var(--gris); font-size: 14px; text-align: center; }
+.gf-visuel.sans-image { padding-bottom: 34px; background: var(--sur-gris); } /* la bande « Agrandir » en moins, même hauteur */
+.image-cadre > .gf-indisponible { position: absolute; inset: 0; }
+.gf-corps .gf-citation { margin: 28px 0; border-left-color: var(--or); padding-left: 16px; }
+.gf-citation blockquote { font-size: 22px; line-height: 1.28; letter-spacing: -.2px; }
+.gf-citation .source { margin-top: 2px; }
+.page-gf .liens-fiches { margin-top: 28px; }
+.gf-sources { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--sep); }
+.gf-sources-phrase { font-size: 14px; color: #444; }
+.gf-sources summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font: 700 15px/1.3 var(--corps); color: var(--primaire); }
+.gf-sources summary::-webkit-details-marker { display: none; }
+.gf-sources summary .icone { flex: none; transform: rotate(90deg); transition: transform .15s; }
+.gf-sources details[open] summary .icone { transform: rotate(-90deg); }
+@media (min-width: 760px) {
+  .page-gf .titre-article { font-size: 34px; }
+  .gf-accueil .image-cadre { aspect-ratio: 5 / 2; } /* le titre de la carte reste visible sur un écran de portable */
+  .loupe-legende { text-align: center; }
+  .gf-ouverture { padding-top: 20px; }
+  .gf-ouverture .image-cadre { border-radius: 20px; }
+}
+
+/* Image en grand */
+.page-figee { overflow: hidden; }
+.loupe { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0B0F18; color: #fff; overflow: hidden; }
+.loupe[open] { display: flex; flex-direction: column; }
+.loupe::backdrop { background: #0B0F18; }
+.loupe-zone { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: zoom-in; padding-top: var(--sat); }
+.loupe-zone.agrandie { cursor: grab; }
+.loupe-image { display: block; max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.loupe-image.clair { background: #fff; }
+.loupe-legende { flex: none; max-height: 30%; overflow-y: auto; padding: 12px calc(16px + var(--sar)) calc(14px + var(--sab)) calc(16px + var(--sal)); font-size: 14px; line-height: 1.42; color: #E4E7EE; background: #0B0F18; position: relative; }
+.loupe-fermer { position: absolute; z-index: 1; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .6); color: #fff; cursor: pointer; }
+
+/* ---------- Mettre en story (23/12/2026) : menu du bouton « Partager », aperçu de l'image ---------- */
+.bloc-partage { position: relative; }
+.menu-partage {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 232px; max-width: calc(100vw - 24px); padding: 6px; scroll-margin-bottom: calc(var(--nav-h) + var(--sab) + 12px);
+  background: #fff; border: 1px solid #DADDE5; border-radius: 18px; box-shadow: 0 10px 30px rgba(15, 26, 48, .22);
+}
+.menu-partage[hidden] { display: none; }
+.menu-partage-choix {
+  display: flex; align-items: center; gap: 11px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 13px; cursor: pointer;
+  background: none; color: var(--primaire); font: 600 15px/1.2 var(--corps); text-align: left;
+}
+.menu-partage-choix .icone { flex: none; }
+.menu-partage-choix:hover, .menu-partage-choix:active { background: #F1F3F8; }
+.menu-partage-choix:focus-visible { outline-offset: -2px; }
+
+.story { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0B0F18; color: #fff; overflow: hidden; }
+.story[open] { display: flex; flex-direction: column; }
+.story::backdrop { background: #0B0F18; }
+.story-zone { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: calc(14px + var(--sat)) 16px 0; }
+.story-image { display: block; max-width: 100%; max-height: 100%; min-height: 0; border-radius: 14px; }
+.story-attente { padding: 0 24px; font: 600 15px/1.4 var(--corps); color: #C9D0DF; text-align: center; }
+.story-bas { flex: none; width: 100%; max-width: 440px; margin: 0 auto; padding: 14px 16px calc(14px + var(--sab)); display: grid; gap: 10px; text-align: center; }
+.story-bouton {
+  display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 52px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--or); color: var(--primaire); font: 700 16px/1.2 var(--corps);
+}
+.story-bouton:disabled { opacity: .45; cursor: default; }
+.story-lien { min-height: 2.84em; font-size: 13.5px; line-height: 1.42; color: #C9D0DF; }
+.story-adresse { color: #fff; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.story-message { font: 600 13.5px/1.42 var(--corps); color: #fff; }
+.story-message:empty { display: none; }
+.story-fermer { position: absolute; z-index: 1; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .6); color: #fff; cursor: pointer; }
+/* Téléphone haut : l'image descend sous le bouton « Fermer ». */
+@media (max-width: 600px) and (min-aspect-ratio: 9/21) and (max-aspect-ratio: 1/2) {
+  .story-zone { padding-top: calc(64px + var(--sat)); }
+}
+/* Téléphone couché : l'image à gauche, le bouton et la phrase à droite. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .story[open] { flex-direction: row; align-items: center; }
+  .story-zone { height: 100%; padding: 12px 0 12px calc(16px + var(--sal)); }
+  .story-bas { flex: 1.4; padding-right: calc(66px + var(--sar)); }
+}

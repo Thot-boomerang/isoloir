@@ -3,7 +3,11 @@
 // avec le fichier et le texte ; sans partage de fichier, l'image se télécharge et le texte est copié.
 // Ni les réponses ni les questions ne sont dans l'image ou le texte ; rien n'est envoyé au serveur.
 import { ADRESSE_INSTALLER } from './config.js';
-import { couleurSure, texteSur, initiales, vignette } from './outils.js';
+import { couleurSure, initiales, vignette } from './outils.js';
+import { copierTexte } from './partager.js';
+import {
+  TITRE, CORPS, chargerPolices, chargerImage, couperLignes, rondRect, ajuster, dessinerPortrait, enBlob, partagerFichier, telechargerBlob,
+} from './image-partage.js';
 
 export const TAILLE_IMAGE = 1080;
 export const MENTION_IMAGE = 'Ce résultat compare des positions, pas des personnes ni des bilans. Il ne dit pas pour qui voter.';
@@ -39,64 +43,6 @@ export function ligneImage(x) {
 const BLEU = '#1B2A4A';
 const OR = '#E0B44C';
 const CREME = '#F5F1E6';
-const TITRE = '"Bricolage Grotesque", Inter, system-ui, sans-serif';
-const CORPS = 'Inter, system-ui, sans-serif';
-
-function chargerImage(src, croise) {
-  return new Promise((ok) => {
-    if (!src) { ok(null); return; }
-    const img = new Image();
-    if (croise) img.crossOrigin = 'anonymous';
-    img.referrerPolicy = 'no-referrer';
-    img.decoding = 'async';
-    const fini = setTimeout(() => ok(null), 6000);
-    img.onload = () => { clearTimeout(fini); ok(img); };
-    img.onerror = () => { clearTimeout(fini); ok(null); };
-    img.src = src;
-  });
-}
-
-/** Coupe un texte en lignes de largeur `largeur` au plus (`max` lignes, la dernière terminée par « … » si besoin). */
-export function couperLignes(ctx, texte, largeur, max = 2) {
-  const mots = String(texte).split(/\s+/).filter(Boolean);
-  const lignes = [];
-  let cur = '';
-  for (const m of mots) {
-    const essai = cur ? `${cur} ${m}` : m;
-    if (ctx.measureText(essai).width <= largeur || !cur) cur = essai;
-    else { lignes.push(cur); cur = m; }
-  }
-  if (cur) lignes.push(cur);
-  if (lignes.length > max) {
-    const gardees = lignes.slice(0, max);
-    let der = `${gardees[max - 1]} ${lignes.slice(max).join(' ')}`;
-    while (der.length > 1 && ctx.measureText(`${der}…`).width > largeur) der = der.slice(0, -1).trimEnd();
-    gardees[max - 1] = `${der}…`;
-    return gardees;
-  }
-  return lignes;
-}
-
-function rondRect(ctx, x, y, l, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + l, y, x + l, y + h, r);
-  ctx.arcTo(x + l, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + l, y, r);
-  ctx.closePath();
-}
-
-/** Une taille de police qui fait tenir `texte` dans `largeur` (de `grand` à `petit`). */
-function ajuster(ctx, texte, largeur, grand, petit, graisse, famille) {
-  let t = grand;
-  ctx.font = `${graisse} ${t}px ${famille}`;
-  while (t > petit && ctx.measureText(texte).width > largeur) {
-    t -= 2;
-    ctx.font = `${graisse} ${t}px ${famille}`;
-  }
-  return t;
-}
 
 /**
  * Dessine l'image sur un canvas 1080 × 1080 : logo, titre, les candidats montrés (photo ou initiales, nom, proximité),
@@ -106,11 +52,7 @@ export async function dessinerImage({ lignes, niveau, profil = null, logo = '', 
   const cv = canvas || document.createElement('canvas');
   cv.width = TAILLE_IMAGE; cv.height = TAILLE_IMAGE;
   const ctx = cv.getContext('2d');
-  try {
-    if (document.fonts && document.fonts.load) {
-      await Promise.all([document.fonts.load(`800 60px ${TITRE}`), document.fonts.load(`700 40px ${CORPS}`), document.fonts.load(`600 28px ${CORPS}`)]);
-    }
-  } catch { /* polices du système */ }
+  await chargerPolices([`800 60px ${TITRE}`, `700 40px ${CORPS}`, `600 28px ${CORPS}`]);
   const [imgLogo, ...imgs] = await Promise.all([chargerImage(logo, false), ...lignes.map((l) => (photos ? chargerImage(l.photo, true) : null))]);
   const L = TAILLE_IMAGE;
   const M = 64; // marge
@@ -182,20 +124,7 @@ export async function dessinerImage({ lignes, niveau, profil = null, logo = '', 
     ctx.fillText(String(i + 1), x0 + 18, cy + 2);
     // Photo ronde (repli : initiales sur la couleur du parti).
     const cx = x0 + 52 + rayon;
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, rayon, 0, Math.PI * 2); ctx.closePath();
-    ctx.fillStyle = l.couleur; ctx.fill();
-    ctx.clip();
-    const img = imgs[i];
-    if (img && img.naturalWidth) {
-      const s = Math.min(img.naturalWidth, img.naturalHeight);
-      ctx.drawImage(img, (img.naturalWidth - s) / 2, 0, s, s, cx - rayon, cy - rayon, rayon * 2, rayon * 2);
-    } else {
-      ctx.fillStyle = texteSur(l.couleur);
-      ctx.font = `800 ${Math.round(rayon * 0.72)}px ${TITRE}`;
-      ctx.fillText(l.initiales, cx, cy + 2);
-    }
-    ctx.restore();
+    dessinerPortrait(ctx, { img: imgs[i], couleur: l.couleur, initiales: l.initiales }, cx, cy, rayon);
     ctx.lineWidth = 5; ctx.strokeStyle = '#FFFFFF';
     ctx.beginPath(); ctx.arc(cx, cy, rayon, 0, Math.PI * 2); ctx.stroke();
     // Nom, proximité et jauge.
@@ -244,9 +173,6 @@ export async function dessinerImage({ lignes, niveau, profil = null, logo = '', 
 
 /** Le canvas en PNG. Une photo d'un autre site qui « salit » le canvas : on redessine sans les photos. */
 export async function fabriquerImage({ lignes, niveau, profil = null, logo }) {
-  const enBlob = (cv) => new Promise((ok, ko) => {
-    try { cv.toBlob((b) => (b ? ok(b) : ko(new Error('image'))), 'image/png'); } catch (e) { ko(e); }
-  });
   try {
     return await enBlob(await dessinerImage({ lignes, niveau, profil, logo }));
   } catch {
@@ -260,53 +186,13 @@ export async function fabriquerImage({ lignes, niveau, profil = null, logo }) {
  * 'telecharge-sans-texte' (texte non copié) ou 'echec'.
  */
 export async function partagerImage(blob, texte, { nav = navigator, telecharger = telechargerBlob, copier = copierTexte } = {}) {
-  let fichier = null;
-  try { fichier = new File([blob], NOM_FICHIER, { type: 'image/png' }); } catch { /* très vieux navigateur */ }
-  if (fichier && nav && typeof nav.share === 'function' && typeof nav.canShare === 'function') {
-    let ok = false;
-    try { ok = nav.canShare({ files: [fichier] }); } catch { ok = false; }
-    if (ok) {
-      try {
-        await nav.share({ files: [fichier], text: texte });
-        return 'partage';
-      } catch (e) {
-        if (e && e.name === 'AbortError') return 'annule';
-        // Autre refus (geste expiré, type refusé) : téléchargement et copie.
-      }
-    }
-  }
+  const issue = await partagerFichier(blob, NOM_FICHIER, { texte, nav });
+  if (issue) return issue;
+  // Pas de partage de fichier, ou refus (geste expiré, type refusé) : téléchargement et copie.
   const telecharge = telecharger(blob, NOM_FICHIER);
   const copie = await copier(texte, nav);
   if (!telecharge) return copie ? 'copie' : 'echec';
   return copie ? 'telecharge' : 'telecharge-sans-texte';
-}
-
-function telechargerBlob(blob, nom) {
-  try {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = nom; a.hidden = true;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return true;
-  } catch { return false; }
-}
-
-async function copierTexte(texte, nav) {
-  try {
-    if (nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') { await nav.clipboard.writeText(texte); return true; }
-  } catch { /* ancienne méthode */ }
-  try {
-    const zone = document.createElement('textarea');
-    zone.value = texte; zone.readOnly = true; zone.className = 'copie-cachee';
-    document.body.appendChild(zone);
-    zone.select();
-    const ok = document.execCommand('copy');
-    zone.remove();
-    return ok;
-  } catch { return false; }
 }
 
 /** Le message qui dit ce qui s'est passé (null : rien à dire). */

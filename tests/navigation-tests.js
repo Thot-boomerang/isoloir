@@ -232,7 +232,8 @@ function cadre(largeur, adresse) {
   return new Promise((ok) => f.addEventListener('load', () => ok(f), { once: true }));
 }
 const onglet = (w) => w.document.querySelector('.onglet[aria-current="page"]');
-const pret = (w) => w.document.querySelectorAll('#onglets .onglet').length === 5 && !w.document.getElementById('vue').hasAttribute('aria-busy');
+const pret = (w) => w.document.querySelectorAll('#onglets .onglet').length === 5 && !w.document.getElementById('vue').hasAttribute('aria-busy')
+  && !!onglet(w) && !!w.document.querySelector('#vue h1'); // page vraiment affichée, pas seulement la barre
 
 await test('site (375 px) : ancienne adresse #/geopolitique/europe → #/monde/europe, onglet Monde allumé', async () => {
   const f = await cadre(375, '#/geopolitique/europe');

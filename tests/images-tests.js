@@ -46,7 +46,7 @@ test('photo : une image du site lui-même seulement en test local (?exemples)', 
 test('photo complète : adresse, légende, crédit, licence, page, repli sur le premier dossier', () => {
   egal(lireImage(art({ image: PHOTO, dossiers: ['onu', 'ukraine'] }), sansLocal), {
     type: 'photo', src: URL_OK, legende: PHOTO.legende, credit: PHOTO.credit, licence: 'CC BY-SA 2.0', page: PHOTO.page,
-    repli: { type: 'dossier', id: 'onu' },
+    cadrage: 0.5, repli: { type: 'dossier', id: 'onu' },
   });
 });
 

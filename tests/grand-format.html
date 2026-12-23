@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests du site · Grand format</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 16px; color: #111; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    #bilan-gf { font-weight: 700; padding: 8px 12px; border-radius: 10px; display: inline-block; }
+    .ok { color: #0B6B4E; } .ko { color: #A3360B; }
+    #bilan-gf.ok { background: #E3F8EF; } #bilan-gf.ko { background: #FFE9DE; }
+    li { margin: 2px 0; }
+    code { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Grand format</h1>
+  <p>Index et article (ids, adresses, blocs inconnus, champs manquants), carte de l’accueil (7 jours, disparaît une fois l’article ouvert),
+    sous-onglets de L’essentiel, page de lecture, image agrandie, texte lu, partage, statistiques. Données servies par un faux <code>fetch</code>.
+    Sans dépendance : depuis la racine du dépôt, <code>python3 -m http.server</code>, puis <code>/web/tests/grand-format.html</code>.</p>
+  <p id="bilan-gf">Tests en cours…</p>
+  <ol id="liste-gf"></ol>
+  <script type="module" src="grand-format-tests.js"></script>
+</body>
+</html>

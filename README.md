@@ -97,6 +97,31 @@ Les cartes Leaflet sont partagées avec les fiches dans `js/carte.js` et ne se d
 Le service worker garde les photos des candidats et les images d'articles (cache `actu-images`, 150 au plus).
 Tests : `tests/boussole.html` (section « Image des articles monde »).
 
+## Grand format
+
+L'article long de la semaine (contrat et `docs/design.md`, « Grand format ») : `js/grand-format.js`, données lues et vérifiées
+dans `js/donnees.js` (`grandsFormatsLus`, `grandFormat`). Tout est facultatif : sans `grands-formats/index.json`, ni sous-onglet ni carte.
+- `#/grand-format` : sous-onglet de L'essentiel, les 10 derniers en grandes cartes ; `#/grand-format/<id>` : la lecture.
+- Accueil : carte sous le premier bloc, 7 jours, jusqu'à l'ouverture de l'article (`actu.grandformat.lus` dans le navigateur).
+- Un bloc inconnu, vide, ou une image hors du dossier `images/` du dépôt est ignoré. Une image du texte qui ne charge pas garde sa place.
+- `js/loupe.js` : image en grand (deux doigts, double toucher, molette, touches `+` `-` `0`).
+- Statistiques : liste `essentiel`, lecture `article` avec l'id dans `articles`.
+- Tests : `tests/grand-format.html`. Exemple en local : `?exemples#/grand-format`.
+
+## Mettre en story (23/12/2026)
+
+Sur un article et un grand format, « Partager » (`js/partager.js`) ouvre un menu : « Envoyer le lien » et « Mettre en story ».
+Fiches, dossiers et debunks gardent le partage direct. Règles : contrat, « Mettre en story » ; mesures : `docs/design.md`,
+« Story d'un article ».
+
+- `js/story.js` : contenu (sources, crédit, mention « Photo d'illustration »), mise en page du texte, dessin 1080 × 1920
+  (photo, sinon candidats cités, sinon logo), aperçu. JPEG, fabriqué sur l'appareil ; rien n'est envoyé ni compté.
+- `js/image-partage.js` : outils communs avec l'image du test (`js/partage-test.js`) : polices, chargement des images en CORS
+  (6 s au plus), lignes, portraits, feuille de partage, téléchargement.
+- L'aperçu montre le canvas lui-même : la CSP (`img-src`) n'accepte pas les adresses `blob:`.
+- Le lien est copié au toucher de « Mettre en story » ; le bouton de partage n'est actif qu'une fois l'image prête (iOS).
+- Tests : `tests/story.html`.
+
 ## Calendrier, Mes candidats, mots expliqués, Vrai ou faux, Écouter, Partager (lot 37)
 
 Données (contrat : `agenda.json`, `glossaire.json`, `verifications.json`) lues par `js/donnees.js` (`agendaLu`,
