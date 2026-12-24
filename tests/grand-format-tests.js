@@ -129,7 +129,7 @@ await test('accueil : la carte sous le premier bloc, puis plus rien une fois l‚Ä
   const cartes = page.querySelectorAll('.gf-accueil');
   egal([cartes.length, cartes[0].getAttribute('href')], [1, `#/grand-format/${ID}`]);
   egal(cartes[0].querySelector('.gf-duree').textContent, '6 min de lecture');
-  const blocs = [...page.children].filter((e) => !e.matches('.entete, .aide-installation'));
+  const blocs = [...page.children].filter((e) => !e.matches('.entete, .manchette, .aide-installation'));
   egal(blocs.indexOf(cartes[0]), 1, 'deuxi√®me bloc');
   await G.vueGrandFormat({ id: ID });
   page = await vuePresidentielle({ visitePrecedente: 0 }, 'accueil');

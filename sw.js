@@ -10,7 +10,7 @@
 //   réabonnement automatique si le navigateur change l'abonnement (`pushsubscriptionchange`).
 // - Statistiques anonymes (js/stats.js) : le service worker ne s'en mêle pas (POST vers le Worker, jamais mis en cache).
 // Changer VERSION quand la liste SITE change.
-const VERSION = 'v44'; // même valeur que VERSION_SITE dans js/config.js
+const VERSION = 'v45'; // même valeur que VERSION_SITE dans js/config.js
 const CACHE_SITE = `actu-site-${VERSION}`;
 const CACHE_DONNEES = 'actu-donnees';
 const CACHE_LEAFLET = 'actu-leaflet-1.9.4';
@@ -20,7 +20,7 @@ const MAX_IMAGES = 150;
 const SITE = [
   './', 'index.html', 'manifest.webmanifest', 'css/site.css',
   'js/app.js', 'js/navigation.js', 'js/config.js', 'js/outils.js', 'js/donnees.js', 'js/composants.js', 'js/installation.js',
-  'js/presidentielle.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js', 'js/quiz.js',
+  'js/presidentielle.js', 'js/journal.js', 'js/sondages.js', 'js/candidat.js', 'js/casseroles.js', 'js/echiquier.js', 'js/comparateur.js', 'js/article.js', 'js/geopolitique.js', 'js/quiz.js',
   'js/carte.js', 'js/image-article.js', 'js/grand-format.js', 'js/loupe.js',
   'js/agenda.js', 'js/glossaire.js', 'js/verifications.js', 'js/suivi.js', 'js/ecouter.js', 'js/partager.js', 'js/image-partage.js', 'js/story.js',
   'js/boussole.js', 'js/boussole-calcul.js', 'js/partage-test.js', 'js/profil-calcul.js', 'js/liees.js',

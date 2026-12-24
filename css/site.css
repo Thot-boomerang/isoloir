@@ -1458,7 +1458,7 @@ body[data-onglet="monde"] .onglet[aria-current="page"] .onglet-icone { backgroun
 .btn-fermer-qr { min-height: 48px; padding: 0 20px; border: 0; background: none; color: var(--primaire); font: 600 15px/1 var(--corps); cursor: pointer; }
 /* La barre de gauche n'existe que sur ordinateur (fin de ce fichier). */
 .lateral { display: contents; }
-.lat-marque, .raccourcis, .a-la-une { display: none; }
+.lat-marque, .raccourcis, .manchette, .journal, .j-suite { display: none; }
 .mention-web { text-align: center; margin: 4px 0 18px; font-size: 12.5px; }
 .mention-web a { color: var(--gris); text-decoration: none; padding: 10px 8px; display: inline-block; }
 .mention-web a:hover { color: var(--primaire); text-decoration: underline; }
@@ -2269,41 +2269,97 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
   .site .grille-fiches { gap: 14px; }
   .site .carte-chapo { font-size: 15px; }
 
-  /* Accueil : le test en bandeau, puis les infos du jour à gauche et le Debunk à droite */
-  .site .page-accueil { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-auto-flow: row dense; column-gap: 32px; align-items: start; }
+  /* Accueil : la une d'un journal (js/journal.js), sur papier blanc, filets et colonnes */
+  .site:has(.page-accueil), html:has(.page-accueil) { background: #fff; }
+  .site .page-accueil { --journal: Georgia, 'Times New Roman', serif; --filet: #D5D8DF; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
   .site .page-accueil > * { grid-column: 1 / -1; }
-  .site .page-accueil > .infos-jour { grid-column: 1; margin-top: 0; }
-  .site .page-accueil > .debunk-accueil { grid-column: 2; margin-top: 0; }
+  .site .page-accueil > .entete, .site .page-accueil > .infos-jour { display: none; }
+
+  .manchette { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 22px 0 16px; border-bottom: 5px double var(--primaire); margin-bottom: 20px; }
+  .manchette-centre { text-align: center; }
+  .manchette-titre { font: 800 84px/.9 var(--titre); letter-spacing: -3.5px; color: var(--primaire); }
+  .manchette-devise { margin-top: 12px; font: italic 400 16px/1.3 var(--journal); color: #444; }
+  .manchette-oreille { display: grid; gap: 3px; font-size: 14px; line-height: 1.35; color: #444; }
+  .manchette-oreille strong { color: #111; font-size: 15px; }
+  .manchette-pdf { display: inline-flex; align-items: center; gap: 7px; justify-self: start; margin-top: 7px; padding: 7px 13px 7px 10px; border-radius: 999px; background: var(--primaire); color: #fff; font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .manchette-pdf:hover { text-decoration: underline; }
+  .manchette-oreille.droite { display: flex; justify-content: flex-end; align-items: center; gap: 14px; text-align: right; }
+  .manchette-compte { display: grid; color: #444; text-decoration: none; max-width: 190px; }
+  .manchette-compte strong { font: 800 30px/1 var(--titre); letter-spacing: -.6px; color: var(--primaire); }
+  .manchette-compte:hover span { text-decoration: underline; }
+  .manchette .btn-cloche { margin: 0; color: var(--primaire); background: #EEF1F7; }
+
+  .j-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-top: 3px solid var(--primaire); padding-top: 9px; margin-bottom: 14px; }
+  .j-tete h2 { font: 800 19px/1.2 var(--titre); letter-spacing: -.2px; color: var(--primaire); }
+  .j-tete a { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; font-size: 13.5px; text-decoration: none; white-space: nowrap; }
+  .j-tete a:hover { text-decoration: underline; }
+  .j-article { display: block; color: #111; text-decoration: none; }
+  .j-surtitre { font: 700 13px/1.3 var(--corps); color: #8A5A00; margin-bottom: 5px; }
+  .j-titre { font: 700 20px/1.22 var(--journal); letter-spacing: -.1px; text-wrap: pretty; }
+  .j-article:hover .j-titre, .j-breves a:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .j-chapo { margin-top: 8px; font: 400 15.5px/1.5 var(--journal); color: #333; }
+  .j-date { display: block; margin-top: 8px; font-size: 13px; color: #5B6270; }
+  .j-article .image-article { margin: 0 0 12px; }
+  .j-article .image-cadre { border-radius: 0; }
+  .j-article .image-legende { padding: 5px 0 0; font-size: 12px; color: #555; }
+  .j-article .image-legende-texte { color: #444; }
+  .j-article .image-credit { color: #6B7280; }
+  .j-article:not(.principal) .image-legende-texte { display: none; }
+
+  .journal { display: block; }
+  .j-haut { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.15fr) minmax(0, 1fr); grid-template-areas: 'politique une bref'; }
+  .j-haut.sans-politique { grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); grid-template-areas: 'une bref'; }
+  .j-haut.sans-bref { grid-template-columns: minmax(0, 1fr) minmax(0, 2.15fr); grid-template-areas: 'politique une'; }
+  .j-haut.sans-politique.sans-bref { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'une'; }
+  .j-une { grid-area: une; padding: 0 26px; border-left: 1px solid var(--filet); border-right: 1px solid var(--filet); }
+  .sans-politique .j-une { padding-left: 0; border-left: 0; }
+  .sans-bref .j-une { padding-right: 0; border-right: 0; }
+  .j-politique { grid-area: politique; padding-right: 26px; }
+  .j-bref { grid-area: bref; padding-left: 26px; }
+  .principal .j-titre { font-size: 40px; line-height: 1.1; letter-spacing: -.7px; text-wrap: balance; }
+  .principal .j-chapo { font-size: 18px; margin-top: 12px; }
+  .principal .j-surtitre { font-size: 14px; }
+  .fort .j-titre { font-size: 26px; line-height: 1.16; letter-spacing: -.3px; }
+  .j-politique .j-article + .j-article { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--filet); }
+  .j-visages { display: flex; gap: 6px; margin-top: 12px; }
+  .j-visages .bulle.petite { width: 72px; }
+  .j-breves { list-style: none; margin: 0; padding: 0; }
+  .j-breves li + li { border-top: 1px solid var(--filet); }
+  .j-breves a { display: block; padding: 11px 0; color: #111; text-decoration: none; }
+  .j-breves li:first-child a { padding-top: 0; }
+  .j-breves time { display: block; font-size: 13px; color: #5B6270; margin-bottom: 2px; }
+  .j-breves span { font: 700 16px/1.32 var(--journal); }
+  /* La bonne nouvelle : sous l'article principal, photo à gauche */
+  .j-bonne { margin-top: 24px; padding: 16px; background: #E9F7EF; }
+  .j-bonne .j-article { display: grid; grid-template-columns: 40% minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 18px; }
+  .j-bonne .j-article > * { grid-column: 2; }
+  .j-bonne .j-article > .image-article { grid-column: 1; grid-row: 1 / span 5; margin: 0; }
+  .j-bonne .j-article:not(:has(.image-article)) { display: block; }
+  .j-bonne .j-surtitre { color: #14603A; }
+  .j-monde { margin-top: 34px; }
+  .j-rangee { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .j-rangee > * { padding: 0 20px; border-left: 1px solid var(--filet); }
+  .j-rangee > :first-child { padding-left: 0; border-left: 0; }
+  .j-rangee > :last-child { padding-right: 0; }
+
+  .site .page-accueil > .gf-accueil { margin: 34px 0 0; }
+  .site .page-accueil > .j-suite, .site .page-accueil > .debunk-accueil { margin-top: 34px; }
+  .j-suite { display: block; }
+  .site .page-accueil > .j-suite:has(~ .debunk-accueil) { grid-column: 1; }
+  .site .page-accueil > .j-suite ~ .debunk-accueil { grid-column: 2; }
+  .j-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 40px; }
+  .site .debunk-accueil .bloc-titre { font-size: 19px; border-top: 3px solid var(--primaire); padding-top: 9px; margin-bottom: 6px; color: var(--primaire); }
   .site .page-accueil .liste-cartes { grid-template-columns: minmax(0, 1fr); }
-  .site .carte-test { margin: 0 0 32px; padding: 30px 34px; grid-template-columns: 72px minmax(0, 1fr) minmax(220px, 300px); column-gap: 26px; align-items: center; gap: 6px 26px; }
-  .site .page-accueil > .carte-test.fait { margin-top: 32px; }
-  .site .carte-test > * { grid-column: 2; }
-  .site .carte-test > .carte-test-icone { grid-column: 1; grid-row: 1 / span 6; width: 72px; height: 72px; }
-  .site .carte-test > .carte-test-icone .icone { width: 38px; height: 38px; }
-  .site .carte-test > .carte-test-actions { grid-column: 3; grid-row: 1 / span 6; margin: 0; }
-  .site .carte-test-titre { font-size: 34px; }
-  .site .carte-test-texte { font-size: 16px; }
-  /* À la une : l'article monde avec sa photo, l'article politique à côté */
-  .site .a-la-une { display: block; margin: 0 0 36px; }
-  .une-grille { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
-  .a-la-une.seule .une-grille { grid-template-columns: minmax(0, 1fr); }
-  .une-carte { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; text-decoration: none; color: var(--rt); background: var(--rf); transition: transform .15s, box-shadow .15s; }
-  .une-carte:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(20, 30, 60, .16); }
-  .une-carte .image-article { margin: 0; }
-  .une-monde { flex-direction: row; }
-  .une-monde .image-article { flex: 0 0 54%; display: flex; flex-direction: column; }
-  .une-carte .image-cadre { flex: 1; aspect-ratio: auto; min-height: 270px; border-radius: 0; }
-  .une-carte .image-legende { padding: 8px 14px 12px; }
-  .une-texte { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 18px 24px 20px; }
-  .une-politique .une-texte { padding-top: 24px; }
-  .une-date { font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 13px; }
-  .une-titre { font: 800 27px/1.18 var(--titre); letter-spacing: -.4px; color: #111; text-wrap: balance; }
-  .une-carte.rub-monde .une-titre { color: #fff; }
-  .une-chapo { font-size: 16px; line-height: 1.5; color: #222; }
-  .une-carte.rub-monde .une-chapo { color: #d6d6d6; }
-  .une-lire { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 6px; font-weight: 700; font-size: 15px; }
-  .site .info-jour { min-height: 68px; }
-  .site .info-jour-texte { font-size: 18px; }
+
+  /* Le test : un bandeau d'une ligne sous la manchette (en bas une fois fait) */
+  .site .carte-test { margin: 0 0 24px; padding: 16px 22px; border-radius: 14px; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 2px 18px; }
+  .site .page-accueil > .carte-test.fait { margin: 34px 0 0; }
+  .site .carte-test > * { grid-column: 2; margin: 0; }
+  .site .carte-test > .carte-test-icone { grid-column: 1; grid-row: 1 / span 6; width: 44px; height: 44px; }
+  .site .carte-test > .carte-test-actions { grid-column: 3; grid-row: 1 / span 6; min-width: 200px; }
+  .site .carte-test > .carte-test-sur { display: none; }
+  .site .carte-test-titre { font-size: 24px; }
+  .site .carte-test-texte { font-size: 15px; }
 
   /* Candidats : raccourcis côte à côte, puis les visages en grand */
   .site .candidats-reste:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 0 16px; }
@@ -2358,12 +2414,26 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
 }
 /* Petite fenêtre d'ordinateur : le bouton du test passe sous le texte, les sous-onglets se serrent */
 @media (min-width: 1000px) and (max-width: 1239px) {
-  .site .carte-test { grid-template-columns: 72px minmax(0, 1fr); }
-  .une-grille { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
-  .une-monde { flex-direction: column; }
-  .une-monde .image-article { flex: none; }
-  .une-carte .image-cadre { flex: none; min-height: 0; aspect-ratio: 16 / 9; }
-  .site .carte-test > .carte-test-actions { grid-column: 2; grid-row: auto; max-width: 320px; margin-top: 8px; }
+  .manchette-titre { font-size: 64px; letter-spacing: -2.5px; }
+  .manchette { gap: 14px; }
+  .manchette-devise { font-size: 13.5px; white-space: nowrap; }
+  .manchette-compte strong { font-size: 24px; white-space: nowrap; }
+  .manchette-compte span { font-size: 12.5px; }
+  .manchette-pdf { font-size: 12px; padding: 6px 10px 6px 8px; }
+  .manchette-oreille.droite { gap: 10px; }
+  .j-haut { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: 'une politique' 'bref bref'; row-gap: 30px; }
+  .j-haut.sans-bref { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: 'une politique'; }
+  .j-une { padding: 0 24px 0 0; border-left: 0; }
+  .j-politique { padding: 0 0 0 24px; }
+  .j-bref { padding: 0; }
+  .j-breves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+  .j-breves li:nth-child(2) { border-top: 0; }
+  .j-breves li:nth-child(2) a { padding-top: 0; }
+  .principal .j-titre { font-size: 32px; }
+  .j-rangee { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 28px; }
+  .j-rangee > :nth-child(odd) { padding-left: 0; border-left: 0; }
+  .j-rangee > :nth-child(even) { padding-right: 0; }
+  .j-deux { grid-template-columns: minmax(0, 1fr); }
   .site .sous-onglets-rail { gap: 0; }
   .site .sous-onglet { font-size: 14px; gap: 5px; padding-left: 6px; padding-right: 6px; }
   .site .sous-onglet:first-child { margin-left: -6px; }
