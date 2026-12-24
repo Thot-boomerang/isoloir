@@ -611,7 +611,7 @@ function ecranResultat(ctx, niveau, r, focus, garderDefilement = false) {
     corps = [
       serre ? encadreSerre(serre) : null,
       notePourcentage(),
-      h('ol', { class: 'bouss-resultats' }, top.map((x, i) => h('li', null, carteResultat(x, i + 1, r.nbReponses)))),
+      h('ol', { class: 'bouss-resultats' }, top.map((x, i) => h('li', null, carteResultat(x, i + 1, r.nbReponses, r.compares)))),
       top.length > B.NB_RESULTATS ? h('p', { class: 'aide bouss-egalite' }, 'Égalité au 4e rang : les candidats à égalité sont tous montrés.') : null,
       r.compares.some((x) => B.estRetire(x, retires)) ? h('p', { class: 'aide bouss-egalite' }, 'Les candidats que vous avez retirés ne sont pas dans ce top : leur rang reste visible dans le classement complet.') : null,
       blocPartage(top, niveau, prof ? prof.nom : null),
@@ -790,7 +790,7 @@ function blocPartage(top, niveau, nomProfil = null) {
 // ---------- Les 4 premiers, puis tous ----------
 
 /** Carte d'un des premiers (même taille pour chacun) : rang, photo, nom, proximité, accords et désaccords forts dépliables. */
-function carteResultat(x, rang, n) {
+function carteResultat(x, rang, n, compares) {
   const c = x.candidat; // pour des candidatures liées : le membre dont les positions sont comparées
   const v = vu(x);
   const { accords, desaccords } = B.pointsForts(x.details);
@@ -819,8 +819,9 @@ function carteResultat(x, rang, n) {
     h('p', { class: 'bouss-proximite' }, h('strong', null, `${x.pourcent} % de proximité`), `, d’accord sur ${x.nbAccords} des ${x.communes} questions comparées`),
     h('p', { class: 'bouss-base' }, baseCalcul(x.communes, n)),
     x.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
+    petitTexte(x, compares),
     replie(`carte:${c.id}`,
-      h('summary', null, 'Ce qui vous rapproche et vous éloigne', icone('suite', 16)),
+      h('summary', null, 'Des exemples d’accords et de désaccords', icone('suite', 16)),
       h('div', { class: 'bouss-detail-corps' },
         h('p', { class: 'bouss-detail-titre accord' }, icone('egal', 16), 'D’accord'),
         accords.length ? h('ul', { class: 'bouss-points' }, accords.map(ligne)) : h('p', { class: 'gris petit-texte' }, 'Pas d’accord fort.'),
@@ -829,6 +830,11 @@ function carteResultat(x, rang, n) {
     h('div', { class: 'bouss-resultat-actions' },
       h('a', { class: 'btn-quiz secondaire bouss-voir-detail', href: `#/boussole/detail/${c.id}` }, 'Voir tout le détail'),
       h('a', { class: 'lien-suite bouss-fiche', href: `#/candidat/${c.id}` }, x.groupe ? `Voir la fiche de ${nomCourt(c)}` : 'Voir sa fiche', icone('suite', 18))));
+}
+
+/** Le petit texte en 3 parties sous le pourcentage (contrat, 24/12/2026). */
+function petitTexte(x, compares) {
+  return h('div', { class: 'bouss-texte' }, B.texteProximite(x, compares).map((p) => h('p', null, h('strong', null, p.titre), ' ', p.texte)));
 }
 
 /** Part de vos réponses sur lesquelles la position du candidat est connue, en %. */
@@ -1051,6 +1057,7 @@ export async function vueDetailBoussole(id) {
       h('p', { class: 'bouss-proximite' }, h('strong', null, `${m.pourcent} % de proximité`), `, d’accord sur ${m.nbAccords} des ${m.communes} questions comparées`),
       h('p', { class: 'bouss-base' }, baseCalcul(m.communes, d.total)),
       m.peu ? h('p', { class: 'bouss-peu' }, icone('info', 14), 'Comparé sur peu de questions') : null,
+      petitTexte(m, r.compares),
       h('p', { class: 'bouss-detail-resume' }, `Vos ${d.total} réponses, une par une : ${d.convergences.length} d’accord, ${d.memeSens.length ? `${d.memeSens.length} dans la même direction, ` : ''}${d.divergences.length} pas d’accord, ${d.sansPosition.length} sans position connue.`),
       mention(),
       h('p', { class: 'aide bouss-detail-ordre' }, 'Dans chaque groupe, vos questions « très importantes » d’abord, puis l’ordre des thèmes.'),

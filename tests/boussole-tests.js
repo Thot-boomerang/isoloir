@@ -466,6 +466,22 @@ test('autre candidat : les comparés par ordre alphabétique (accents et majuscu
   egal(B.choixAutreCandidat([]), []);
 });
 
+// ---------- Petit texte sous le pourcentage ----------
+test('petit texte en 3 parties : thèmes qui rapprochent, qui éloignent, score face à la moyenne (contrat, 24/12/2026)', () => {
+  const d = (axe, oui, non, demi = 0) => [...Array(oui).fill(1), ...Array(non).fill(0), ...Array(demi).fill(0.5)].map((accord) => ({ q: { axe }, accord }));
+  const x = { pourcent: 41, details: [...d('economie_emploi', 4, 2), ...d('services_publics', 3, 1, 1), ...d('ecologie', 0, 5), ...d('securite', 1, 2), ...d('inconnu', 1, 1), ...d('international', 1, 0)] };
+  const t = B.texteProximite(x, [x, { pourcent: 25 }, { pourcent: 18 }]);
+  egal(t.map((p) => p.titre), ['Ce qui vous rapproche', 'Ce qui vous éloigne', 'Que veut dire 41\u00a0% ?']);
+  egal(t[0].texte, 'Vos idées se rejoignent surtout sur l’économie et l’emploi (4 accords sur 6 questions) et sur les services publics (3 sur 5).');
+  egal(t[1].texte, 'Vos idées s’éloignent surtout sur l’écologie et l’énergie (5 désaccords sur 5 questions) et sur la sécurité et la justice (2 sur 3).');
+  egal(t[2].texte.startsWith('En moyenne, les candidats sont à 28\u00a0% avec vous. Ce score est 13 points au-dessus. 100\u00a0% n’existe presque jamais'), true);
+  const y = { pourcent: 20, details: [...d('autres', 1, 1), ...d('ecologie', 1, 1)] };
+  const u = B.texteProximite(y, [x, y]);
+  egal([u[0].texte, u[1].texte], ['Aucun grand sujet ne vous rapproche vraiment : vos accords sont dispersés.', 'Aucun grand sujet ne vous sépare vraiment : vos désaccords sont dispersés.']);
+  egal(/11 points en dessous/.test(u[2].texte), true);
+  egal(/Ce score est dans la moyenne/.test(B.texteProximite(y, [y])[2].texte), true);
+});
+
 // ---------- Profil politique du lecteur (contrat, 19/12/2026) ----------
 
 /** Question notée : `notes` = { option: { axe: note } }. */

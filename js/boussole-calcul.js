@@ -353,6 +353,38 @@ const rangTheme = (q) => {
   return i < 0 ? ORDRE_THEMES.length - 1 : i;
 };
 
+/** Grands thèmes, dans la phrase « Vos idées se rejoignent surtout sur … ». */
+const SUR_THEME = {
+  international: 'la politique étrangère et la défense', economie_emploi: 'l’économie et l’emploi', services_publics: 'les services publics',
+  securite: 'la sécurité et la justice', ecologie: 'l’écologie et l’énergie', autres: 'l’immigration, les institutions et la société',
+};
+
+/**
+ * Le petit texte sous le pourcentage d'un candidat, en 3 parties (contrat, 24/12/2026 ; mêmes règles que l'app) :
+ * ce qui vous rapproche (2 thèmes au plus : 2 accords au moins et la moitié du thème), ce qui vous éloigne (2 désaccords au
+ * moins et plus de la moitié), et comment lire le score face à la moyenne des candidats comparés. Demi-points : ni l'un ni
+ * l'autre. `x` : { pourcent, details } ; `compares` : tous les candidats comparés. Renvoie [{ titre, texte }].
+ */
+export function texteProximite(x, compares) {
+  const themes = ORDRE_THEMES.map((id, i) => {
+    const l = x.details.filter((d) => rangTheme(d.q) === i);
+    return { id, n: l.length, oui: l.filter((d) => d.accord >= 1 - EPS).length, non: l.filter((d) => d.accord <= EPS).length };
+  });
+  const choisir = (cle, garde) => themes.filter((t) => t[cle] >= 2 && garde(t[cle] * 2, t.n))
+    .sort((a, b) => b[cle] * a.n - a[cle] * b.n || b[cle] - a[cle]).slice(0, 2); // tri stable : ordre des thèmes
+  const phrase = (l, cle, mot) => l.map((t, i) => `sur ${SUR_THEME[t.id]} (${t[cle]} ${i ? '' : `${mot} `}sur ${t.n}${i ? '' : ' questions'})`).join(' et ');
+  const pres = choisir('oui', (a, n) => a >= n);
+  const loin = choisir('non', (a, n) => a > n);
+  const moyenne = Math.round(compares.reduce((s, y) => s + y.pourcent, 0) / Math.max(1, compares.length));
+  const e = x.pourcent - moyenne;
+  const ecart = Math.abs(e) <= 2 ? 'Ce score est dans la moyenne' : `Ce score est ${Math.abs(e)} points ${e > 0 ? 'au-dessus' : 'en dessous'}`;
+  return [
+    { titre: 'Ce qui vous rapproche', texte: pres.length ? `Vos idées se rejoignent surtout ${phrase(pres, 'oui', 'accords')}.` : 'Aucun grand sujet ne vous rapproche vraiment : vos accords sont dispersés.' },
+    { titre: 'Ce qui vous éloigne', texte: loin.length ? `Vos idées s’éloignent surtout ${phrase(loin, 'non', 'désaccords')}.` : 'Aucun grand sujet ne vous sépare vraiment : vos désaccords sont dispersés.' },
+    { titre: `Que veut dire ${x.pourcent}\u00a0% ?`, texte: `En moyenne, les candidats sont à ${moyenne}\u00a0% avec vous. ${ecart}. 100\u00a0% n’existe presque jamais : chaque question a plusieurs réponses, et même deux candidats proches ne choisissent pas toujours la même.` },
+  ];
+}
+
 /** Étiquette d'un accord : 1 → `daccord`, 0,5 (même sens) → `proche`, 0 → `oppose`. */
 export function etiquetteAccord(a) {
   if (a >= 1 - EPS) return 'daccord';

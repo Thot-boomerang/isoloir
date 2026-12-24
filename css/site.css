@@ -2004,6 +2004,9 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
 
 /* Sur quoi le pourcentage du test est calculé */
 .bouss-base { margin: 2px 0 0; font-size: 13px; color: var(--gris); }
+.bouss-texte { display: grid; gap: 8px; margin: 12px 0 4px; padding: 12px; border-radius: 12px; background: #EEF1F8; font-size: 14.5px; line-height: 1.42; color: #222; }
+.bouss-texte p { margin: 0; }
+.bouss-texte strong { display: block; color: var(--primaire); }
 .bouss-tous-base { display: block; font-size: 12px; color: var(--gris); }
 .bouss-note-pct { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px; padding: 12px; border-radius: 12px; background: #FFF4D6; font-size: 14px; line-height: 1.4; }
 .bouss-note-pct .icone { flex: none; margin-top: 2px; color: #8A5A00; }
