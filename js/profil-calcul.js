@@ -3,9 +3,9 @@
 // - 4 axes notés de −1 à +1 : moyenne, pondérée par l'importance (0,5, 1 ou 2 ; 21/12/2026), des `axes[axe]` (−2 à 2) des options
 //   choisies, sur les questions répondues dont l'option a une valeur pour cet axe, divisée par 2 ;
 // - au moins 3 réponses qui touchent un axe pour le noter (4 avant le 23/12/2026), sinon « Pas assez de réponses sur ce sujet » ;
-// - nom du profil : TOUJOURS donné dès 25 réponses (24/12/2026), et avant si 3 axes au moins sont notés : le `prototype` le
-//   plus proche sur les axes qui ont au moins 1 réponse (distance euclidienne ; égalité : le premier du fichier ; un axe vide
-//   ne vaut jamais « au milieu ») ; les axes de moins de 3 réponses sont signalés sous le nom ; sinon « Profil incomplet » ;
+// - nom du profil : TOUJOURS donné dès 25 réponses (24/12/2026), et avant si 3 axes au moins sont notés. Il est composé
+//   (`nomProfil`) à partir des seuls axes qui penchent, du plus fort au moins fort ; « Modéré » seulement si aucun ne penche ;
+// - les prototypes de profils.json ne servent plus qu'aux familles proches, quand 3 axes au moins penchent (`prototypeProche`) ;
 // - mot d'intensité : « nettement » au-delà de 0,6 en valeur absolue, « plutôt » de 0,2 à 0,6, « au milieu » en dessous.
 // Sans profils valides ou sans aucune option notée (`axes` absent), pas de profil : le reste du test marche.
 
@@ -20,11 +20,6 @@ export const MIN_REPONSES_PROFIL = 25;
 export const texteIncomplet = (n) => {
   const manque = Math.max(1, MIN_REPONSES_PROFIL - n);
   return `Encore ${manque} réponse${manque > 1 ? 's' : ''} pour découvrir ton profil`;
-};
-/** Sous le nom : les sujets où le lecteur a trop peu répondu pour que le profil soit sûr (null si aucun). */
-export const texteFragile = (prof) => {
-  const l = prof && prof.profil ? AXES.filter((a) => !prof.axes[a].assez).map((a) => LIBELLES_AXES[a].nom) : [];
-  return l.length ? `À prendre avec prudence sur : ${l.join(', ')}. Tu as répondu à moins de 3 questions là-dessus.` : null;
 };
 
 /** Libellés des axes : nom, pôle −1, pôle +1 (formulations du contrat, en court). */
@@ -69,6 +64,51 @@ export function intensite(v) {
 /** Le côté d'un axe vers lequel penche la valeur : 'moins', 'plus' ou null (au milieu). */
 export const cote = (v) => (Math.abs(v) < 0.2 - EPS ? null : v < 0 ? 'moins' : 'plus');
 
+/** Mots des noms de profil : [en tête, après « à tendance »] pour chaque côté. L'écologie « après le reste » se dit à la fin. */
+const MOTS_NOM = {
+  economie: { moins: ['social', 'sociale'], plus: ['libéral', 'libérale'] },
+  societe: { moins: ['progressiste', 'progressiste'], plus: ['conservateur', 'conservatrice'] },
+  europe: { moins: ['pro-européen', 'pro-européenne'], plus: ['souverainiste', 'souverainiste'] },
+  ecologie: { moins: ['écologiste', 'écologiste'] },
+};
+const SECOND_PLAN = ', l’écologie au second plan';
+const liste = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}`);
+
+/**
+ * Le nom composé (contrat, 24/12/2026) à partir de { axe: valeur de −1 à 1 } (axes notés seulement), même règle que l'app :
+ * les axes qui penchent (0,2 et plus), du plus fort au moins fort (égalité : ordre des axes). En tête : ceux de plus de 0,6
+ * (2 au plus), sinon le plus fort ; les autres après « à tendance ». Un sujet au milieu n'est jamais nommé.
+ */
+export function nomProfil(valeurs) {
+  const tri = AXES.filter((a) => typeof valeurs[a] === 'number').map((a) => ({ a, v: valeurs[a], f: Math.round(Math.abs(valeurs[a]) * 1e6) }))
+    .sort((x, y) => y.f - x.f || AXES.indexOf(x.a) - AXES.indexOf(y.a));
+  const mot = (x, i) => (MOTS_NOM[x.a][x.v < 0 ? 'moins' : 'plus'] || [])[i];
+  const penchent = tri.filter((x) => cote(x.v) && mot(x, 0));
+  const secondPlan = tri.some((x) => cote(x.v) && !mot(x, 0));
+  const maj = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  if (!penchent.length) {
+    if (secondPlan) return `Modéré${SECOND_PLAN}`;
+    const leger = tri.find((x) => x.f >= 100000 && mot(x, 1));
+    return leger ? `Modéré à légère tendance ${mot(leger, 1)}` : 'Modéré, au cas par cas';
+  }
+  const forts = penchent.filter((x) => intensite(x.v) === 'nettement').slice(0, 2);
+  const tete = forts.length ? forts : [penchent[0]];
+  const reste = penchent.filter((x) => !tete.includes(x));
+  let nom = maj(liste(tete.map((x) => mot(x, 0))));
+  if (reste.length) nom += ` à tendance ${liste(reste.map((x) => mot(x, 1)))}`;
+  else if (tete.length === 1) nom += ' avant tout';
+  if (secondPlan) return penchent.length <= 2 ? nom + SECOND_PLAN : nom;
+  return !reste.length && tri.length > penchent.length ? `${nom}, modéré sur le reste` : nom;
+}
+
+/** Pour les familles proches : le prototype le plus proche du même côté sur tous les axes qui penchent (3 au moins), ou null. */
+export function prototypeProche(valeurs, profils) {
+  const axes = AXES.filter((a) => typeof valeurs[a] === 'number');
+  const penchent = axes.filter((a) => cote(valeurs[a]));
+  if (penchent.length < 3) return null;
+  return profilLePlusProche(valeurs, profils.filter((p) => penchent.every((a) => p.prototype[a] * valeurs[a] > 0)), axes);
+}
+
 /** Le profil le plus proche d'un point (distance euclidienne sur les axes donnés ; égalité : le premier). */
 export function profilLePlusProche(point, profils, axes = AXES) {
   let meilleur = null; let d0 = Infinity;
@@ -83,8 +123,9 @@ export function profilLePlusProche(point, profils, axes = AXES) {
  * Le profil du lecteur, ou null (pas de profils ou aucune option notée), comme l'app 1.15. L'écran de résultat n'existe
  * qu'à partir de 20 réponses.
  * `questions` : celles du niveau du résultat ; `reponses` : { qid: { option, importance } } (option null : « Sans avis »).
- * Renvoie { axes: { economie: { valeur, n, assez, intensite, cote }, … }, point, complet, nb, profil } ; `profil` est null
- * (profil incomplet) avec moins de 25 réponses et moins de 3 axes notés ; `complet` : les 4 axes sont notés.
+ * Renvoie { axes: { economie: { valeur, n, assez, intensite, cote }, … }, point, complet, nb, nom, profil } ; `nom` est null
+ * (profil incomplet) avec moins de 25 réponses et moins de 3 axes notés ; `profil` : le prototype des familles proches, ou
+ * null ; `complet` : les 4 axes sont notés.
  */
 export function calculerProfil(questions, reponses, fichierProfils) {
   const profils = profilsValides(fichierProfils);
@@ -113,10 +154,10 @@ export function calculerProfil(questions, reponses, fichierProfils) {
   }
   const complet = AXES.every((a) => axes[a].assez);
   const nb = nbReponses(questions, reponses);
-  const touches = AXES.filter((a) => poids[a] > 0);
-  const nomme = touches.length > 0 && (nb >= MIN_REPONSES_PROFIL || AXES.filter((a) => axes[a].assez).length >= MIN_AXES_NOM);
-  const brut = Object.fromEntries(touches.map((a) => [a, Math.max(-1, Math.min(1, somme[a] / poids[a] / 2))]));
-  return { axes, point, complet, nb, profil: nomme ? profilLePlusProche(brut, profils, touches) : null };
+  const notes = AXES.filter((a) => axes[a].assez);
+  const valeurs = Object.fromEntries(notes.map((a) => [a, axes[a].valeur]));
+  const nomme = nb >= MIN_REPONSES_PROFIL || notes.length >= MIN_AXES_NOM;
+  return { axes, point, complet, nb, nom: nomme ? nomProfil(valeurs) : null, profil: nomme ? prototypeProche(valeurs, profils) : null };
 }
 
 /** Le texte d'une jauge, comme l'app 1.15 : « Plutôt : marché », « Nettement : l’écologie d’abord », « Au milieu ». */
@@ -132,5 +173,5 @@ export const COMMENT_CALCULE = [
   'Chaque réponse du test a une note sur un ou plusieurs de ces 4 sujets, de −2 à +2 : c’est un choix de la rédaction, le même pour tout le monde.',
   'Pour chaque sujet, la jauge fait la moyenne des notes de tes réponses, en comptant double celles marquées « Très important » et pour moitié celles marquées « Compte peu pour moi ».',
   'Il faut au moins 3 réponses sur un sujet pour remplir sa jauge ; « Sans avis » ne compte pas.',
-  'Dès 25 réponses, tu as toujours un nom de profil : celui dont le portrait type est le plus proche de tes réponses : il décrit des idées, pas une personne, et ne tient jamais compte des candidats.',
+  'Dès 25 réponses, tu as toujours un nom de profil. Il ne cite que les sujets où tu penches d’un côté, en commençant par le plus marqué. Il décrit des idées, pas une personne, et ne tient jamais compte des candidats.',
 ];

@@ -93,17 +93,14 @@ export async function dessinerImage({ lignes, niveau, profil = null, logo = '', 
   // Nom du profil, sous le titre (s'il y en a un).
   const nomProfil = String(profil || '').replace(/\s+/g, ' ').trim();
   if (nomProfil) {
-    const debut = 'Mon profil\u202f: ';
-    ctx.font = `600 30px ${CORPS}`;
-    const ld = ctx.measureText(debut).width;
-    const taille = ajuster(ctx, nomProfil, L - 2 * M - ld, 34, 22, 800, CORPS);
-    y += 54;
-    ctx.font = `600 30px ${CORPS}`;
-    ctx.fillStyle = 'rgba(255, 255, 255, .82)';
-    ctx.fillText(debut, M, y);
-    ctx.font = `800 ${taille}px ${CORPS}`;
+    // Un nom composé peut être long (24/12/2026) : 2 lignes au plus.
+    ctx.font = `800 34px ${CORPS}`;
     ctx.fillStyle = OR;
-    ctx.fillText(nomProfil, M + ld, y);
+    y += 12;
+    for (const l of couperLignes(ctx, `Mon profil\u202f: ${nomProfil}`, L - 2 * M, 2)) {
+      y += 42;
+      ctx.fillText(l, M, y);
+    }
   }
 
   // Carte blanche avec les candidats.

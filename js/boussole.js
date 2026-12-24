@@ -16,7 +16,7 @@ import { glossaireDeLaPage, reperer } from './glossaire.js';
 import { propositionNotifications, activerNotifications } from './notifications.js';
 import { compterTestTermine, compteurTests, texteCompteur } from './stats.js';
 import { texteTop, ligneImage, fabriquerImage, partagerImage, messagePartage } from './partage-test.js';
-import { calculerProfil, AXES as AXES_PROFIL, LIBELLES_AXES, texteJauge, COMMENT_CALCULE, MIN_REPONSES_PROFIL, texteIncomplet, texteFragile } from './profil-calcul.js';
+import { calculerProfil, AXES as AXES_PROFIL, LIBELLES_AXES, texteJauge, COMMENT_CALCULE, MIN_REPONSES_PROFIL, texteIncomplet } from './profil-calcul.js';
 import { FAMILLES } from './echiquier.js';
 import { lireLiees, groupeDe } from './liees.js';
 
@@ -299,7 +299,7 @@ function ecranAccueil(ctx) {
       h('span', { class: 'bouss-intro-icone', 'aria-hidden': 'true' }, icone('boussole', 30)),
       titre,
       h('p', null, `${ctx.rapides.length} questions sur des sujets de la campagne. À la fin, vous voyez les 4 candidats dont les positions sont les plus proches des vôtres, puis, si vous voulez, le classement de tous.`),
-      ctx.profils ? h('p', { class: 'bouss-intro-profil' }, h('strong', null, `Dès ${MIN_REPONSES_PROFIL} réponses, vous découvrez aussi votre profil politique`), ' : un nom et quelques lignes qui résument vos idées.') : null),
+      ctx.profils ? h('p', { class: 'bouss-intro-profil' }, h('strong', null, `Dès ${MIN_REPONSES_PROFIL} réponses, vous découvrez aussi votre profil politique`), ' : un nom qui résume vos idées.') : null),
     h('ul', { class: 'bouss-regles' },
       h('li', null, icone('coche', 18), h('span', null, 'Pendant les questions, aucun candidat n’est montré : seulement la question et les réponses possibles.')),
       h('li', null, icone('coche', 18), h('span', null, 'Un mot difficile ? Touchez « ? » à côté de la question.')),
@@ -614,7 +614,7 @@ function ecranResultat(ctx, niveau, r, focus, garderDefilement = false) {
       h('ol', { class: 'bouss-resultats' }, top.map((x, i) => h('li', null, carteResultat(x, i + 1, r.nbReponses)))),
       top.length > B.NB_RESULTATS ? h('p', { class: 'aide bouss-egalite' }, 'Égalité au 4e rang : les candidats à égalité sont tous montrés.') : null,
       r.compares.some((x) => B.estRetire(x, retires)) ? h('p', { class: 'aide bouss-egalite' }, 'Les candidats que vous avez retirés ne sont pas dans ce top : leur rang reste visible dans le classement complet.') : null,
-      blocPartage(top, niveau, prof && prof.profil ? prof.profil.nom : null),
+      blocPartage(top, niveau, prof ? prof.nom : null),
       blocRetirer(r, retires, redessiner),
       blocTous(r, niveau, top, retires),
       blocExclus,
@@ -661,12 +661,11 @@ function encadreSerre(serre) {
 // ---------- Profil politique du lecteur ----------
 
 /**
- * En tête du résultat (contrat, 19/12/2026) : « Tes réponses dessinent un profil », son nom, sa description, les 4 jauges
+ * En tête du résultat (contrat, 19/12/2026) : « Tes réponses dessinent un profil », son nom (sans texte en dessous), les 4 jauges
  * avec leur mot d'intensité, les familles politiques proches, et « Comment c'est calculé ? ». Jamais « Tu es… ».
  */
 function blocProfil(prof, niveau) {
-  const pr = prof.profil; // null : profil incomplet (moins de 25 réponses et moins de 3 axes notés)
-  const fragile = texteFragile(prof);
+  const pr = prof.profil; // le prototype des familles proches, null si moins de 3 sujets penchent
   const familles = (pr && Array.isArray(pr.familles_proches) ? pr.familles_proches : [])
     .filter((f) => f !== 'inclassable' && FAMILLES[f]).map((f) => FAMILLES[f]);
   const jauge = (axe) => {
@@ -686,9 +685,7 @@ function blocProfil(prof, niveau) {
     h('ul', null, COMMENT_CALCULE.map((t) => h('li', null, t))));
   return h('section', { class: 'profil', 'aria-labelledby': `profil-titre-${niveau}` },
     h('h2', { class: 'profil-intro', id: `profil-titre-${niveau}`, tabindex: '-1' }, 'Tes réponses dessinent un profil'),
-    pr ? h('p', { class: 'profil-nom' }, pr.nom) : h('p', { class: 'profil-incomplet' }, texteIncomplet(prof.nb)),
-    pr && typeof pr.description === 'string' && pr.description.trim() ? h('p', { class: 'profil-description' }, pr.description) : null,
-    fragile ? h('p', { class: 'profil-fragile' }, fragile) : null,
+    prof.nom ? h('p', { class: 'profil-nom' }, prof.nom) : h('p', { class: 'profil-incomplet' }, texteIncomplet(prof.nb)),
     h('ul', { class: 'profil-axes' }, AXES_PROFIL.map(jauge)),
     familles.length ? h('p', { class: 'profil-familles' }, h('strong', null, 'Familles politiques proches : '), familles.join(', ')) : null,
     comment);

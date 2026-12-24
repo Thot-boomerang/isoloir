@@ -488,13 +488,13 @@ test('profil : moyenne des notes choisies divisée par 2, « important » compte
 test('profil : il faut au moins 3 réponses sur un axe ; « Sans avis » et options sans note ne comptent pas', () => {
   const rep = { e1: { option: 'g' }, e2: { option: 'g' }, e3: { option: null }, e5: { option: 'rien' } };
   const r0 = PR.calculerProfil(qsEco, rep, PROFILS);
-  egal([PR.AXES.every((x) => !r0.axes[x].assez), r0.complet, r0.profil], [true, false, null], 'aucun axe noté : profil incomplet :');
+  egal([PR.AXES.every((x) => !r0.axes[x].assez), r0.complet, r0.nom], [true, false, null], 'aucun axe noté : profil incomplet :');
   const qs = [...qsEco, ...[1, 2, 3, 4].map((i) => qAxes(`s${i}`, { o: { societe: 2 }, l: { societe: -2 } }))];
   const r = PR.calculerProfil(qs, { ...rep, s1: { option: 'o' }, s2: { option: 'o' }, s3: { option: 'o' }, s4: { option: 'o' } }, PROFILS);
   egal([r.axes.economie.n, r.axes.economie.assez, r.axes.economie.valeur], [2, false, 0], 'économie : 2 réponses');
   egal(PR.texteJauge('economie', r.axes.economie), 'Pas assez de réponses sur ce sujet');
   egal([r.axes.societe.valeur, r.axes.societe.intensite, PR.texteJauge('societe', r.axes.societe)], [1, 'nettement', 'Nettement : ordre, autorité']);
-  egal([r.complet, r.profil], [false, null], 'un axe noté sur 4 : profil incomplet, pas de nom :');
+  egal([r.complet, r.nom], [false, null], 'un axe noté sur 4 : profil incomplet, pas de nom :');
 });
 
 test('profil : mots d’intensité (nettement > 0,6, plutôt de 0,2 à 0,6, au milieu < 0,2)', () => {
@@ -522,39 +522,57 @@ test('profil : absent sans profils, sans notes d’axes (données actuelles) ou 
     { economie: 1, societe: 0, europe: 0, ecologie: 0 }, 'prototype borné, clé absente ou illisible à 0 :');
   const sansAxes = qsEco.map((q) => ({ ...q, options: q.options.map(({ id, libelle }) => ({ id, libelle })) }));
   egal(PR.calculerProfil(sansAxes, rep, PROFILS), null, 'pas de notes');
-  egal(PR.calculerProfil(qsEco, rep, PROFILS).profil, null, 'économie seule notée : incomplet :');
+  egal(PR.calculerProfil(qsEco, rep, PROFILS).nom, null, 'économie seule notée : incomplet :');
 });
 
-test('profil : nom donné dès 3 axes notés, sur ces seuls axes (contrat, 23/12/2026)', () => {
+test('profil : nom composé à partir des sujets qui penchent, du plus fort au moins fort (contrat, 24/12/2026)', () => {
+  for (const [v, nom] of [
+    [{ economie: -0.5, societe: 0.3, europe: 0.3, ecologie: -0.7 }, 'Écologiste à tendance sociale, conservatrice et souverainiste'],
+    [{ economie: 0, societe: 0.45, europe: 0.4, ecologie: -0.5 }, 'Écologiste à tendance conservatrice et souverainiste'],
+    [{ economie: -0.8, societe: -0.3, europe: -0.25, ecologie: -0.7 }, 'Social et écologiste à tendance progressiste et pro-européenne'],
+    [{ economie: 0.1, societe: 0.1, europe: 0, ecologie: -0.5 }, 'Écologiste avant tout, modéré sur le reste'],
+    [{ economie: 0.4, societe: 0, europe: 0, ecologie: 0.3 }, 'Libéral avant tout, l’écologie au second plan'],
+    [{ economie: -0.7, societe: 0, europe: 0, ecologie: -0.7 }, 'Social et écologiste, modéré sur le reste'],
+    [{ economie: 0.1, societe: 0.05, europe: -0.15, ecologie: 0 }, 'Modéré à légère tendance pro-européenne'],
+    [{ economie: 0, societe: 0.05, europe: 0, ecologie: 0.15 }, 'Modéré, au cas par cas'],
+    [{ economie: 0, societe: 0, europe: 0.1, ecologie: 0.3 }, 'Modéré, l’écologie au second plan'],
+    [{ economie: 0.3, societe: 0.3 }, 'Libéral à tendance conservatrice'],
+    [{ economie: 0.9 }, 'Libéral avant tout'],
+    [{ economie: 0.7, societe: 0.8, europe: 0.9, ecologie: -0.7 }, 'Souverainiste et conservateur à tendance libérale et écologiste'],
+    [{ economie: -0.2, societe: 0.19, europe: 0, ecologie: 0 }, 'Social avant tout, modéré sur le reste'],
+    [{ economie: 0.4, societe: -0.3, europe: -0.5, ecologie: 0.4 }, 'Pro-européen à tendance libérale et progressiste'],
+    [{ economie: 0.7, societe: 0.65, europe: 0.5, ecologie: 0.5 }, 'Libéral et conservateur à tendance souverainiste'],
+  ]) egal(PR.nomProfil(v), nom);
+});
+
+test('profil : nom dès 3 axes notés, sur ces seuls axes ; familles proches si 3 sujets penchent', () => {
   const q4 = (axe, sens) => [1, 2, 3, 4].map((i) => qAxes(`${axe}${i}`, { a: { [axe]: 2 * sens }, b: { [axe]: -2 * sens } }));
   const qs = [...q4('economie', -1), ...q4('societe', -1), ...q4('europe', -1), ...q4('ecologie', -1)];
   const tout = Object.fromEntries(qs.map((q) => [q.id, { option: 'a' }]));
   const r = PR.calculerProfil(qs, tout, PROFILS);
-  egal([r.complet, r.profil.id, r.point], [true, 'gauche-eco', { economie: -1, societe: -1, europe: -1, ecologie: -1 }]);
-  // Nettement d'un côté sur 3 axes, le 4e sans assez de réponses : le nom vient des 3 autres, l'axe vide ne vaut pas « au milieu ».
+  egal([r.complet, r.nom, r.profil.id, r.point], [true, 'Social et progressiste à tendance pro-européenne et écologiste', 'gauche-eco', { economie: -1, societe: -1, europe: -1, ecologie: -1 }]);
+  // L'écologie avec 2 réponses : ni dans le nom, ni comptée comme « au milieu ».
   const sansUne = { ...tout };
   delete sansUne.ecologie4; delete sansUne.ecologie3;
   const r2 = PR.calculerProfil(qs, sansUne, PROFILS);
-  egal([r2.complet, r2.profil.id, r2.axes.ecologie.assez, r2.axes.economie.intensite], [false, 'gauche-eco', false, 'nettement']);
-  const presque = { profils: [{ id: 'nul', nom: 'N', prototype: { economie: -1, societe: -1, europe: -1, ecologie: 1 } }, { id: 'loin', nom: 'L', prototype: { economie: -0.9, societe: -1, europe: -1, ecologie: 0 } }] };
-  egal(PR.calculerProfil(qs, sansUne, presque).profil.id, 'loin', '2 réponses sur l’écologie départagent, sans jauge');
-  egal(PR.texteFragile(r2), 'À prendre avec prudence sur : Écologie. Tu as répondu à moins de 3 questions là-dessus.');
-  egal(PR.texteFragile(r), null);
-  delete sansUne.ecologie2; delete sansUne.ecologie1;
-  egal(PR.calculerProfil(qs, sansUne, presque).profil.id, 'nul', 'l’axe vide ne pèse pas');
-  // Deux axes vides : pas de nom.
+  egal([r2.complet, r2.nom, r2.axes.ecologie.assez], [false, 'Social et progressiste à tendance pro-européenne', false]);
+  // Deux axes sans assez de réponses, moins de 25 réponses : pas de nom.
   delete sansUne.europe4; delete sansUne.europe3;
-  egal(PR.calculerProfil(qs, sansUne, PROFILS).profil, null);
+  egal(PR.calculerProfil(qs, sansUne, PROFILS).nom, null);
   egal([PR.texteIncomplet(20), PR.texteIncomplet(24)], ['Encore 5 réponses pour découvrir ton profil', 'Encore 1 réponse pour découvrir ton profil']);
+  // Moins de 3 sujets qui penchent : pas de familles ; un prototype du mauvais côté n'est jamais pris.
+  const ps = PR.profilsValides(PROFILS);
+  egal(PR.prototypeProche({ economie: 0.5, societe: 0.5, europe: 0, ecologie: 0 }, ps), null);
+  egal(PR.prototypeProche({ economie: 0.5, societe: 0.5, europe: 0.5, ecologie: 0 }, ps).id, 'droite-eco');
+  egal(PR.prototypeProche({ economie: 0.5, societe: 0.5, europe: -0.5, ecologie: 0 }, ps), null);
 });
 
 test('profil : toujours un nom dès 25 réponses, même sur un seul axe (contrat, 24/12/2026)', () => {
   const qs = Array.from({ length: 27 }, (_, i) => qAxes(`e${i}`, { g: { economie: -2 }, d: { economie: 2 } }));
   const rep = (n) => Object.fromEntries(qs.map((q, i) => [q.id, { option: i < n ? 'g' : null }]));
-  egal(PR.calculerProfil(qs, rep(24), PROFILS).profil, null, '24 réponses et 2 « Sans avis »');
+  egal(PR.calculerProfil(qs, rep(24), PROFILS).nom, null, '24 réponses et 2 « Sans avis »');
   const r = PR.calculerProfil(qs, rep(25), PROFILS);
-  egal([r.nb, r.profil.id, r.complet], [25, 'gauche-eco', false]);
-  egal(PR.texteFragile(r), 'À prendre avec prudence sur : Société, Europe, Écologie. Tu as répondu à moins de 3 questions là-dessus.');
+  egal([r.nb, r.nom, r.complet], [25, 'Social avant tout', false]);
 });
 
 test('profil : notes hors de −2…2 ou non entières ignorées ; profil calculé sans les candidats', () => {
@@ -593,7 +611,7 @@ async function testAsync(nom, f) {
 }
 await testAsync('partage : image avec le nom du profil sous le titre, toujours 1080 × 1080', async () => {
   const cv = await P.dessinerImage({ lignes: [1, 2, 3, 4].map((i) => ({ nom: `Candidat ${i}`, pourcent: 80 - i, couleur: '#335577', photo: null, initiales: 'C' })),
-    niveau: 'approfondi', profil: 'Un nom de profil assez long pour être réduit', photos: false });
+    niveau: 'approfondi', profil: 'Écologiste à tendance sociale, conservatrice et souverainiste', photos: false });
   if (cv.width !== 1080 || cv.height !== 1080) throw new Error('taille');
 });
 await testAsync('partage : image carrée 1080 × 1080 en PNG, dessinée sans réseau', async () => {
