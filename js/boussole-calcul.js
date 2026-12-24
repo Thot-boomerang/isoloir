@@ -111,11 +111,12 @@ export function accord(q, a, b) {
   return memeSens(q, a, b) ? 0.5 : 0;
 }
 
-const actif = (c) => c && c.statut !== 'retire';
+/** Le test ne compare que les candidats déclarés (contrat, 24/12/2026) : ni pressentis, ni retirés. */
+const actif = (c) => c && c.statut === 'declare';
 
 /**
  * Questions de la boussole : celles marquées `boussole: true` ; sans aucune, les questions `ordonnee`
- * où au moins 10 candidats non retirés ont une position, dont au moins un de gauche, un du centre et un de droite
+ * où au moins 10 candidats déclarés ont une position, dont au moins un de gauche, un du centre et un de droite
  * (familles de `BORDS`). Questions d'au moins 2 options seulement.
  */
 const questionsValides = (comparateur) => liste(comparateur && comparateur.questions)
@@ -191,10 +192,10 @@ const nomTri = (c) => String((c && (c.nom || c.nom_court || c.id)) || '')
  * - `compares` : candidats comparés, du plus proche au moins proche
  *   ({ candidat, proximite, pourcent, communes, peu (moins de 12 questions communes), details }) ;
  * - `resultats` : les 4 premiers (plus en cas d'égalité avec le 4e), vide s'il y a moins de 4 comparés ou si pas `pret` ;
- * - `exclus` : candidats non retirés qui n'ont pas assez de positions connues ({ candidat, communes, raison }),
+ * - `exclus` : candidats déclarés qui n'ont pas assez de positions connues ({ candidat, communes, raison }),
  *   raison : `aucune` (aucune question commune), `peu` (moins de 10, ou de 12 au test approfondi), `moitie` (moins de la
  *   moitié des réponses, test rapide), `tiers` (moins du tiers, test approfondi) ;
- * - `nbSuivis` : candidats non retirés (« N candidats comparés sur M »), un groupe de candidatures liées compté une fois ;
+ * - `nbSuivis` : candidats déclarés (« N candidats comparés sur M »), un groupe de candidatures liées compté une fois ;
  * - `groupes` (option) : candidatures liées (liees.js) ; chacune compte pour un seul candidat (voir `regrouper`).
  * `details` : [{ q, optionsLecteur, optionsCandidat, accord, poids }] dans l'ordre des questions ;
  * `nbAccords` : questions communes où une réponse au moins est la même (« d'accord sur N questions »).
@@ -278,7 +279,7 @@ export function premiersSansRetires(r, retires = new Set()) {
 
 /**
  * Candidatures liées (contrat, `candidatures_liees`, 19/12/2026) : un groupe compte pour un seul candidat.
- * `groupes` : ceux de liees.js (lireLiees), membres non retirés. Membre retenu : le titulaire s'il est comparé, sinon le
+ * `groupes` : ceux de liees.js (lireLiees), membres déclarés seulement (moins de 2 : le candidat garde sa ligne et son nom). Membre retenu : le titulaire s'il est comparé, sinon le
  * premier membre comparé dans l'ordre du groupe. Les autres membres sortent de `compares` (trié ensuite : à égalité
  * parfaite, le groupe se range selon son `libelle`, le nom affiché, comme dans l'app) et de `exclus`. Aucun membre comparé :
  * une seule ligne dans `exclus`, celle du titulaire. La ligne retenue porte `groupe` et `membresCompares` (les lignes de

@@ -212,9 +212,9 @@ test('`ambigu` ne compte ni pour ni contre', () => {
   egal([x.communes, x.pourcent], [12, 100]);
 });
 
-test('candidats retirés exclus du calcul et de la liste à part', () => {
-  const qs = serie(15, { parti: tout('a'), x: tout('a'), y: tout('b'), z: tout('c') });
-  const cs = [cand('parti', 'retire'), cand('x'), cand('y', 'pressenti'), cand('z')];
+test('seuls les candidats déclarés sont comparés : ni retirés, ni pressentis (contrat, 24/12/2026)', () => {
+  const qs = serie(15, { parti: tout('a'), x: tout('a'), y: tout('b'), z: tout('c'), p: tout('a') });
+  const cs = [cand('parti', 'retire'), cand('x'), cand('y'), cand('z'), cand('p', 'pressenti')];
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs);
   egal(r.compares.map((c) => c.candidat.id), ['x', 'y', 'z']);
   egal(r.exclus.length, 0);
@@ -747,11 +747,18 @@ test('liées : titulaire non comparé → le premier membre comparé ; aucun com
 test('liées : à égalité parfaite, le groupe se range par son libellé (le nom affiché), comme dans l’app', () => {
   // Tous à 100 % sur 20 questions : ordre alphabétique ; le groupe (membre retenu « zz ») se range à « Bb ou Zz ».
   const qs = serie(20, { zz: tout('a'), yy: tout('a'), a: tout('a'), c: tout('a'), d: tout('a') });
-  const cs = [{ id: 'zz', nom: 'Zz', statut: 'declare' }, { id: 'yy', nom: 'Yy', statut: 'pressenti' }, ...['a', 'c', 'd'].map((id) => ({ id, nom: id.toUpperCase(), statut: 'declare' }))];
+  const cs = [{ id: 'zz', nom: 'Zz', statut: 'declare' }, { id: 'yy', nom: 'Yy', statut: 'declare' }, ...['a', 'c', 'd'].map((id) => ({ id, nom: id.toUpperCase(), statut: 'declare' }))];
   const g = L.lireLiees(indexLie(cs, [{ id: 'g', candidats: ['zz', 'yy'], titulaire: 'zz', libelle: 'Bb ou Zz' }]));
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: g });
   egal(r.compares.map((x) => x.candidat.id), ['a', 'zz', 'c', 'd']);
   egal(r.resultats.map((x) => x.candidat.id), ['a', 'zz', 'c', 'd']);
+});
+
+test('liées : remplaçant pressenti, le titulaire a sa ligne et son nom (contrat, 24/12/2026)', () => {
+  const qs = serie(20, { tit: tout('a'), rem: tout('a'), x: tout('b'), y: tout('c'), z: tout('b') });
+  const cs = [cand('tit'), cand('rem', 'pressenti'), cand('x'), cand('y'), cand('z')];
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), cs, { groupes: L.lireLiees(indexLie(cs, [groupeRN()])) });
+  egal([r.compares.map((x) => x.candidat.id), r.compares.some((x) => x.groupe), r.nbSuivis], [['tit', 'x', 'z', 'y'], false, 4]);
 });
 
 test('liées : le regroupement peut faire tomber sous 4 comparés (aucun classement)', () => {

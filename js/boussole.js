@@ -576,7 +576,7 @@ function ecranResultat(ctx, niveau, r, focus, garderDefilement = false) {
   const prof = calculerProfil(questions, p.reponses, ctx.profils);
   const profil = prof ? blocProfil(prof, niveau) : null;
   const min = app ? B.MIN_COMMUNES_APPROFONDI : B.MIN_COMMUNES;
-  const nbCompares = `${pluriel(r.compares.length, 'candidat')} comparé${r.compares.length > 1 ? 's' : ''} sur ${r.nbSuivis}`;
+  const nbCompares = `${pluriel(r.compares.length, 'candidat')} comparé${r.compares.length > 1 ? 's' : ''} sur ${r.nbSuivis} déclarés`;
   const lecteur = `Calculé sur vos ${r.nbReponses} réponses${sansAvis ? `, sans les ${sansAvis} « Sans avis »` : ''}.`;
   const exclus = [...r.exclus].sort((x, y) => String(vu(x).nom).localeCompare(String(vu(y).nom), 'fr'));
   const blocExclus = exclus.length ? replie(`exclus:${niveau}`,
@@ -1127,6 +1127,7 @@ export const COMMENT_MARCHE = [
     'Quand une réponse coûte de l’argent (baisser un impôt, augmenter un budget…), elle dit comment c’est payé : en taxant, en réduisant d’autres dépenses ou en empruntant.',
   ] },
   { titre: 'Les positions des candidats', textes: [
+    'Seuls les candidats déclarés sont dans le test, pas ceux qui hésitent encore.',
     'La position de chaque candidat vient de son programme, de ses discours ou de ses entretiens, toujours avec la source et la date.',
     'Sans source, le candidat est « sans position connue » sur la question : on ne devine jamais ce qu’il pense.',
   ] },
