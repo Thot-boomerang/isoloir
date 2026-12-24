@@ -75,7 +75,7 @@ async function poster(f, url, corps) {
  * 503 : trop d'inscriptions aujourd'hui ou serveur indisponible). */
 export function messageEchec(e) {
   if (e && e.statut === 400) return 'La notification de confirmation n’a pas pu être envoyée. Réessayez dans un instant.';
-  if (e && e.statut === 503) return 'Le serveur des notifications est saturé pour aujourd’hui. Réessayez demain.';
+  if (e && e.statut === 503) return 'Le serveur des notifications est saturé pour le moment. Réessayez plus tard.';
   return 'Ça n’a pas marché. Vérifiez la connexion, puis réessayez.';
 }
 
@@ -468,7 +468,7 @@ function brancherReglages(zone, p) {
       } catch (e) {
         console.warn(e);
         if (e.message === 'abonnement-perdu') { rendreInactif('Le navigateur a coupé les notifications. Réactivez-les ici.'); return; }
-        dire(e && e.statut === 503 ? 'Pas enregistré : le serveur est saturé pour aujourd’hui. Réessayez demain.' : 'Pas enregistré : vérifiez la connexion, puis réessayez.', true);
+        dire(e && e.statut === 503 ? 'Pas enregistré : le serveur est saturé pour le moment. Réessayez plus tard.' : 'Pas enregistré : vérifiez la connexion, puis réessayez.', true);
       } finally {
         occupe = false;
         zone.classList.remove('occupe');

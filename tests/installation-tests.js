@@ -265,7 +265,7 @@ test('prolonger : renvoie l’abonnement au plus tous les 15 jours, seulement s�
 });
 test('messages d’échec : confirmation impossible (400), serveur saturé (503), autre', () => {
   egal(messageEchec({ statut: 400 }).includes('confirmation'), true);
-  egal(messageEchec({ statut: 503 }).includes('demain'), true);
+  egal(messageEchec({ statut: 503 }).includes('saturé'), true);
   egal(messageEchec(new Error('réseau')).includes('connexion'), true);
 });
 test('activer refusé : rien n’est envoyé', async () => {

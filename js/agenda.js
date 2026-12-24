@@ -39,8 +39,8 @@ export function compteARebours(ag, maintenant = new Date()) {
   return null;
 }
 
-/** « J-114 », « J-1 », « Aujourd'hui ». */
-export const libelleJours = (j) => (j === 0 ? 'Aujourd’hui' : `J-${j}`);
+/** « J-114 », « J-1 », « Jour J ». */
+export const libelleJours = (j) => (j === 0 ? 'Jour J' : `J-${j}`);
 
 /** « dimanche 11 avril 2027 » (date `AAAA-MM-JJ`). */
 export function dateLongue(j, avecJour = true) {

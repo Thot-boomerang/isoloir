@@ -62,6 +62,7 @@ const { vuePresidentielle } = await import('../js/presidentielle.js');
 const { trouverRoute, statDe } = await import('../js/navigation.js');
 const { lienPartage } = await import('../js/partager.js');
 const { articlesDuBilan } = await import('../js/stats.js');
+const { dateTampon } = await import('../js/outils.js');
 const { VERSION_SITE } = await import('../js/config.js');
 
 const CLE_LUS = 'actu.grandformat.lus';
@@ -152,11 +153,11 @@ await test('liste : grandes cartes avec tampon, titre, chapô et durée ; champs
   servir({ 'grands-formats/index.json': index([resume(ID, 1), { id: '2026-12-01-gf-nu', titre: 'Nu' }]) });
   const p = await G.vueGrandsFormats();
   const [a, b] = p.querySelectorAll('.gf-carte');
-  egal([a.querySelector('.image-cadre .tampon-date').textContent, a.querySelector('.gf-carte-titre').textContent, a.querySelector('.gf-duree').textContent], ['Hier', `Titre ${ID}`, '6 min de lecture']);
+  egal([a.querySelector('.image-cadre .tampon-date').textContent, a.querySelector('.gf-carte-titre').textContent, a.querySelector('.gf-duree').textContent], [dateTampon(ilYA(1)), `Titre ${ID}`, '6 min de lecture']);
   egal(a.querySelector('img').loading, 'lazy');
   egal([b.textContent, b.getAttribute('href')], ['Nu', '#/grand-format/2026-12-01-gf-nu']);
   a.querySelector('img').dispatchEvent(new Event('error'));
-  egal([!!a.querySelector('.image-cadre'), a.firstElementChild.textContent], [false, 'Hier'], 'photo absente : le tampon reste');
+  egal([!!a.querySelector('.image-cadre'), a.firstElementChild.textContent], [false, dateTampon(ilYA(1))], 'photo absente : le tampon reste');
 });
 
 await test('liste vide : un message, pas de sous-onglets', async () => {

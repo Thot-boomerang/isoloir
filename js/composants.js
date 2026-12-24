@@ -28,7 +28,7 @@ export function enTete({ surtitre, titre, edition, sombre }) {
     edition !== undefined ? dateEdition(edition) : null);
 }
 
-/** « Jeu. 18 déc. » en gros, « mis à jour à 11 h 55 » en petit dessous (contrat, « fil.json » : en-tête des écrans d'actualité). */
+/** « Jeudi 18 déc. » en gros, « mis à jour à 11 h 55 » en petit dessous (contrat, « fil.json » : en-tête des écrans d'actualité). */
 export function dateEdition(ed, maintenant = new Date()) {
   const maj = ed && misAJour(ed.publie_le, maintenant);
   return h('p', { class: 'entete-date' },

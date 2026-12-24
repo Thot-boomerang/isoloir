@@ -623,7 +623,7 @@ function ecranResultat(ctx, niveau, r, focus, garderDefilement = false) {
   const manquantes = sansReponse(p, niveau);
   const change = manquantes.length
     ? h('div', { class: 'bouss-change' }, icone('info', 18), h('div', null,
-      h('p', null, `Le test a changé : ${pluriel(manquantes.length, 'nouvelle question', 'nouvelles questions')}. Ce résultat est calculé sur vos réponses aux questions du test d’aujourd’hui.`),
+      h('p', null, `Le test a changé : ${pluriel(manquantes.length, 'nouvelle question', 'nouvelles questions')}. Ce résultat est calculé sur vos réponses aux questions du test actuel.`),
       h('button', { class: 'btn-quiz', type: 'button', onclick: () => {
         if (app) { p.niveau = 'approfondi'; p.posApp = p.ordreApp.indexOf(manquantes[0]); } else { p.niveau = 'rapide'; p.pos = p.ordre.indexOf(manquantes[0]); }
         ecrire(p); ecranQuestion(ctx, true);

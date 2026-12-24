@@ -73,39 +73,39 @@ const MAINTENANT = new Date('2026-12-18T12:30:00+01:00');
 
 // ---------- Dates ----------
 
-await test('date de carte : aujourd’hui et hier avec l’heure (heure de Paris)', () => {
-  egal(espaces(dateCarte('2026-12-18T19:40:00+01:00', { maintenant: MAINTENANT })), 'Aujourd’hui · 19 h 40');
-  egal(espaces(dateCarte('2026-12-17T08:15:00+01:00', { maintenant: MAINTENANT })), 'Hier · 8 h 15');
-  egal(espaces(dateCarte('2026-12-17T07:15:00Z', { maintenant: MAINTENANT })), 'Hier · 8 h 15', 'UTC ramené à Paris');
-  egal(espaces(dateCarte('2026-12-18T07:00:00+01:00', { maintenant: MAINTENANT })), 'Aujourd’hui · 7 h', 'heure ronde');
+await test('date de carte : jour même et veille, la date avec l’heure (heure de Paris)', () => {
+  egal(espaces(dateCarte('2026-12-18T19:40:00+01:00', { maintenant: MAINTENANT })), 'Vendredi 18 déc. · 19 h 40');
+  egal(espaces(dateCarte('2026-12-17T08:15:00+01:00', { maintenant: MAINTENANT })), 'Jeudi 17 déc. · 8 h 15');
+  egal(espaces(dateCarte('2026-12-17T07:15:00Z', { maintenant: MAINTENANT })), 'Jeudi 17 déc. · 8 h 15', 'UTC ramené à Paris');
+  egal(espaces(dateCarte('2026-12-18T07:00:00+01:00', { maintenant: MAINTENANT })), 'Vendredi 18 déc. · 7 h', 'heure ronde');
 });
 await test('date de carte : plus ancien = jour de la semaine, sans heure', () => {
-  egal(dateCarte('2026-12-15T14:23:00+01:00', { maintenant: MAINTENANT }), 'Mar. 15 déc.');
-  egal(dateCarte('2026-12-01T10:00:00+01:00', { maintenant: MAINTENANT }), 'Mar. 1er déc.');
-  egal(dateCarte('2025-12-15T10:00:00+01:00', { maintenant: MAINTENANT }), 'Lun. 15 déc. 2025', 'autre année');
-  egal(dateCarte('2026-12-17T23:30:00Z', { maintenant: MAINTENANT }), 'Aujourd’hui · 0 h 30', 'minuit passé à Paris');
+  egal(dateCarte('2026-12-15T14:23:00+01:00', { maintenant: MAINTENANT }), 'Mardi 15 déc.');
+  egal(dateCarte('2026-12-01T10:00:00+01:00', { maintenant: MAINTENANT }), 'Mardi 1er déc.');
+  egal(dateCarte('2025-12-15T10:00:00+01:00', { maintenant: MAINTENANT }), 'Lundi 15 déc. 2025', 'autre année');
+  egal(dateCarte('2026-12-17T23:30:00Z', { maintenant: MAINTENANT }), 'Vendredi 18 déc. · 0 h 30', 'minuit passé à Paris');
 });
 await test('date de carte : haut d’un article (avecHeure), date seule, illisible', () => {
-  egal(espaces(dateCarte('2026-12-15T14:05:00+01:00', { maintenant: MAINTENANT, avecHeure: true })), 'Mar. 15 déc. · 14 h 05');
+  egal(espaces(dateCarte('2026-12-15T14:05:00+01:00', { maintenant: MAINTENANT, avecHeure: true })), 'Mardi 15 déc. · 14 h 05');
   // Tampon de date des cartes (22/12/2026) : le jour seul.
-  egal(dateTampon('2026-12-18T19:40:00+01:00', { maintenant: MAINTENANT }), 'Aujourd’hui');
-  egal(dateTampon('2026-12-17T08:15:00+01:00', { maintenant: MAINTENANT }), 'Hier');
-  egal(dateTampon('2026-12-15T14:23:00+01:00', { maintenant: MAINTENANT }), 'Mar. 15 déc.');
+  egal(dateTampon('2026-12-18T19:40:00+01:00', { maintenant: MAINTENANT }), 'Vendredi 18 déc.');
+  egal(dateTampon('2026-12-17T08:15:00+01:00', { maintenant: MAINTENANT }), 'Jeudi 17 déc.');
+  egal(dateTampon('2026-12-15T14:23:00+01:00', { maintenant: MAINTENANT }), 'Mardi 15 déc.');
   egal(dateTampon('pas une date', { maintenant: MAINTENANT }), '');
-  egal(dateCarte('2026-12-17', { maintenant: MAINTENANT }), 'Hier', 'date seule');
-  egal(dateCarte('2026-12-15', { maintenant: MAINTENANT, avecHeure: true }), 'Mar. 15 déc.', 'date seule, pas d’heure');
+  egal(dateCarte('2026-12-17', { maintenant: MAINTENANT }), 'Jeudi 17 déc.', 'date seule');
+  egal(dateCarte('2026-12-15', { maintenant: MAINTENANT, avecHeure: true }), 'Mardi 15 déc.', 'date seule, pas d’heure');
   egal(dateCarte('n’importe quoi', { maintenant: MAINTENANT }), '');
   egal(dateCarte(undefined), '');
 });
 await test('en-tête : date du jour et « mis à jour à »', () => {
-  egal(dateDuJour(MAINTENANT), 'Ven. 18 déc.');
-  egal(dateDuJour(new Date('2026-12-17T23:30:00Z')), 'Ven. 18 déc.', 'jour de Paris, pas UTC');
+  egal(dateDuJour(MAINTENANT), 'Vendredi 18 déc.');
+  egal(dateDuJour(new Date('2026-12-17T23:30:00Z')), 'Vendredi 18 déc.', 'jour de Paris, pas UTC');
   egal(espaces(misAJour('2026-12-18T11:55:00+01:00', MAINTENANT)), 'mis à jour à 11 h 55');
-  egal(espaces(misAJour('2026-12-17T19:55:00+01:00', MAINTENANT)), 'mis à jour hier à 19 h 55');
-  egal(espaces(misAJour('2026-12-15T19:55:00+01:00', MAINTENANT)), 'mis à jour le 15 déc. à 19 h 55');
+  egal(espaces(misAJour('2026-12-17T19:55:00+01:00', MAINTENANT)), 'mis à jour le jeudi 17 déc. à 19 h 55');
+  egal(espaces(misAJour('2026-12-15T19:55:00+01:00', MAINTENANT)), 'mis à jour le mardi 15 déc. à 19 h 55');
   egal(misAJour(null, MAINTENANT), '');
   const p = dateEdition({ publie_le: '2026-12-18T11:55:00+01:00' }, MAINTENANT);
-  egal(espaces(p.querySelector('.entete-jour').textContent), 'Ven. 18 déc.');
+  egal(espaces(p.querySelector('.entete-jour').textContent), 'Vendredi 18 déc.');
   egal(espaces(p.querySelector('.entete-maj').textContent), 'mis à jour à 11 h 55');
   egal(dateEdition(null, MAINTENANT).querySelector('.entete-maj'), null, 'sans édition : la date seule');
 });
@@ -160,7 +160,7 @@ await test('Géopolitique avec fil : compteurs des onglets, article ancien daté
   egal(cartes.map((c) => !!c.querySelector('.badge-nouveau')), [true, false]);
   const date = cartes[1].querySelector('.tampon-date');
   egal(date.getAttribute('datetime'), ANCIEN.publie_le);
-  if (!/^[A-Z][a-z]{2}\. \d/.test(espaces(date.textContent))) throw new Error('date de carte inattendue : ' + date.textContent);
+  if (!/^(?:Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche) \d/.test(espaces(date.textContent))) throw new Error('date de carte inattendue : ' + date.textContent);
 });
 await test('Géopolitique : « Tout » par défaut, Positif depuis le fil', async () => {
   servir(true); D.viderMemoire();
@@ -195,7 +195,7 @@ await test('Ouverture d’un article ancien (seulement dans le fil)', async () =
   egal(vue.onglet, 'monde', 'rangé dans Monde');
   egal(vue.noeud.querySelector('h1').textContent, 'Titre m-europe-ancien');
   const date = espaces(vue.noeud.querySelector('.entete-article .carte-date').textContent);
-  if (!/^[A-Z][a-z]{2}\. 8 déc\. · 19 h 40$/.test(date)) throw new Error('date en haut de l’article : ' + date);
+  if (!/^(?:Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche) 8 déc\. · 19 h 40$/.test(date)) throw new Error('date en haut de l’article : ' + date);
   // L'article de la dernière édition se trouve toujours d'abord dans l'édition.
   egal((await D.article('p-neuf')).edition.id, ED.id);
   // Sans fil, un article absent des éditions récentes n'existe pas.

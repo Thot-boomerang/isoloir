@@ -102,7 +102,7 @@ function bandeauLiees(g, id) {
   // L'explication commence souvent par le titre du bandeau (« Un seul des deux sera candidat. ») : on ne le répète pas.
   const titre = titreLiees(g);
   const explication = g.explication.toLowerCase().startsWith(`${titre.toLowerCase()}.`) ? g.explication.slice(titre.length + 1).trim() : g.explication;
-  const role = (m) => (m === g.titulaire ? LIBELLE_STATUT[m.statut] || 'Candidat aujourd’hui' : 'Remplaçant possible');
+  const role = (m) => (m === g.titulaire ? LIBELLE_STATUT[m.statut] || 'Candidature actuelle' : 'Remplaçant possible');
   return h('section', { class: 'bandeau-liees', 'aria-labelledby': `liees-${g.id}` },
     h('p', { class: 'etiquette bandeau-liees-sur' }, icone('info', 14), g.libelle),
     h('h2', { class: 'bandeau-liees-titre', id: `liees-${g.id}` }, titre),

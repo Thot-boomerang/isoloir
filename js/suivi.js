@@ -4,7 +4,7 @@
 // un article dont `candidats` contient son id, un nouveau sondage (id inconnu) où il figure, un changement de sa fiche
 // (`mis_a_jour` : nouvelle casserole, proposition, vote ou position), une nouvelle vérification ou un nouvel événement
 // du calendrier qui le concerne.
-import { h, icone, liste, dateCourte, dateCarte, idValide } from './outils.js';
+import { h, icone, liste, dateCourte, dateCarte, dateDuJour, idValide } from './outils.js';
 import * as D from './donnees.js';
 import { barreRetour, bulle, vide, deduireNomCourt } from './composants.js';
 import { separer } from './agenda.js';
@@ -255,7 +255,7 @@ function carteSuivi(c, ancien, etat) {
   const nomCourt = c.nom_court || deduireNomCourt(c.nom);
   let corps;
   if (nouv === null) {
-    corps = h('p', { class: 'suivi-rien' }, 'Suivi à partir d’aujourd’hui. À votre prochaine visite, vous verrez ici ce qui est nouveau.');
+    corps = h('p', { class: 'suivi-rien' }, `Suivi à partir du ${dateDuJour().toLowerCase()}. À votre prochaine visite, vous verrez ici ce qui est nouveau.`);
   } else if (!nouv.length) {
     corps = h('p', { class: 'suivi-rien' }, 'Rien de nouveau depuis le ', dateCourte(new Date(ancien.t || Date.now()).toISOString()), '.');
   } else {

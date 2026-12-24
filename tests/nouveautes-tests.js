@@ -145,7 +145,7 @@ await test('compte à rebours : jours avant le premier tour (heure de Paris), pu
   const ag = D.lireAgenda(AGENDA);
   egal(A.compteARebours(ag, MAINTENANT), { tour: 'premier', jours: 114, date: '2027-04-11', statut: 'prevu', sources: SRC });
   egal(A.compteARebours(ag, new Date('2027-04-10T23:30:00Z')).jours, 0, 'minuit passé à Paris : jour J');
-  egal(A.libelleJours(0), 'Aujourd’hui');
+  egal(A.libelleJours(0), 'Jour J');
   egal(A.libelleJours(114), 'J-114');
   const entre = A.compteARebours(ag, new Date('2027-04-12T10:00:00+02:00'));
   egal([entre.tour, entre.jours], ['second', 13]);
