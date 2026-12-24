@@ -60,7 +60,7 @@ sinon les mots du glossaire repérés) ; top 4 (avec les ex æquo du 4e), « Voi
 téléchargement + copie du texte ; rien n'est envoyé) ; carte des notifications (jamais activées sans toucher) ; résultats gardés
 (`localStorage`). **Profil politique du lecteur** en tête du résultat (`js/profil-calcul.js`, sans dépendance) : 4 jauges
 calculées sur les seules réponses du lecteur (`options[].axes`), nom du profil le plus proche dans `candidats/profils.json`
-seulement si les 4 axes ont chacun 4 réponses (sinon « Profil incomplet… », et pas de profil dans le partage),
+dès que 3 des 4 axes ont chacun 3 réponses (sinon « Profil incomplet… », et pas de profil dans le partage),
 familles proches, « Comment c'est calculé ? » ; nom du profil dans l'image et le texte partagés. Sans `profils.json` ou sans
 `axes` (données d'avant le lot 45), pas de bloc profil. Essai local : `?essai` (sur localhost seulement) lit
 `tests/donnees/comparateur-essai.json` et `tests/donnees/profils-essai.json`, fabriqués (non commités) par
@@ -68,7 +68,7 @@ familles proches, « Comment c'est calculé ? » ; nom du profil dans l'image et
 `js/boussole-calcul.js` (aucune dépendance) ; ses tests s'ouvrent dans le navigateur : `tests/boussole.html` (avec ceux de l'image des articles)
 (serveur local, puis lire le bilan en haut de page). Les réponses restent dans le navigateur (`localStorage`, clé `actu.boussole`).
 Détail des convergences et divergences (lot 43, contrat du 18/12/2026) : bouton « Voir tout le détail » sur chacune des 3 cartes →
-`#/boussole/detail/<id>` (3 groupes, étiquettes D'accord / Proche / Plutôt éloigné / Opposé, « Sans position connue » avec la raison,
+`#/boussole/detail/<id>` (3 groupes, étiquettes D'accord / En partie d'accord / Pas d'accord, « Sans position connue » avec la raison,
 « Important pour moi », source ; tri : importantes, puis ordre des grands thèmes) ; « Comparer mes réponses avec un autre candidat »
 → `#/boussole/autre` (comparés par ordre alphabétique, sans pourcentage). Calcul : `detail`, `etiquetteAccord`, `choixAutreCandidat`
 dans `js/boussole-calcul.js`. Le retour au résultat retrouve la même hauteur et les repliés ouverts.

@@ -4,6 +4,7 @@
 import { ONGLETS, ROUTES, redirection, trouverRoute, statDe, cheminDe, memeOnglet } from '../js/navigation.js';
 import { ONGLETS_STATS } from '../js/stats.js';
 import { SOURCE_DONNEES } from '../js/config.js';
+import { EDITION_TEST } from '../js/boussole.js';
 
 const resultats = [];
 async function test(nom, f) {
@@ -159,7 +160,7 @@ await test('Accueil à 3 blocs : le test en haut (en bas une fois fait), 3 infos
   egal(page.querySelector('details.essentiel'), null, 'le brief est dans l’onglet L’essentiel');
   liensValides(page, 'Accueil');
   // Test fait : il passe en bas et devient « Revoir mes résultats / Refaire le test ».
-  localStorage.setItem('actu.boussole', JSON.stringify({ ordre: ['q'], reponses: { q: { option: 'a' } }, pos: 0, fini: true, edition: 2, resultat: { top: [] } }));
+  localStorage.setItem('actu.boussole', JSON.stringify({ ordre: ['q'], reponses: { q: { option: 'a' } }, pos: 0, fini: true, edition: EDITION_TEST, resultat: { top: [] } }));
   const apres = await P.vueAccueil(ctx);
   const enfants = [...apres.querySelectorAll(':scope > .carte-test, :scope > #infos-jour, :scope > .debunk-accueil')];
   egal(enfants[enfants.length - 1].classList.contains('carte-test'), true, 'le test en bas');

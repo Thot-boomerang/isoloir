@@ -1076,7 +1076,9 @@ a.puce { text-decoration: none; color: inherit; }
   position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 16px; cursor: pointer;
   border: 2px solid #E0DEEA; background: #fff; color: #111; font: 600 16px/1.3 var(--corps); text-align: left;
 }
-.bouss-option-point { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid #B9B4D6; background: #fff; }
+.bouss-combien { margin: 10px 0 -6px; font: 600 13.5px/1.35 var(--corps); color: #555; }
+.bouss-combien.trop { color: #A3360B; }
+.bouss-option-point { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 2.5px solid #B9B4D6; background: #fff; }
 .bouss-option[aria-pressed="true"] { background: #4A2BB8; border-color: #4A2BB8; color: #fff; }
 .bouss-option[aria-pressed="true"] .bouss-option-point { border-color: #fff; background: #fff; box-shadow: inset 0 0 0 4px #4A2BB8; }
 /* Question ordonnée : les boutons reliés par un trait, d'un bout à l'autre de l'échelle */
@@ -1084,23 +1086,37 @@ a.puce { text-decoration: none; color: inherit; }
 .bouss-options.ordonnee .bouss-echelle::before { content: ''; position: absolute; left: 24px; top: 28px; bottom: 28px; width: 3px; margin-left: -1.5px; background: #D6D2EA; }
 .bouss-options.ordonnee .bouss-echelle .bouss-option-point { position: relative; z-index: 1; }
 .bouss-sans-avis {
-  justify-self: center; min-height: 44px; padding: 0 18px; margin-top: 2px; border-radius: 999px; border: 1.5px dashed #B9B4D6; background: none; cursor: pointer;
-  font: 600 14px/1 var(--corps); color: #555;
+  flex: none; min-height: 48px; padding: 0 14px; border-radius: 999px; border: 1.5px dashed #8d88a8; background: #fff; cursor: pointer;
+  font: 600 14px/1 var(--corps); color: #444;
 }
 .bouss-sans-avis[aria-pressed="true"] { border-style: solid; border-color: #555; background: #555; color: #fff; }
 /* Importance en 3 niveaux (contrat, 21/12/2026) : « Compte peu pour moi », « Normal », « Très important ». */
-.bouss-importance { margin-top: 14px; padding: 10px 12px 10px; border-radius: 16px; background: var(--sur-gris); display: grid; gap: 8px; }
+/* Pendant une question, sur téléphone : pas d'onglets en bas (comme dans l'app), pour voir plus de réponses. */
+@media (max-width: 999px) {
+  body:has(.bouss-suite) { --nav-h: 0px; }
+  body:has(.bouss-suite) .onglets { display: none; }
+}
+/* Entre la question et les réponses (24/12/2026) : on dit d'abord si le sujet compte, « Normal » d'office. */
+.bouss-importance { margin: 10px 0 0; display: grid; gap: 6px; }
+.bouss-intro .bouss-intro-profil { margin-top: 8px; }
+.profil-fragile { margin-top: 10px; font: 600 14px/1.4 var(--corps); color: #F3DFA6; }
+.bouss-importance-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .bouss-importance-titre { font: 700 13.5px/1.2 var(--corps); color: #111; }
 .bouss-importance-choix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .bouss-importance-btn {
-  min-height: 48px; padding: 6px 6px; border-radius: 12px; border: 1.5px solid #D6D2EA; background: #fff; cursor: pointer;
-  font: 600 13.5px/1.2 var(--corps); color: #2b2440; text-align: center; overflow-wrap: anywhere;
+  min-height: 44px; padding: 4px 6px; border-radius: 12px; border: 1.5px solid #D6D2EA; background: #fff; cursor: pointer;
+  font: 600 14.5px/1.2 var(--corps); color: #2b2440; text-align: center;
 }
 .bouss-importance-btn[aria-checked="true"] { background: #4A2BB8; border-color: #4A2BB8; color: #fff; }
 .bouss-importance-btn.niveau-peu[aria-checked="true"] { background: #6E6A86; border-color: #6E6A86; }
 .bouss-importance-btn:disabled { cursor: default; }
 .bouss-importance.inactive .bouss-importance-choix { opacity: .45; }
-.bouss-importance-aide { font-size: 12.5px; color: var(--gris); }
+.bouss-importance-aide { font: 600 12.5px/1.2 var(--corps); color: #4A2BB8; text-align: right; }
+.bouss-importance.inactive .bouss-importance-aide { color: var(--gris); }
+.quiz-zone:has(.bouss-suite), .bouss-zone:has(.bouss-suite) { padding-bottom: 96px; }
+body:has(.bouss-suite) .bandeau { bottom: calc(var(--nav-h) + var(--sab) + 80px); }
+/* Réponses un peu plus serrées sur téléphone : 5 ou 6 tiennent mieux à l'écran. */
+@media (max-width: 599px) { .bouss-option { min-height: 50px; padding: 8px 12px; font-size: 15.5px; } .bouss-options, .bouss-echelle { gap: 6px; } }
 .bouss-suite-rang { display: flex; gap: 8px; max-width: calc(var(--largeur) - 32px); margin: 0 auto; }
 .bouss-suite-rang .btn-quiz { flex: 1; }
 .bouss-suite-rang .bouss-avant { flex: none; width: 56px; padding: 0; }
@@ -1748,6 +1764,8 @@ body[data-onglet="monde"] .onglet[aria-current="page"] .onglet-icone { backgroun
 .bouss-groupe-titre { display: flex; align-items: center; gap: 8px; font: 800 20px/1.2 var(--titre); letter-spacing: -.2px; margin-bottom: 10px; }
 .bouss-groupe-titre::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--gt); }
 .bouss-groupe.convergence { --gt: #0B6B4E; --gf: #E3F8EF; }
+.bouss-groupe.meme-sens { --gt: #7A5200; --gf: #FFF3D6; }
+.bouss-groupe-note { margin: -4px 0 10px; }
 .bouss-groupe.divergence { --gt: #A3360B; --gf: #FFE9DE; }
 .bouss-groupe.sans { --gt: #6B6B6B; --gf: #EFEFEF; }
 .bouss-groupe-vide { font-size: 14px; color: var(--gris); background: var(--sur-gris); border-radius: 14px; padding: 12px 14px; }

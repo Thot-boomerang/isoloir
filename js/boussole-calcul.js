@@ -5,8 +5,7 @@
 // Le même calcul est fait dans l'app Android : toute modification doit y être reportée.
 //
 // Points que le contrat laisse ouverts, tranchés ici (et signalés au lot de l'app) :
-// - question ordonnée avec une option `autre` : `autre` est hors de l'échelle ; n = nombre d'options sans `autre`,
-//   le rang se compte parmi elles ;
+// - accord (23/12/2026) : même option 1, paire de `accords_partiels` 0,5, sinon 0 ; `ordonnee` ne sert plus qu'à l'affichage ;
 // - une réponse de candidat compte si `statut` = `position` et `option` est une option de la question
 //   (la plus récente par `source.date` si le candidat en a plusieurs) ;
 // - égalité avec le 4e : même proximité (écart de moins de 1e-9, contre le bruit des flottants) ET même nombre de
@@ -14,8 +13,8 @@
 // - ordre alphabétique : `nom` sans accents, en minuscules, comparé caractère par caractère (comme l'app) ;
 // - moins de 4 candidats comparables : pas de classement du tout (jamais un seul candidat mis en avant) ;
 // - accord fort : accord ≥ 0,75 ; désaccord fort : accord ≤ 0,25 ; 2 de chaque au plus ;
-// - « d'accord sur N questions » (classement complet) : N = questions communes où l'accord est ≥ 0,5
-//   (les « Points de convergence » du détail : « D'accord » et « Proche ») ;
+// - « d'accord sur N questions » : N = questions communes où la réponse est la même (accord 1) ; les accords partiels
+//   ne comptent pas dans ce nombre ;
 // - test approfondi : questions `boussole_approfondi: true` sans `boussole: true` ; aucune question de repli ;
 //   le résultat porte sur les réponses aux questions des deux niveaux ; il faut aussi 20 réponses au moins ;
 // - importance (21/12/2026) : `importance` = `peu` (0,5), `normal` (1) ou `tres` (2) ; sans `importance`, une ancienne
@@ -31,9 +30,10 @@ export const MIN_COMMUNES_APPROFONDI = 12; // test approfondi : 12 questions com
 export const PEU_COMMUNES = 12; // moins de 12 questions communes : « Comparé sur peu de questions »
 // Importance d'une réponse (contrat, 21/12/2026) : « Compte peu pour moi », « Normal » (d'office), « Très important ».
 export const IMPORTANCES = [
-  { id: 'peu', poids: 0.5, libelle: 'Compte peu pour moi' },
-  { id: 'normal', poids: 1, libelle: 'Normal' },
-  { id: 'tres', poids: 2, libelle: 'Très important' },
+  // `court` : le bouton pendant le test (« Ce sujet compte pour vous : Peu, Normal, Beaucoup »).
+  { id: 'peu', poids: 0.5, libelle: 'Compte peu pour moi', court: 'Peu' },
+  { id: 'normal', poids: 1, libelle: 'Normal', court: 'Normal' },
+  { id: 'tres', poids: 2, libelle: 'Très important', court: 'Beaucoup' },
 ];
 // Résultat serré : le 1er sous 60 % et au plus 10 points d'écart avec le 8e comparé (ou le dernier).
 export const SERRE_MAX = 60;
@@ -69,19 +69,46 @@ export function positionDe(q, id) {
   return optionsDe(q).some((o) => o.id === r.option) ? r.option : null;
 }
 
-/** Accord entre deux options d'une même question, de 0 à 1. */
+/** Nombre maximum de réponses du lecteur par question (contrat, 24/12/2026). */
+export const MAX_REPONSES = 2;
+
+/** Options défendues par le candidat : sa position, puis `deuxieme.option` s'il défend vraiment les deux (contrat, 24/12/2026). */
+export function positionsDe(q, id) {
+  const a = positionDe(q, id);
+  if (a == null) return [];
+  const b = (reponseDe(q, id).deuxieme || {}).option;
+  return b !== a && optionsDe(q).some((o) => o.id === b) ? [a, b] : [a];
+}
+
+/** La réponse du candidat pour une de ses options : formulation, précision et source de cette option-là. */
+export function reponsePour(r, option) {
+  const d = r && r.deuxieme;
+  if (!d || typeof d !== 'object' || d.option !== option || r.option === option) return r;
+  return { candidat: r.candidat, statut: r.statut, option, formulation: d.formulation, precision: d.precision, source: d.source };
+}
+
+/** Options choisies par le lecteur (1 ou 2), dans l'ordre où il les a touchées ; vide : « Sans avis » ou pas de réponse. */
+export function optionsLecteur(q, x) {
+  if (!x) return [];
+  const ids = new Set(optionsDe(q).map((o) => o.id));
+  return [...new Set([x.option, x.option2])].filter((o) => typeof o === 'string' && ids.has(o));
+}
+
+/** Accord entre 1 ou 2 réponses du lecteur et 1 ou 2 réponses du candidat : le meilleur accord d'une paire. */
+export const accordMultiple = (q, lecteur, candidat) => Math.max(0, ...lecteur.flatMap((a) => candidat.map((b) => accord(q, a, b))));
+
+/** Vrai si les options `a` et `b` vont dans le même sens : une paire de `accords_partiels` de la question. */
+export const memeSens = (q, a, b) => liste(q && q.accords_partiels)
+  .some((p) => Array.isArray(p) && p.length === 2 && ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)));
+
+/**
+ * Accord entre deux options d'une même question (contrat, 23/12/2026) : 1 si c'est la même ; 0,5 si la question dit que les
+ * deux vont dans le même sens (`accords_partiels`) ; sinon 0. Être voisines sur l'échelle ne suffit plus : « garder les
+ * règles » et « les durcir » ne sont pas proches.
+ */
 export function accord(q, a, b) {
-  if (q && q.ordonnee === true) {
-    if (a === 'autre' || b === 'autre') return a === b ? 1 : 0;
-    const echelle = optionsDe(q).map((o) => o.id).filter((id) => id !== 'autre');
-    const n = echelle.length;
-    const ra = echelle.indexOf(a);
-    const rb = echelle.indexOf(b);
-    if (ra < 0 || rb < 0) return a === b ? 1 : 0;
-    if (n < 2) return ra === rb ? 1 : 0;
-    return 1 - Math.abs(ra - rb) / (n - 1);
-  }
-  return a === b ? 1 : 0;
+  if (a === b) return 1;
+  return memeSens(q, a, b) ? 0.5 : 0;
 }
 
 const actif = (c) => c && c.statut !== 'retire';
@@ -144,8 +171,8 @@ function reponsesUtiles(questions, reponses) {
   const r = reponses || {};
   return questions.map((q) => {
     const x = r[q.id];
-    if (!x || typeof x.option !== 'string' || !optionsDe(q).some((o) => o.id === x.option)) return null;
-    return { q, option: x.option, poids: poidsDe(x) };
+    const options = optionsLecteur(q, x);
+    return options.length ? { q, options, poids: poidsDe(x) } : null;
   }).filter(Boolean);
 }
 
@@ -169,8 +196,8 @@ const nomTri = (c) => String((c && (c.nom || c.nom_court || c.id)) || '')
  *   moitié des réponses, test rapide), `tiers` (moins du tiers, test approfondi) ;
  * - `nbSuivis` : candidats non retirés (« N candidats comparés sur M »), un groupe de candidatures liées compté une fois ;
  * - `groupes` (option) : candidatures liées (liees.js) ; chacune compte pour un seul candidat (voir `regrouper`).
- * `details` : [{ q, optionLecteur, optionCandidat, accord, poids }] dans l'ordre des questions ;
- * `nbAccords` : questions communes où l'accord est ≥ 0,5 (« d'accord sur N questions »).
+ * `details` : [{ q, optionsLecteur, optionsCandidat, accord, poids }] dans l'ordre des questions ;
+ * `nbAccords` : questions communes où une réponse au moins est la même (« d'accord sur N questions »).
  * `niveau` : `rapide` (au moins 10 questions communes et la moitié des réponses) ou `approfondi` (au moins 12 et le tiers ;
  * `questions` = celles des deux niveaux).
  */
@@ -186,9 +213,9 @@ export function calculer(questions, reponses, candidats, { niveau = 'rapide', gr
   for (const c of actifs) {
     const details = [];
     for (const u of utiles) {
-      const o = positionDe(u.q, c.id);
-      if (o == null) continue; // `sans_position`, `ambigu` ou pas de réponse : ni pour ni contre
-      details.push({ q: u.q, optionLecteur: u.option, optionCandidat: o, accord: accord(u.q, u.option, o), poids: u.poids });
+      const o = positionsDe(u.q, c.id);
+      if (!o.length) continue; // `sans_position`, `ambigu` ou pas de réponse : ni pour ni contre
+      details.push({ q: u.q, optionsLecteur: u.options, optionsCandidat: o, accord: accordMultiple(u.q, u.options, o), poids: u.poids });
     }
     const communes = details.length;
     if (!n || communes < minimum || communes * part < n) {
@@ -197,7 +224,7 @@ export function calculer(questions, reponses, candidats, { niveau = 'rapide', gr
     }
     const somme = details.reduce((s, d) => s + d.poids, 0);
     const proximite = details.reduce((s, d) => s + d.accord * d.poids, 0) / somme;
-    const nbAccords = details.filter((d) => d.accord >= 0.5 - EPS).length;
+    const nbAccords = details.filter((d) => d.accord >= 1 - EPS).length;
     compares.push({ candidat: c, proximite, pourcent: Math.round(proximite * 100), communes, peu: communes < PEU_COMMUNES, nbAccords, details });
   }
   const g = regrouper(compares, exclus, actifs, groupes);
@@ -300,29 +327,21 @@ export function pointsForts(details, nb = 2) {
   return { accords: forts, desaccords: faibles };
 }
 
-/** Mélange (Fisher-Yates). `hasard` : fonction de 0 à 1, remplaçable dans les tests. */
-export function melanger(t, hasard = Math.random) {
-  const r = [...t];
-  for (let i = r.length - 1; i > 0; i--) {
-    const j = Math.floor(hasard() * (i + 1));
-    [r[i], r[j]] = [r[j], r[i]];
-  }
-  return r;
-}
-
 /**
  * Comparaison de deux candidats sur une question (mode Duel du comparateur, design du 16/12/2026) :
- * `meme` (même option) ; question à échelle : `proches` (accord ≥ 0,5) ou `opposes` ; question sans échelle :
+ * `meme` (même option) ; `proches` (même sens : `accords_partiels`) ; sinon, question à échelle : `opposes` ; sans échelle :
  * `differents` ; `non_comparable` si l'un n'a pas de position, ou si l'un a `autre` face à une option de l'échelle.
  */
 export function duel(q, idA, idB) {
-  const a = positionDe(q, idA);
-  const b = positionDe(q, idB);
-  if (a == null || b == null) return 'non_comparable';
-  if (a === b) return 'meme';
+  const a = positionsDe(q, idA);
+  const b = positionsDe(q, idB);
+  if (!a.length || !b.length) return 'non_comparable';
+  const commun = accordMultiple(q, a, b);
+  if (commun >= 1 - EPS) return 'meme';
+  if (commun > 0) return 'proches';
   if (!(q && q.ordonnee === true)) return 'differents';
-  if (a === 'autre' || b === 'autre') return 'non_comparable';
-  return accord(q, a, b) >= 0.5 - EPS ? 'proches' : 'opposes';
+  if (a.includes('autre') || b.includes('autre')) return 'non_comparable';
+  return 'opposes';
 }
 
 // ---------- Détail des convergences et divergences (contrat, 18/12/2026 ; même calcul que l'app 1.12) ----------
@@ -334,15 +353,13 @@ const rangTheme = (q) => {
   return i < 0 ? ORDRE_THEMES.length - 1 : i;
 };
 
-/** Étiquette d'un accord : 1 → `daccord`, ≥ 0,5 → `proche`, > 0 → `eloigne`, 0 → `oppose`. */
+/** Étiquette d'un accord : 1 → `daccord`, 0,5 (même sens) → `proche`, 0 → `oppose`. */
 export function etiquetteAccord(a) {
   if (a >= 1 - EPS) return 'daccord';
   if (a >= 0.5 - EPS) return 'proche';
-  if (a > EPS) return 'eloigne';
   return 'oppose';
 }
-export const LIBELLES_ACCORD = { daccord: 'D’accord', proche: 'Proche', eloigne: 'Plutôt éloigné', oppose: 'Opposé' };
-export const estConvergence = (etiquette) => etiquette === 'daccord' || etiquette === 'proche';
+export const LIBELLES_ACCORD = { daccord: 'D’accord', proche: 'Même direction : ½ point', oppose: 'Pas d’accord' };
 
 /**
  * Ce que dit le candidat sur une question : `position` (option connue), `sans_position`, `ambigu`,
@@ -358,9 +375,9 @@ export function etatCandidat(q, id) {
 }
 
 /**
- * Toutes les questions répondues par le lecteur (hors « Sans avis »), pour un candidat, en trois groupes :
- * `convergences` (accord ≥ 0,5), `divergences` (accord < 0,5), `sansPosition` (pas de `position` connue).
- * Chaque ligne : { q, optionLecteur, important (« Très important »), poids, reponse, etat, optionCandidat, accord, etiquette, raison, rang }
+ * Toutes les questions répondues par le lecteur (hors « Sans avis »), pour un candidat, en quatre groupes :
+ * `convergences` (même réponse, accord 1), `memeSens` (accord 0,5), `divergences` (accord 0), `sansPosition` (pas de `position` connue).
+ * Chaque ligne : { q, optionsLecteur, important (« Très important »), poids, reponse, etat, optionsCandidat, accord, etiquette, raison, rang }
  * (`raison` : `precision` d'un `sans_position` ou d'un `ambigu`). Dans chaque groupe : les questions « importantes »
  * d'abord, puis l'ordre des grands thèmes, puis l'ordre des questions. L'accord est celui de la proximité.
  */
@@ -370,22 +387,24 @@ export function detail(questions, reponses, candidat) {
   const lignes = [];
   liste(questions).forEach((q, rang) => {
     const x = r[q.id];
-    if (!x || typeof x.option !== 'string' || !optionsDe(q).some((o) => o.id === x.option)) return;
+    const choisies = optionsLecteur(q, x);
+    if (!choisies.length) return;
     const etat = etatCandidat(q, id);
     const reponse = reponseDe(q, id);
-    const optionCandidat = etat === 'position' ? positionDe(q, id) : null;
-    const a = optionCandidat != null ? accord(q, x.option, optionCandidat) : null;
+    const optionsCandidat = etat === 'position' ? positionsDe(q, id) : [];
+    const a = optionsCandidat.length ? accordMultiple(q, choisies, optionsCandidat) : null;
     const precision = reponse && (etat === 'sans_position' || etat === 'ambigu') && typeof reponse.precision === 'string' ? reponse.precision.trim() : '';
     lignes.push({
-      q, optionLecteur: x.option, important: poidsDe(x) > 1, poids: poidsDe(x), reponse, etat, optionCandidat,
+      q, optionsLecteur: choisies, important: poidsDe(x) > 1, poids: poidsDe(x), reponse, etat, optionsCandidat,
       accord: a, etiquette: a == null ? null : etiquetteAccord(a), raison: precision || null, rang,
     });
   });
   const ordre = (a, b) => (b.important - a.important) || (rangTheme(a.q) - rangTheme(b.q)) || (a.rang - b.rang);
   const avec = lignes.filter((l) => l.accord != null);
   return {
-    convergences: avec.filter((l) => estConvergence(l.etiquette)).sort(ordre),
-    divergences: avec.filter((l) => !estConvergence(l.etiquette)).sort(ordre),
+    convergences: avec.filter((l) => l.etiquette === 'daccord').sort(ordre),
+    memeSens: avec.filter((l) => l.etiquette === 'proche').sort(ordre),
+    divergences: avec.filter((l) => l.etiquette === 'oppose').sort(ordre),
     sansPosition: lignes.filter((l) => l.accord == null).sort(ordre),
     total: lignes.length,
   };

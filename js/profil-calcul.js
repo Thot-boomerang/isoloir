@@ -2,18 +2,30 @@
 // et « candidats/profils.json »). Calculé SEULEMENT à partir des réponses du lecteur, jamais à partir des candidats.
 // - 4 axes notés de −1 à +1 : moyenne, pondérée par l'importance (0,5, 1 ou 2 ; 21/12/2026), des `axes[axe]` (−2 à 2) des options
 //   choisies, sur les questions répondues dont l'option a une valeur pour cet axe, divisée par 2 ;
-// - au moins 4 réponses qui touchent un axe pour le noter, sinon « Pas assez de réponses sur ce sujet » ;
-// - nom du profil SEULEMENT si les 4 axes sont notés (corrigé le 19/12/2026) : le `prototype` le plus proche (distance
-//   euclidienne ; égalité : le premier du fichier) ; sinon « Profil incomplet » et pas de profil dans le partage ;
+// - au moins 3 réponses qui touchent un axe pour le noter (4 avant le 23/12/2026), sinon « Pas assez de réponses sur ce sujet » ;
+// - nom du profil : TOUJOURS donné dès 25 réponses (24/12/2026), et avant si 3 axes au moins sont notés : le `prototype` le
+//   plus proche sur les axes qui ont au moins 1 réponse (distance euclidienne ; égalité : le premier du fichier ; un axe vide
+//   ne vaut jamais « au milieu ») ; les axes de moins de 3 réponses sont signalés sous le nom ; sinon « Profil incomplet » ;
 // - mot d'intensité : « nettement » au-delà de 0,6 en valeur absolue, « plutôt » de 0,2 à 0,6, « au milieu » en dessous.
 // Sans profils valides ou sans aucune option notée (`axes` absent), pas de profil : le reste du test marche.
 
-import { poidsDe } from './boussole-calcul.js';
+import { optionsLecteur, poidsDe, nbReponses } from './boussole-calcul.js';
 
 export const AXES = ['economie', 'societe', 'europe', 'ecologie'];
-export const MIN_REPONSES_AXE = 4;
-/** À la place du nom, quand un axe au moins n'est pas noté (contrat, même texte que l'app 1.15). */
-export const PROFIL_INCOMPLET = 'Profil incomplet : réponds à plus de questions (test approfondi) pour le découvrir';
+export const MIN_REPONSES_AXE = 3;
+export const MIN_AXES_NOM = 3;
+/** À partir de ce nombre de réponses (hors « Sans avis »), le profil a toujours un nom (contrat, 24/12/2026). */
+export const MIN_REPONSES_PROFIL = 25;
+/** À la place du nom, avec moins de 25 réponses et moins de 3 axes notés (contrat, même texte que l'app). */
+export const texteIncomplet = (n) => {
+  const manque = Math.max(1, MIN_REPONSES_PROFIL - n);
+  return `Encore ${manque} réponse${manque > 1 ? 's' : ''} pour découvrir ton profil`;
+};
+/** Sous le nom : les sujets où le lecteur a trop peu répondu pour que le profil soit sûr (null si aucun). */
+export const texteFragile = (prof) => {
+  const l = prof && prof.profil ? AXES.filter((a) => !prof.axes[a].assez).map((a) => LIBELLES_AXES[a].nom) : [];
+  return l.length ? `À prendre avec prudence sur : ${l.join(', ')}. Tu as répondu à moins de 3 questions là-dessus.` : null;
+};
 
 /** Libellés des axes : nom, pôle −1, pôle +1 (formulations du contrat, en court). */
 export const LIBELLES_AXES = {
@@ -57,11 +69,11 @@ export function intensite(v) {
 /** Le côté d'un axe vers lequel penche la valeur : 'moins', 'plus' ou null (au milieu). */
 export const cote = (v) => (Math.abs(v) < 0.2 - EPS ? null : v < 0 ? 'moins' : 'plus');
 
-/** Le profil le plus proche d'un point (distance euclidienne sur les 4 axes ; égalité : le premier). */
-export function profilLePlusProche(point, profils) {
+/** Le profil le plus proche d'un point (distance euclidienne sur les axes donnés ; égalité : le premier). */
+export function profilLePlusProche(point, profils, axes = AXES) {
   let meilleur = null; let d0 = Infinity;
   for (const p of profils) {
-    const d = Math.sqrt(AXES.reduce((s, a) => s + (point[a] - p.prototype[a]) ** 2, 0));
+    const d = Math.sqrt(axes.reduce((s, a) => s + (point[a] - p.prototype[a]) ** 2, 0));
     if (d < d0 - EPS) { d0 = d; meilleur = p; }
   }
   return meilleur;
@@ -71,8 +83,8 @@ export function profilLePlusProche(point, profils) {
  * Le profil du lecteur, ou null (pas de profils ou aucune option notée), comme l'app 1.15. L'écran de résultat n'existe
  * qu'à partir de 20 réponses.
  * `questions` : celles du niveau du résultat ; `reponses` : { qid: { option, importance } } (option null : « Sans avis »).
- * Renvoie { axes: { economie: { valeur, n, assez, intensite, cote }, … }, point, complet, profil } ; `profil` est null
- * (profil incomplet) tant qu'un des 4 axes n'a pas ses 4 réponses.
+ * Renvoie { axes: { economie: { valeur, n, assez, intensite, cote }, … }, point, complet, nb, profil } ; `profil` est null
+ * (profil incomplet) avec moins de 25 réponses et moins de 3 axes notés ; `complet` : les 4 axes sont notés.
  */
 export function calculerProfil(questions, reponses, fichierProfils) {
   const profils = profilsValides(fichierProfils);
@@ -81,13 +93,14 @@ export function calculerProfil(questions, reponses, fichierProfils) {
   for (const a of AXES) { somme[a] = 0; poids[a] = 0; n[a] = 0; }
   for (const q of questions || []) {
     const r = reponses && reponses[q.id];
-    if (!r || typeof r.option !== 'string') continue;
-    const o = (q.options || []).find((x) => x && x.id === r.option);
-    if (!o || !o.axes || typeof o.axes !== 'object') continue;
+    // Deux réponses : la moyenne de leurs notes, pour que la question ne compte qu'une fois.
+    const choisies = optionsLecteur(q, r).map((id) => q.options.find((x) => x && x.id === id)).filter((o) => o.axes && typeof o.axes === 'object');
+    if (!choisies.length) continue;
     const w = poidsDe(r);
     for (const a of AXES) {
-      const v = noteAxe(o.axes[a]);
-      if (v === null) continue;
+      const vs = choisies.map((o) => noteAxe(o.axes[a])).filter((v) => v !== null);
+      if (!vs.length) continue;
+      const v = vs.reduce((s, y) => s + y, 0) / vs.length;
       somme[a] += w * v; poids[a] += w; n[a] += 1;
     }
   }
@@ -99,7 +112,11 @@ export function calculerProfil(questions, reponses, fichierProfils) {
     point[a] = valeur;
   }
   const complet = AXES.every((a) => axes[a].assez);
-  return { axes, point, complet, profil: complet ? profilLePlusProche(point, profils) : null };
+  const nb = nbReponses(questions, reponses);
+  const touches = AXES.filter((a) => poids[a] > 0);
+  const nomme = touches.length > 0 && (nb >= MIN_REPONSES_PROFIL || AXES.filter((a) => axes[a].assez).length >= MIN_AXES_NOM);
+  const brut = Object.fromEntries(touches.map((a) => [a, Math.max(-1, Math.min(1, somme[a] / poids[a] / 2))]));
+  return { axes, point, complet, nb, profil: nomme ? profilLePlusProche(brut, profils, touches) : null };
 }
 
 /** Le texte d'une jauge, comme l'app 1.15 : « Plutôt : marché », « Nettement : l’écologie d’abord », « Au milieu ». */
@@ -114,6 +131,6 @@ export function texteJauge(axe, x) {
 export const COMMENT_CALCULE = [
   'Chaque réponse du test a une note sur un ou plusieurs de ces 4 sujets, de −2 à +2 : c’est un choix de la rédaction, le même pour tout le monde.',
   'Pour chaque sujet, la jauge fait la moyenne des notes de tes réponses, en comptant double celles marquées « Très important » et pour moitié celles marquées « Compte peu pour moi ».',
-  'Il faut au moins 4 réponses sur un sujet pour remplir sa jauge ; « Sans avis » ne compte pas.',
-  'Quand les 4 jauges sont remplies, le nom du profil est celui dont le portrait type est le plus proche d’elles : il décrit des idées, pas une personne, et ne tient jamais compte des candidats.',
+  'Il faut au moins 3 réponses sur un sujet pour remplir sa jauge ; « Sans avis » ne compte pas.',
+  'Dès 25 réponses, tu as toujours un nom de profil : celui dont le portrait type est le plus proche de tes réponses : il décrit des idées, pas une personne, et ne tient jamais compte des candidats.',
 ];

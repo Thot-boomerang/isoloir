@@ -12,7 +12,7 @@ import { h, icone, liste, sourceMini, dateCourte, sansAccents, couleurSure, INST
 import * as D from './donnees.js';
 import { barreRetour, bulle, vide, majLe, deduireNomCourt } from './composants.js';
 import { AXES } from './candidat.js';
-import { duel as comparerDuel, reponseDe as reponseCalcul } from './boussole-calcul.js';
+import { duel as comparerDuel, positionsDe, reponseDe as reponseCalcul, reponsePour } from './boussole-calcul.js';
 import { carteBoussole } from './boussole.js';
 
 const MAX_CHOIX = 4;
@@ -22,8 +22,8 @@ const VOTE = { pour: 'pour', contre: 'contre', abstention: 'abstention', absent:
 const LIBELLE_STATUT = { sans_position: 'Ne se prononce pas', ambigu: 'Position pas tranchée', non_verifie: 'Pas encore vérifié' };
 const DUEL = {
   meme: { libelle: 'Même position', icone: 'egal' },
-  proches: { libelle: 'Positions proches', icone: 'tilde' },
-  opposes: { libelle: 'Opposés', icone: 'different' },
+  proches: { libelle: 'Même sens', icone: 'tilde' },
+  opposes: { libelle: 'Pas d’accord', icone: 'different' },
   differents: { libelle: 'Positions différentes', icone: 'ecart' },
   non_comparable: { libelle: 'Pas comparable', icone: 'tiret' },
 };
@@ -193,9 +193,11 @@ function barreCandidats(candidats, parId, surChangement) {
 function carteQuestion(q, montres, tous, candidats) {
   const options = liste(q.options).filter((o) => o && o.id);
   const optionsParId = new Map(options.map((o) => [o.id, o]));
-  const lignes = montres.map((c) => {
+  const lignes = montres.flatMap((c) => {
     const r = reponseDe(q, c.id);
-    return { c, r, statut: statutDe(r, optionsParId) };
+    const statut = statutDe(r, optionsParId);
+    // Un candidat qui défend deux réponses est rangé sous les deux, chacune avec sa phrase et sa source.
+    return statut === 'position' ? positionsDe(q, c.id).map((o) => ({ c, r: reponsePour(r, o), statut })) : [{ c, r, statut }];
   });
   const parOption = new Map(options.map((o) => [o.id, lignes.filter((l) => l.statut === 'position' && l.r.option === o.id)]));
   const autres = ['sans_position', 'ambigu', 'non_verifie'].map((s) => [s, lignes.filter((l) => l.statut === s && !(tous && l.c.statut === 'retire'))])
@@ -270,9 +272,11 @@ function detailPion({ c, r }, optionsParId) {
 function blocSujet(q, candidats, tous) {
   const options = liste(q.options).filter((o) => o && o.id);
   const optionsParId = new Map(options.map((o) => [o.id, o]));
-  const lignes = candidats.map((c) => {
+  const lignes = candidats.flatMap((c) => {
     const r = reponseDe(q, c.id);
-    return { c, r, statut: statutDe(r, optionsParId) };
+    const statut = statutDe(r, optionsParId);
+    // Un candidat qui défend deux réponses est rangé sous les deux, chacune avec sa phrase et sa source.
+    return statut === 'position' ? positionsDe(q, c.id).map((o) => ({ c, r: reponsePour(r, o), statut })) : [{ c, r, statut }];
   });
   const groupe = (titre, l, option, classe = '') => h('section', { class: `sujet-groupe ${classe}` },
     h('h4', { class: 'sujet-option' }, h('span', null, titre),
@@ -439,7 +443,7 @@ function blocDuel(d, A, B) {
 
   const accord = nb('meme');
   const oppose = nb('opposes');
-  const phrase = `D’accord sur ${accord ? pluriel(accord, 'sujet') : 'aucun sujet'}, opposés sur ${oppose || 'aucun'}`;
+  const phrase = `D’accord sur ${accord ? pluriel(accord, 'sujet') : 'aucun sujet'}, pas d’accord sur ${oppose || 'aucun'}`;
   return [
     h('section', { class: 'duel-bilan', 'aria-label': 'Bilan du duel' },
       h('p', { class: 'duel-bilan-qui' }, nomCourt(A), ' et ', nomCourt(B)),
@@ -460,13 +464,16 @@ function carteDuel({ q, cat }, A, B) {
   const colonne = (c) => {
     const r = reponseDe(q, c.id);
     const statut = statutDe(r, optionsParId);
-    const formulation = statut === 'position' && typeof r.formulation === 'string' && r.formulation.trim() ? r.formulation : null;
     return h('div', { class: 'duel-colonne' + (statut === 'position' ? '' : ' sans'), style: { '--c': couleurSure(c.couleur) } },
       h('p', { class: 'duel-colonne-qui' }, bulle(c, { taille: 'tete', lien: false }), h('span', null, nomCourt(c))),
       statut === 'position'
-        ? [h('p', { class: 'duel-colonne-dit' }, formulation || optionsParId.get(r.option).libelle),
-          formulation ? h('p', { class: 'duel-colonne-option' }, optionsParId.get(r.option).libelle) : null,
-          sourceMini(r.source)]
+        ? positionsDe(q, c.id).map((o) => {
+          const x = reponsePour(r, o);
+          const formulation = typeof x.formulation === 'string' && x.formulation.trim() ? x.formulation : null;
+          return [h('p', { class: 'duel-colonne-dit' }, formulation || optionsParId.get(o).libelle),
+            formulation ? h('p', { class: 'duel-colonne-option' }, optionsParId.get(o).libelle) : null,
+            sourceMini(x.source)];
+        })
         : h('p', { class: 'duel-colonne-sans' }, LIBELLE_STATUT[statut]));
   };
   return h('article', { class: `duel-question duel-${cat}` },

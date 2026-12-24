@@ -36,13 +36,13 @@ const cand = (id, statut = 'declare') => ({ id, nom: id, statut });
 const ABC = ['a', 'b', 'c'];
 
 /**
- * `nb` questions ordonnées a/b/c. `profils` : { candidat: fonction(i) → option | 'sans' | null }.
+ * `nb` questions ordonnées a/b/c où « a » et « b », « b » et « c » vont dans le même sens (accord 0,5). `profils` : { candidat: fonction(i) → option | 'sans' | null }.
  */
 function serie(nb, profils, opts = {}) {
   return Array.from({ length: nb }, (_, i) => {
     const pos = {};
     for (const [c, f] of Object.entries(profils)) { const o = f(i); if (o) pos[c] = o; }
-    return question(`q${i}`, ABC, true, pos, opts);
+    return question(`q${i}`, ABC, true, pos, { accords_partiels: [['a', 'b'], ['b', 'c']], ...opts });
   });
 }
 const tout = (o) => () => o;
@@ -50,38 +50,19 @@ const lecteur = (qs, f) => Object.fromEntries(qs.map((q, i) => [q.id, f(i)]).fil
 
 // ---------- Accord par question ----------
 
-test('accord ordonné : 1 − écart / (n − 1)', () => {
-  const q = question('q', ['a', 'b', 'c', 'd'], true);
-  proche(B.accord(q, 'a', 'a'), 1);
-  proche(B.accord(q, 'a', 'b'), 2 / 3);
-  proche(B.accord(q, 'b', 'd'), 1 / 3);
-  proche(B.accord(q, 'a', 'd'), 0);
-  proche(B.accord(q, 'd', 'a'), 0, 'symétrique');
+test('accord : même option 1, même sens (`accords_partiels`) 0,5, tout le reste 0', () => {
+  const q = question('q', ['plus', 'stable', 'moins', 'moitie'], true, {}, { accords_partiels: [['moins', 'moitie']] });
+  egal([B.accord(q, 'stable', 'stable'), B.accord(q, 'moins', 'moitie'), B.accord(q, 'moitie', 'moins')], [1, 0.5, 0.5]);
+  egal([B.accord(q, 'stable', 'moins'), B.accord(q, 'stable', 'plus'), B.accord(q, 'plus', 'moitie')], [0, 0, 0], 'garder n’est jamais proche de réduire :');
 });
 
-test('accord ordonné à 2 options : 1 ou 0', () => {
-  const q = question('q', ['oui', 'non'], true);
-  proche(B.accord(q, 'oui', 'oui'), 1);
-  proche(B.accord(q, 'oui', 'non'), 0);
-});
-
-test('accord non ordonné : 1 si même option, sinon 0', () => {
-  const q = question('q', ['a', 'b', 'c', 'd'], false);
-  proche(B.accord(q, 'b', 'b'), 1);
-  proche(B.accord(q, 'a', 'b'), 0);
-  proche(B.accord(q, 'a', 'd'), 0);
-});
-
-test('option « autre » : 1 si les deux, sinon 0 ; hors de l’échelle', () => {
-  const q = question('retraite', ['60', '62', '64', '65-plus', 'autre'], true);
-  proche(B.accord(q, 'autre', 'autre'), 1);
-  proche(B.accord(q, 'autre', '60'), 0);
-  proche(B.accord(q, '65-plus', 'autre'), 0);
-  proche(B.accord(q, '60', '65-plus'), 0, '60 contre 65 ans ou plus : les deux bouts');
-  proche(B.accord(q, '62', '64'), 2 / 3, 'n = 4 options sans « autre »');
-  const nonOrd = question('x', ['a', 'b', 'autre'], false);
-  proche(B.accord(nonOrd, 'autre', 'autre'), 1);
-  proche(B.accord(nonOrd, 'a', 'autre'), 0);
+test('accord : sans `accords_partiels` (ou illisible), deux réponses différentes ne sont jamais proches', () => {
+  for (const extra of [{}, { accords_partiels: null }, { accords_partiels: 'a' }, { accords_partiels: [['a'], 'ab', ['a', 'b', 'c'], null] }]) {
+    const q = question('q', ABC, true, {}, extra);
+    egal([B.accord(q, 'a', 'b'), B.accord(q, 'b', 'b')], [0, 1], JSON.stringify(extra));
+  }
+  const nonOrd = question('x', ['a', 'b', 'autre'], false, {}, { accords_partiels: [['a', 'b']] });
+  egal([B.accord(nonOrd, 'a', 'b'), B.accord(nonOrd, 'a', 'autre'), B.accord(nonOrd, 'autre', 'autre')], [0.5, 0, 1], 'même règle sans échelle');
 });
 
 // ---------- Réponses des candidats ----------
@@ -325,13 +306,41 @@ test('approfondi : le résultat porte sur les réponses des deux niveaux', () =>
   egal(B.calculer(rapides, rep, cs).compares.map((c) => c.candidat.id), ['w', 'x', 'y', 'z'], 'le rapide ne lit que ses 20 questions');
 });
 
-test('« d’accord sur N questions » : questions communes avec un accord ≥ 0,5', () => {
-  // 15 questions a/b/c ; lecteur « a » ; x : 5 × a (1), 5 × b (0,5), 5 × c (0) → d'accord sur 10.
+test('« d’accord sur N questions » : la même réponse seulement', () => {
+  // 15 questions a/b/c ; lecteur « a » ; x : 5 × a (1), 5 × b (0,5), 5 × c (0) → d'accord sur 5.
   const qs = serie(15, { x: (i) => (i < 5 ? 'a' : i < 10 ? 'b' : 'c'), y: tout('c'), z: (i) => (i < 14 ? 'b' : 'a'), w: tout('a') });
   const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a' })), ['x', 'y', 'z', 'w'].map((id) => cand(id)));
-  egal(r.compares.map((c) => [c.candidat.id, c.nbAccords]), [['w', 15], ['z', 15], ['x', 10], ['y', 0]]);
+  egal(r.compares.map((c) => [c.candidat.id, c.nbAccords]), [['w', 15], ['z', 1], ['x', 5], ['y', 0]]);
   const d = B.detail(qs, lecteur(qs, () => ({ option: 'a' })), cand('x'));
-  egal(d.convergences.length, 10, 'même compte que les points de convergence du détail');
+  egal([d.convergences.length, d.memeSens.length], [5, 5], 'le détail range les demi-points à part');
+});
+
+// ---------- 1 ou 2 réponses (24/12/2026) ----------
+
+test('deux réponses du lecteur : d’accord si le candidat défend l’une des deux', () => {
+  const qs = serie(15, { x: tout('b'), y: tout('c'), z: tout('a'), w: tout('b') });
+  const r = B.calculer(qs, lecteur(qs, () => ({ option: 'a', option2: 'b' })), ['x', 'y', 'z', 'w'].map((id) => cand(id)));
+  egal(r.compares.map((c) => [c.candidat.id, c.pourcent, c.communes]), [['w', 100, 15], ['x', 100, 15], ['z', 100, 15], ['y', 50, 15]], 'y : « c » va dans le même sens que « b », demi-point');
+});
+
+test('deux réponses du candidat (`deuxieme`) : chacune compte, avec sa phrase et sa source', () => {
+  const src = (n) => ({ nom: n, url: 'https://exemple.org/' + n, date: '2026-12-01' });
+  const q = { ...question('q', ABC, false, {}), reponses: [{ candidat: 'x', statut: 'position', option: 'a', formulation: 'Un', source: src('un'), deuxieme: { option: 'c', formulation: 'Deux', source: src('deux') } }] };
+  egal(B.positionsDe(q, 'x'), ['a', 'c']);
+  const r = B.reponseDe(q, 'x');
+  egal([B.reponsePour(r, 'a').formulation, B.reponsePour(r, 'c').formulation, B.reponsePour(r, 'c').source.nom], ['Un', 'Deux', 'deux']);
+  egal(['a', 'b', 'c'].map((o) => B.accordMultiple(q, [o], B.positionsDe(q, 'x'))), [1, 0, 1]);
+  egal(B.detail([q], { q: { option: 'b', option2: 'c' } }, cand('x')).convergences.map((l) => [l.optionsLecteur, l.optionsCandidat]), [[['b', 'c'], ['a', 'c']]]);
+});
+
+test('deux réponses : option inconnue ou en double ignorée, « Sans avis » = aucune', () => {
+  const q = question('q', ABC, false, {});
+  egal(B.optionsLecteur(q, { option: 'a', option2: 'a' }), ['a']);
+  egal(B.optionsLecteur(q, { option: 'a', option2: 'zzz' }), ['a']);
+  egal(B.optionsLecteur(q, { option: 'zzz', option2: 'b' }), ['b']);
+  egal(B.optionsLecteur(q, { option: null }), []);
+  const p = { ...q, reponses: [{ candidat: 'x', statut: 'position', option: 'a', deuxieme: { option: 'zzz' } }] };
+  egal(B.positionsDe(p, 'x'), ['a']);
 });
 
 // ---------- Accords et désaccords forts ----------
@@ -348,13 +357,14 @@ test('2 accords forts et 2 désaccords forts', () => {
   egal(B.pointsForts(d.slice(3, 4)), { accords: [], desaccords: [] }, 'accord moyen : ni l’un ni l’autre');
 });
 
-// ---------- Duel et mélange ----------
+// ---------- Duel et ordre des questions ----------
 
 test('duel : les cinq pastilles', () => {
-  const q = question('q', ['a', 'b', 'c', 'autre'], true, { x: 'a', y: 'b', z: 'c', w: 'a', s: 'sans', o: 'autre', p: 'autre' });
+  const q = question('q', ['a', 'b', 'c', 'autre'], true, { x: 'a', y: 'b', z: 'c', w: 'a', s: 'sans', o: 'autre', p: 'autre' }, { accords_partiels: [['b', 'a']] });
   egal(B.duel(q, 'x', 'w'), 'meme');
   egal(B.duel(q, 'x', 'y'), 'proches');
   egal(B.duel(q, 'x', 'z'), 'opposes');
+  egal(B.duel(q, 'y', 'z'), 'opposes', 'voisines sur l’échelle, mais pas dans le même sens');
   egal(B.duel(q, 'x', 'o'), 'non_comparable', '`autre` face à une option de l’échelle');
   egal(B.duel(q, 'o', 'p'), 'meme', '`autre` des deux côtés');
   egal(B.duel(q, 'x', 's'), 'non_comparable');
@@ -365,29 +375,27 @@ test('duel : les cinq pastilles', () => {
   egal(B.duel(nonOrd, 'x', 'w'), 'meme');
 });
 
-test('mélange : mêmes éléments, ordre changé selon le hasard', () => {
-  const t = [1, 2, 3, 4, 5];
-  const m = B.melanger(t, () => 0);
-  egal([...m].sort(), t);
-  egal(m, [2, 3, 4, 5, 1]);
-  egal(t, [1, 2, 3, 4, 5], 'la liste d’origine ne change pas');
+test('ordre des questions : celui du fichier, le même pour tout le monde (contrat, 23/12/2026)', () => {
+  egal(typeof B.melanger, 'undefined', 'plus aucun tirage au hasard');
+  const qs = ['z', 'a', 'm'].map((id) => question(id, ABC, true, {}, { boussole: true }));
+  egal(B.questionsBoussole({ questions: qs }, []).map((q) => q.id), ['z', 'a', 'm']);
 });
 
 // ---------- Détail des convergences et divergences (18/12/2026) ----------
 
-test('étiquettes : 1 D’accord, ≥ 0,5 Proche, > 0 Plutôt éloigné, 0 Opposé', () => {
-  egal([1, 0.75, 0.5, 0.4999, 0.25, 1e-12, 0].map(B.etiquetteAccord), ['daccord', 'proche', 'proche', 'eloigne', 'eloigne', 'oppose', 'oppose']);
-  egal(['daccord', 'proche', 'eloigne', 'oppose'].map((e) => B.LIBELLES_ACCORD[e]), ['D’accord', 'Proche', 'Plutôt éloigné', 'Opposé']);
+test('étiquettes : 1 D’accord, 0,5 même direction, 0 Pas d’accord', () => {
+  egal([1, 0.5, 0].map(B.etiquetteAccord), ['daccord', 'proche', 'oppose']);
+  egal(['daccord', 'proche', 'oppose'].map((e) => B.LIBELLES_ACCORD[e]), ['D’accord', 'Même direction : ½ point', 'Pas d’accord']);
 });
 
 // Cas chiffré : un candidat x, 12 questions, le lecteur répond à 11 (une « Sans avis »).
 function casDetail() {
-  const q = (id, axe, options, ordonnee, rep) => ({ ...question(id, options, ordonnee, {}), axe, reponses: rep ? [{ candidat: 'x', ...rep, source: { nom: 'Source ' + id, url: 'https://exemple.org/' + id, date: '2026-12-01' } }] : [] });
+  const q = (id, axe, options, ordonnee, rep) => ({ ...question(id, options, ordonnee, {}), axe, accords_partiels: ordonnee ? [['a', 'b']] : [], reponses: rep ? [{ candidat: 'x', ...rep, source: { nom: 'Source ' + id, url: 'https://exemple.org/' + id, date: '2026-12-01' } }] : [] });
   const pos = (option) => ({ statut: 'position', option, formulation: 'Formulation ' + option });
   const questions = [
     q('q1', 'ecologie', ABC, true, pos('a')), // lecteur a : accord 1
     q('q2', 'international', ABC, true, pos('b')), // lecteur a : 0,5
-    q('q3', 'autres', ['a', 'b', 'c', 'd', 'e'], true, pos('d')), // lecteur a : 1 − 3/4 = 0,25
+    q('q3', 'autres', ['a', 'b', 'c', 'd', 'e'], true, pos('d')), // lecteur a : 0
     q('q4', 'securite', ABC, true, pos('c')), // lecteur a : 0
     q('q5', 'economie_emploi', ABC, false, pos('a')), // lecteur b, important : 0
     q('q6', 'services_publics', ABC, true, { statut: 'sans_position', precision: 'Pas encore de programme' }),
@@ -406,33 +414,35 @@ function casDetail() {
   return { questions, reponses };
 }
 
-test('détail : trois groupes, étiquettes et accords sur un cas chiffré', () => {
+test('détail : quatre groupes, étiquettes et accords sur un cas chiffré', () => {
   const { questions, reponses } = casDetail();
   const d = B.detail(questions, reponses, cand('x'));
   egal(d.total, 11, 'toutes les réponses sauf « Sans avis »');
-  egal(d.convergences.map((l) => [l.q.id, l.etiquette]), [['q11', 'proche'], ['q2', 'proche'], ['q12', 'daccord'], ['q1', 'daccord']]);
-  egal(d.divergences.map((l) => [l.q.id, l.etiquette]), [['q5', 'oppose'], ['q4', 'oppose'], ['q3', 'eloigne']]);
+  egal(d.convergences.map((l) => [l.q.id, l.etiquette]), [['q12', 'daccord'], ['q1', 'daccord']], 'd’accord : la même réponse seulement');
+  egal(d.memeSens.map((l) => [l.q.id, l.etiquette]), [['q11', 'proche'], ['q2', 'proche']]);
+  egal(d.divergences.map((l) => [l.q.id, l.etiquette]), [['q5', 'oppose'], ['q4', 'oppose'], ['q3', 'oppose']]);
   egal(d.sansPosition.map((l) => [l.q.id, l.etat, l.raison]), [['q7', 'ambigu', 'Avis partagé'], ['q6', 'sans_position', 'Pas encore de programme'], ['q8', 'non_verifie', null], ['q10', 'non_verifie', null]]);
-  proche(d.divergences[2].accord, 0.25, 'q3');
-  egal(d.convergences[0].important, true, '« Très important » gardé');
+  proche(d.divergences[2].accord, 0, 'q3');
+  egal(d.memeSens[0].important, true, '« Très important » gardé');
   egal(d.sansPosition[0].important, true, 'ancien « important » = « Très important »');
-  egal(d.convergences.map((l) => l.poids), [2, 1, 0.5, 1], 'poids de chaque réponse');
-  egal([d.convergences[0].optionLecteur, d.convergences[0].optionCandidat], ['a', 'b'], 'réponse du lecteur et du candidat');
-  egal(d.convergences[0].reponse.source.url, 'https://exemple.org/q11', 'source de la position');
+  egal([...d.memeSens, ...d.convergences].map((l) => l.poids), [2, 1, 0.5, 1], 'poids de chaque réponse');
+  egal([d.memeSens[0].optionsLecteur, d.memeSens[0].optionsCandidat], [['a'], ['b']], 'réponse du lecteur et du candidat');
+  egal(d.memeSens[0].reponse.source.url, 'https://exemple.org/q11', 'source de la position');
 });
 
 test('détail : tri = « importantes », puis ordre des grands thèmes, puis ordre des questions', () => {
   const { questions, reponses } = casDetail();
   const d = B.detail(questions, reponses, cand('x'));
-  // q11 (écologie, importante) passe devant q2 et q12 (international) ; q2 avant q12 (ordre du fichier).
-  egal(d.convergences.map((l) => l.q.axe), ['ecologie', 'international', 'international', 'ecologie']);
+  // q11 (écologie, importante) passe devant q2 (international) ; q12 (international) avant q1 (écologie).
+  egal(d.memeSens.map((l) => l.q.axe), ['ecologie', 'international']);
+  egal(d.convergences.map((l) => l.q.axe), ['international', 'ecologie']);
   egal(B.ORDRE_THEMES, ['international', 'economie_emploi', 'services_publics', 'securite', 'ecologie', 'autres']);
   const sansAxe = { ...questions[0], id: 'qs', axe: 'inconnu' };
   const d2 = B.detail([sansAxe, questions[11]], { qs: { option: 'a' }, q12: { option: 'a' } }, cand('x'));
   egal(d2.convergences.map((l) => l.q.id), ['q12', 'qs'], 'axe inconnu = autres sujets, en dernier');
 });
 
-test('détail : même accord que la proximité (convergences + divergences = questions communes)', () => {
+test('détail : même accord que la proximité (les trois groupes avec position = questions communes)', () => {
   const cas = casDetail();
   // 3 questions de plus où x est d'accord, pour atteindre 10 questions communes (12 sur 14 réponses).
   const plus = serie(3, { x: tout('a') }).map((q) => ({ ...q, id: `plus-${q.id}` }));
@@ -442,11 +452,11 @@ test('détail : même accord que la proximité (convergences + divergences = que
   const x = r.compares.find((c) => c.candidat.id === 'x');
   if (!x) throw new Error('x devrait être comparé (12 questions communes sur 14)');
   const d = B.detail(questions, reponses, cand('x'));
-  egal(d.convergences.length + d.divergences.length, x.communes);
-  // (1 + 0,5 + 0,25 + 0 + 0×2 + 0,5×2 + 1×0,5 + 3) / (1 + 1 + 1 + 1 + 2 + 2 + 0,5 + 3) = 6,25 / 11,5
-  proche(x.proximite, 6.25 / 11.5);
-  egal(x.pourcent, 54);
-  const parQ = new Map([...d.convergences, ...d.divergences].map((l) => [l.q.id, l.accord]));
+  egal(d.convergences.length + d.memeSens.length + d.divergences.length, x.communes);
+  // (1 + 0,5 + 0 + 0 + 0×2 + 0,5×2 + 1×0,5 + 3) / (1 + 1 + 1 + 1 + 2 + 2 + 0,5 + 3) = 6 / 11,5
+  proche(x.proximite, 6 / 11.5);
+  egal(x.pourcent, 52);
+  const parQ = new Map([...d.convergences, ...d.memeSens, ...d.divergences].map((l) => [l.q.id, l.accord]));
   for (const dd of x.details) proche(parQ.get(dd.q.id), dd.accord, dd.q.id);
 });
 
@@ -475,13 +485,13 @@ test('profil : moyenne des notes choisies divisée par 2, « important » compte
   egal([r.axes.economie.n, r.axes.economie.assez, r.axes.economie.intensite, r.axes.economie.cote], [4, true, 'au milieu', null]);
 });
 
-test('profil : il faut au moins 4 réponses sur un axe ; « Sans avis » et options sans note ne comptent pas', () => {
-  const rep = { e1: { option: 'g' }, e2: { option: 'g' }, e3: { option: 'g' }, e4: { option: null }, e5: { option: 'rien' } };
+test('profil : il faut au moins 3 réponses sur un axe ; « Sans avis » et options sans note ne comptent pas', () => {
+  const rep = { e1: { option: 'g' }, e2: { option: 'g' }, e3: { option: null }, e5: { option: 'rien' } };
   const r0 = PR.calculerProfil(qsEco, rep, PROFILS);
   egal([PR.AXES.every((x) => !r0.axes[x].assez), r0.complet, r0.profil], [true, false, null], 'aucun axe noté : profil incomplet :');
   const qs = [...qsEco, ...[1, 2, 3, 4].map((i) => qAxes(`s${i}`, { o: { societe: 2 }, l: { societe: -2 } }))];
   const r = PR.calculerProfil(qs, { ...rep, s1: { option: 'o' }, s2: { option: 'o' }, s3: { option: 'o' }, s4: { option: 'o' } }, PROFILS);
-  egal([r.axes.economie.n, r.axes.economie.assez, r.axes.economie.valeur], [3, false, 0], 'économie : 3 réponses');
+  egal([r.axes.economie.n, r.axes.economie.assez, r.axes.economie.valeur], [2, false, 0], 'économie : 2 réponses');
   egal(PR.texteJauge('economie', r.axes.economie), 'Pas assez de réponses sur ce sujet');
   egal([r.axes.societe.valeur, r.axes.societe.intensite, PR.texteJauge('societe', r.axes.societe)], [1, 'nettement', 'Nettement : ordre, autorité']);
   egal([r.complet, r.profil], [false, null], 'un axe noté sur 4 : profil incomplet, pas de nom :');
@@ -515,18 +525,36 @@ test('profil : absent sans profils, sans notes d’axes (données actuelles) ou 
   egal(PR.calculerProfil(qsEco, rep, PROFILS).profil, null, 'économie seule notée : incomplet :');
 });
 
-test('profil : nom donné seulement si les 4 axes sont notés (contrat corrigé le 19/12/2026)', () => {
+test('profil : nom donné dès 3 axes notés, sur ces seuls axes (contrat, 23/12/2026)', () => {
   const q4 = (axe, sens) => [1, 2, 3, 4].map((i) => qAxes(`${axe}${i}`, { a: { [axe]: 2 * sens }, b: { [axe]: -2 * sens } }));
   const qs = [...q4('economie', -1), ...q4('societe', -1), ...q4('europe', -1), ...q4('ecologie', -1)];
   const tout = Object.fromEntries(qs.map((q) => [q.id, { option: 'a' }]));
   const r = PR.calculerProfil(qs, tout, PROFILS);
   egal([r.complet, r.profil.id, r.point], [true, 'gauche-eco', { economie: -1, societe: -1, europe: -1, ecologie: -1 }]);
-  // Nettement d'un côté sur 3 axes, le 4e sans assez de réponses : avant la correction, cela donnait « Modéré ».
+  // Nettement d'un côté sur 3 axes, le 4e sans assez de réponses : le nom vient des 3 autres, l'axe vide ne vaut pas « au milieu ».
   const sansUne = { ...tout };
-  delete sansUne.ecologie4;
+  delete sansUne.ecologie4; delete sansUne.ecologie3;
   const r2 = PR.calculerProfil(qs, sansUne, PROFILS);
-  egal([r2.complet, r2.profil, r2.axes.ecologie.assez, r2.axes.economie.intensite], [false, null, false, 'nettement']);
-  egal(PR.PROFIL_INCOMPLET, 'Profil incomplet : réponds à plus de questions (test approfondi) pour le découvrir');
+  egal([r2.complet, r2.profil.id, r2.axes.ecologie.assez, r2.axes.economie.intensite], [false, 'gauche-eco', false, 'nettement']);
+  const presque = { profils: [{ id: 'nul', nom: 'N', prototype: { economie: -1, societe: -1, europe: -1, ecologie: 1 } }, { id: 'loin', nom: 'L', prototype: { economie: -0.9, societe: -1, europe: -1, ecologie: 0 } }] };
+  egal(PR.calculerProfil(qs, sansUne, presque).profil.id, 'loin', '2 réponses sur l’écologie départagent, sans jauge');
+  egal(PR.texteFragile(r2), 'À prendre avec prudence sur : Écologie. Tu as répondu à moins de 3 questions là-dessus.');
+  egal(PR.texteFragile(r), null);
+  delete sansUne.ecologie2; delete sansUne.ecologie1;
+  egal(PR.calculerProfil(qs, sansUne, presque).profil.id, 'nul', 'l’axe vide ne pèse pas');
+  // Deux axes vides : pas de nom.
+  delete sansUne.europe4; delete sansUne.europe3;
+  egal(PR.calculerProfil(qs, sansUne, PROFILS).profil, null);
+  egal([PR.texteIncomplet(20), PR.texteIncomplet(24)], ['Encore 5 réponses pour découvrir ton profil', 'Encore 1 réponse pour découvrir ton profil']);
+});
+
+test('profil : toujours un nom dès 25 réponses, même sur un seul axe (contrat, 24/12/2026)', () => {
+  const qs = Array.from({ length: 27 }, (_, i) => qAxes(`e${i}`, { g: { economie: -2 }, d: { economie: 2 } }));
+  const rep = (n) => Object.fromEntries(qs.map((q, i) => [q.id, { option: i < n ? 'g' : null }]));
+  egal(PR.calculerProfil(qs, rep(24), PROFILS).profil, null, '24 réponses et 2 « Sans avis »');
+  const r = PR.calculerProfil(qs, rep(25), PROFILS);
+  egal([r.nb, r.profil.id, r.complet], [25, 'gauche-eco', false]);
+  egal(PR.texteFragile(r), 'À prendre avec prudence sur : Société, Europe, Écologie. Tu as répondu à moins de 3 questions là-dessus.');
 });
 
 test('profil : notes hors de −2…2 ou non entières ignorées ; profil calculé sans les candidats', () => {
