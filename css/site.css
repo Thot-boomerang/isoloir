@@ -2157,6 +2157,21 @@ body.dans-une-app .inst-integre ~ .inst-haut .inst-version-ici { box-shadow: non
 .loupe-legende { flex: none; max-height: 30%; overflow-y: auto; padding: 12px calc(16px + var(--sar)) calc(14px + var(--sab)) calc(16px + var(--sal)); font-size: 14px; line-height: 1.42; color: #E4E7EE; background: #0B0F18; position: relative; }
 .loupe-fermer { position: absolute; z-index: 1; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .6); color: #fff; cursor: pointer; }
 
+/* ---------- Fenêtre d'annonce du Grand format, à l'ouverture (27/12/2026) ---------- */
+.gf-annonce { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px - var(--sat) - var(--sab)); margin: auto; padding: 0; border: 0; border-radius: 22px; background: var(--primaire); color: #fff; overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); }
+.gf-annonce[open] { display: flex; flex-direction: column; }
+.gf-annonce::backdrop { background: rgba(10, 18, 36, .62); }
+.gf-annonce-defile { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.gf-annonce .image-cadre { display: block; border-radius: 0; background: #0F1A30; }
+.gf-annonce-corps { display: grid; gap: 8px; padding: 16px 20px 4px; }
+.gf-annonce .etiquette { color: var(--or); }
+.gf-annonce-titre { font: 800 24px/1.18 var(--titre); letter-spacing: -.3px; }
+.gf-annonce-chapo { font-size: 15px; line-height: 1.45; color: #E4E9F3; }
+.gf-annonce .gf-duree { color: #D3DAE8; }
+.gf-annonce-boutons { flex: none; display: grid; gap: 2px; padding: 14px 20px 8px; }
+.gf-annonce-lire { display: grid; place-items: center; min-height: 50px; border-radius: 999px; background: var(--or); color: var(--primaire); font: 700 16px/1.2 var(--corps); text-decoration: none; }
+.gf-annonce-plus-tard { min-height: 48px; border: 0; background: none; color: #D3DAE8; font: 600 15px/1 var(--corps); cursor: pointer; }
+
 /* ---------- Mettre en story (23/12/2026) : menu du bouton « Partager », aperçu de l'image ---------- */
 .bloc-partage { position: relative; }
 .menu-partage {

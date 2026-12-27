@@ -10,6 +10,8 @@ function egal(obtenu, attendu, quoi = '') {
 function vrai(v, quoi) { if (!v) throw new Error(quoi); }
 const espaces = (t) => String(t).replace(/\s/g, ' ');
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+// L'événement « close » d'une fenêtre peut tarder : on l'attend, 2 s au plus.
+const sansFenetre = async () => { for (let i = 0; i < 40 && document.querySelector('dialog'); i += 1) await attendre(50); };
 
 // ---------- Faux dépôt ----------
 
@@ -138,6 +140,36 @@ await test('accueil : la carte sous le premier bloc, puis plus rien une fois l�
   egal(JSON.parse(localStorage.getItem(CLE_LUS)), [ID]);
 });
 
+// ---------- Fenêtre d'annonce ----------
+
+await test('annonce : une fois par article, jamais s’il a été ouvert ni après 7 jours', () => {
+  const a = resume(ID, 0); const t = Date.parse(a.publie_le) + 1;
+  egal(G.grandFormatAAnnoncer([a], [], null, t).id, ID);
+  egal(G.grandFormatAAnnoncer([a], [], '2026-12-13-gf-avant', t).id, ID, 'un autre a été annoncé');
+  egal(G.grandFormatAAnnoncer([a], [], ID, t), null, 'déjà annoncé');
+  egal(G.grandFormatAAnnoncer([a], [ID], null, t), null, 'déjà ouvert');
+  egal(G.grandFormatAAnnoncer([a], [], null, t + 7 * JOUR), null, 'trop ancien');
+});
+
+await test('annonce : la fenêtre s’ouvre, se ferme, ne revient pas ; rien si le lecteur a changé de page', async () => {
+  const cle = 'actu.grandformat.annonce';
+  const avant = localStorage.getItem(cle); const lus = localStorage.getItem(CLE_LUS);
+  const nouveau = '2026-12-26-gf-annonce';
+  localStorage.removeItem(cle);
+  try {
+    servir({ 'grands-formats/index.json': index([resume(nouveau, 1)]) });
+    egal([await G.annoncerGrandFormat(() => false), localStorage.getItem(cle)], [null, null], 'page changée : pas perdue');
+    const f = await G.annoncerGrandFormat();
+    egal([f.open, f.querySelector('h2').textContent, f.querySelector('.gf-annonce-lire').getAttribute('href')], [true, `Titre ${nouveau}`, `#/grand-format/${nouveau}`]);
+    f.querySelector('.gf-annonce-plus-tard').click(); await sansFenetre();
+    egal([document.querySelectorAll('dialog').length, document.documentElement.classList.contains('page-figee')], [0, false], 'fermée');
+    egal(await G.annoncerGrandFormat(), null, 'ne revient pas');
+  } finally {
+    if (avant === null) localStorage.removeItem(cle); else localStorage.setItem(cle, avant);
+    if (lus === null) localStorage.removeItem(CLE_LUS); else localStorage.setItem(CLE_LUS, lus);
+  }
+});
+
 // ---------- L'essentiel ----------
 
 await test('L’essentiel : sans article, pas de sous-onglets ; avec, les deux', async () => {
@@ -249,9 +281,9 @@ await test('un toucher ouvre l’image en grand ; Fermer ou un changement de pag
     b.click();
     let f = document.querySelector('dialog.loupe');
     egal([f.open, f.querySelector('img').src, f.querySelector('img').alt, f.querySelector('.loupe-legende').textContent], [true, `${IMG}${ID}-2.png`, 'Description du graphique', 'Légende du graphique']);
-    f.querySelector('.loupe-fermer').click(); await attendre(50);
+    f.querySelector('.loupe-fermer').click(); await sansFenetre();
     egal(document.querySelectorAll('dialog.loupe').length, 0, 'bouton Fermer');
-    b.click(); window.dispatchEvent(new Event('hashchange')); await attendre(50);
+    b.click(); window.dispatchEvent(new Event('hashchange')); await sansFenetre();
     f = document.querySelector('dialog.loupe');
     egal([f, document.documentElement.classList.contains('page-figee')], [null, false], 'changement de page');
   } finally { p.remove(); }

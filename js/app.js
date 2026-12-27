@@ -7,7 +7,7 @@ import { ONGLETS, RACCOURCIS, redirection, trouverRoute, statDe, cheminDe, memeO
 import { vueSondages, vueGuideSondages } from './sondages.js';
 import { vueCandidat } from './candidat.js';
 import { vueArticle } from './article.js';
-import { vueGrandsFormats, vueGrandFormat } from './grand-format.js';
+import { vueGrandsFormats, vueGrandFormat, annoncerGrandFormat } from './grand-format.js';
 import { vueGeopolitique, vueDossier } from './geopolitique.js';
 import { vueEchiquier } from './echiquier.js';
 import { vueComparateur, vueDuel } from './comparateur.js';
@@ -201,9 +201,24 @@ async function afficher() {
   }
 }
 
+// Fenêtre « Grand format de la semaine » : à l'ouverture sur l'accueil, une fois par article. Jamais à la première visite,
+// ni par-dessus un lien partagé ou une notification.
+const RETOUR_MS = 30 * 60000;
+function annoncer() {
+  const surAccueil = () => statCourante === 'accueil' && document.visibilityState === 'visible';
+  if (ctx.visitePrecedente && surAccueil()) annoncerGrandFormat(surAccueil).catch((e) => console.warn(e));
+}
+// Site gardé ouvert en arrière-plan (écran d'accueil du téléphone) : après une demi-heure, le retour vaut une ouverture.
+let cacheDepuis = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { cacheDepuis = Date.now(); return; }
+  if (cacheDepuis && Date.now() - cacheDepuis >= RETOUR_MS) { viderMemoire(); annoncer(); }
+});
+
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('hashchange', afficher);
 afficher().then(() => {
+  annoncer();
   // Calendrier, mots expliqués et Debunk lus une fois au calme : le service worker en garde une copie
   // pour la lecture hors ligne (fichiers absents : rien ne se passe).
   const auCalme = window.requestIdleCallback || ((f) => setTimeout(f, 1500));

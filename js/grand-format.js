@@ -12,7 +12,7 @@ import { boutonEcouter, texteLisible } from './ecouter.js';
 import { boutonPartager } from './partager.js';
 import { storyDe } from './story.js';
 import { soulignerPage } from './glossaire.js';
-import { loupePossible, ouvrirLoupe } from './loupe.js';
+import { loupePossible, montrerFenetre, ouvrirLoupe } from './loupe.js';
 
 const LEGENDE_MAX = 220;
 const JOURS_ACCUEIL = 7;
@@ -105,6 +105,50 @@ export async function carteGrandFormatAccueil() {
       h('span', { class: 'etiquette' }, 'Grand format de la semaine'),
       h('strong', { class: 'gf-accueil-titre' }, a.titre),
       duree(a) ? h('span', { class: 'gf-duree' }, duree(a)) : null));
+}
+
+// ---------- Fenêtre d'annonce, à l'ouverture du site (27/12/2026) ----------
+
+const CLE_ANNONCE = 'actu.grandformat.annonce';
+
+/** L'article à annoncer en fenêtre : celui de la carte d'accueil, s'il n'a pas déjà été annoncé sur cet appareil ; sinon null. */
+export function grandFormatAAnnoncer(articles, lus = [], annonce = null, maintenant = Date.now()) {
+  const a = grandFormatAccueil(articles, lus, maintenant);
+  return a && a.id !== annonce ? a : null;
+}
+
+/** Fenêtre « Grand format de la semaine » : photo, titre, chapô, « Lire l'article » et « Plus tard ». Renvoie la fenêtre. */
+export function ouvrirAnnonce(a) {
+  const lire = h('a', { class: 'gf-annonce-lire', href: `#/grand-format/${a.id}` }, 'Lire l’article');
+  const plusTard = h('button', { type: 'button', class: 'gf-annonce-plus-tard' }, 'Plus tard');
+  const fenetre = h('dialog', { class: 'gf-annonce', 'aria-labelledby': 'titre-annonce-gf' },
+    h('div', { class: 'gf-annonce-defile' },
+      photoCarte(a),
+      h('div', { class: 'gf-annonce-corps' },
+        h('p', { class: 'etiquette' }, 'Grand format de la semaine'),
+        h('h2', { id: 'titre-annonce-gf', class: 'gf-annonce-titre' }, a.titre),
+        texte(a.chapo) ? h('p', { class: 'gf-annonce-chapo' }, texte(a.chapo)) : null,
+        duree(a) ? h('p', { class: 'gf-duree' }, duree(a)) : null)),
+    h('div', { class: 'gf-annonce-boutons' }, lire, plusTard));
+  // « Lire » change de page : montrerFenetre referme alors la fenêtre.
+  plusTard.addEventListener('click', () => fenetre.close());
+  montrerFenetre(fenetre);
+  return fenetre;
+}
+
+/**
+ * Annonce le Grand format de la semaine, une seule fois par article. `possible` est relu après le chargement : le lecteur a
+ * pu changer de page entre-temps. Sans stockage, rien (la fenêtre reviendrait à chaque visite).
+ */
+export async function annoncerGrandFormat(possible = () => true) {
+  if (!loupePossible()) return null;
+  const articles = await D.grandsFormatsLus();
+  let annonce = null;
+  try { annonce = localStorage.getItem(CLE_ANNONCE); } catch { return null; }
+  const a = grandFormatAAnnoncer(articles, grandsFormatsOuverts(), annonce);
+  if (!a || !possible() || document.querySelector('dialog[open]')) return null;
+  try { localStorage.setItem(CLE_ANNONCE, a.id); } catch { return null; }
+  return ouvrirAnnonce(a);
 }
 
 /** Grande carte de la liste : photo, tampon de date sur la photo (au-dessus du titre sans photo), titre, chapô, durée. */
